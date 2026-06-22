@@ -31,16 +31,20 @@ class StreamEvent:
 class LLMClient(Runnable):
     def __init__(
         self,
-        model: str = "gpt-4o-mini",
+        model: str | None = None,
         api_key: str | None = None,
         base_url: str | None = None,
         temperature: float = 0.1,
         tools: list["Tool"] | None = None,
+        verify_ssl: bool | None = None,
     ):
-        self.model = model
+        self.model = model or os.getenv("ECNU_MODEL") or os.getenv("OPENAI_MODEL") or "gpt-4o-mini"
         self.temperature = temperature
-        self._api_key = api_key or os.getenv("OPENAI_API_KEY", "")
-        self._base_url = base_url or os.getenv("OPENAI_BASE_URL")
+        self._api_key = api_key or os.getenv("ECNU_API_KEY") or os.getenv("OPENAI_API_KEY", "")
+        self._base_url = base_url or os.getenv("ECNU_BASE_URL") or os.getenv("OPENAI_BASE_URL")
+        if verify_ssl is None:
+            verify_ssl = os.getenv("ECNU_VERIFY_SSL", "true").strip().lower() not in ("false", "0", "no")
+        self._verify_ssl = verify_ssl
         self.tools: list["Tool"] = list(tools) if tools else []
         self._client = None
 
@@ -94,7 +98,11 @@ class LLMClient(Runnable):
     def _ensure_client(self):
         if self._client is None:
             from openai import AsyncOpenAI
-            self._client = AsyncOpenAI(api_key=self._api_key, base_url=self._base_url)
+            kwargs: dict = {"api_key": self._api_key, "base_url": self._base_url}
+            if not self._verify_ssl:
+                import httpx
+                kwargs["http_client"] = httpx.AsyncClient(verify=False)
+            self._client = AsyncOpenAI(**kwargs)
         return self._client
 
 

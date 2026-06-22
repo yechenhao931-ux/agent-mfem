@@ -3,6 +3,7 @@
 !.vscode/settings.json
 !.devcontainer/devcontainer.json
 __pycache__/
+.env
 .vscode/*.log
 data/
 *.log

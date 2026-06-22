@@ -57,7 +57,7 @@ class WeatherTool(Tool):
 # --- agent ---------------------------------------------------------------------
 
 async def main() -> None:
-    llm = LLMClient(model="gpt-4o-mini")
+    llm = LLMClient()
     tools = list(default_registry.all())
 
     agent = ReActAgent(
