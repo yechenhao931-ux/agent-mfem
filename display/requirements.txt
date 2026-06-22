@@ -1,0 +1,5 @@
+numpy>=1.24
+matplotlib>=3.7
+pyvista>=0.43
+vtk>=9.2
+pillow>=10.0

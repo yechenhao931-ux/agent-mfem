@@ -1,0 +1,15 @@
+.*/*
+!.github/*
+!.vscode/settings.json
+!.devcontainer/devcontainer.json
+__pycache__/
+.vscode/*.log
+data/
+*.log
+test_file/
+*/build/
+venv/
+.DS_Store
+.rag_store
+tmp/
+*.html
