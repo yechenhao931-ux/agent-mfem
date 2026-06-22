@@ -1,0 +1,21 @@
+{
+  "problem": { "type": "steady_heat" },
+  "domain": {
+    "dim": 3,
+    "shape": "box",
+    "size": [1.0, 1.0, 1.0],
+    "mesh": { "element": "hex", "resolution": [8, 8, 8] }
+  },
+  "physics": {
+    "material": { "conductivity": 50.0 },
+    "source": { "value": 1000.0 },
+    "boundary": {
+      "bottom": { "type": "dirichlet", "temperature": 20.0 },
+      "top":    { "type": "dirichlet", "temperature": 100.0 }
+    }
+  },
+  "numerics": {
+    "solver": { "type": "cg", "preconditioner": "jacobi" }
+  },
+  "output": { "name": "solution_3d" }
+}

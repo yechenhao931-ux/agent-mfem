@@ -1,0 +1,21 @@
+{
+  "problem": { "type": "steady_heat" },
+  "domain": {
+    "dim": 2,
+    "shape": "rectangle",
+    "size": [0.5, 0.2],
+    "mesh": { "element": "quad", "resolution": [40, 16] }
+  },
+  "physics": {
+    "material": { "conductivity": 16.0 },
+    "source": { "value": 5000.0 },
+    "boundary": {
+      "left":  { "type": "dirichlet",  "temperature": 200.0 },
+      "right": { "type": "convection", "h": 50.0, "t_inf": 25.0 }
+    }
+  },
+  "numerics": {
+    "solver": { "type": "cg", "preconditioner": "jacobi" }
+  },
+  "output": { "name": "solution_conv_2d" }
+}

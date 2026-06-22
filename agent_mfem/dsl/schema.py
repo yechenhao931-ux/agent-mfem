@@ -1,0 +1,220 @@
+"""Pydantic schema for the steady-heat DSL (v1, layered).
+
+The DSL is the contract between the Agent and the C++ template, and the object
+the field-level fixer edits. Design goals:
+
+- **Physical, not MFEM-internal.** Boundaries are named faces (left/right/...),
+  never raw attribute numbers — see `faces.py`.
+- **Layered.** `problem / domain / physics / numerics / output`, so transient or
+  coupled physics can be added later without reshuffling existing fields.
+- **Self-validating.** Types, value ranges, dim/shape/element consistency, face
+  validity and well-posedness are all enforced here.
+
+v1 scope: steady heat, 2D rectangle / 3D box (Cartesian), constant conductivity
+and constant body source, Dirichlet / Neumann / convection (Robin) BCs,
+CG / GMRES / BiCGSTAB with Jacobi or none.
+"""
+
+from __future__ import annotations
+
+from typing import Annotated, Any, Literal, Union
+
+from pydantic import BaseModel, Field, model_validator
+
+from agent_mfem.dsl.faces import FACES_BY_DIM
+
+# ----------------------------------------------------------------------------
+# problem
+# ----------------------------------------------------------------------------
+
+
+class Problem(BaseModel):
+    type: Literal["steady_heat"] = Field(
+        "steady_heat", description="Simulation type. v1 only supports 'steady_heat'."
+    )
+
+
+# ----------------------------------------------------------------------------
+# domain (geometry + mesh)
+# ----------------------------------------------------------------------------
+
+
+class Mesh(BaseModel):
+    element: Literal["quad", "tri", "hex", "tet"] = Field(
+        ..., description="Element type. 2D: quad|tri. 3D: hex|tet."
+    )
+    resolution: list[int] = Field(
+        ..., description="Initial element count per axis; length must equal dim, each >= 1."
+    )
+    refine: int = Field(
+        0, ge=0, description="Uniform refinements after construction; each ×2^dim elements."
+    )
+
+
+class Domain(BaseModel):
+    dim: Literal[2, 3]
+    shape: Literal["rectangle", "box"] = Field(
+        ..., description="'rectangle' for 2D, 'box' for 3D."
+    )
+    size: list[float] = Field(
+        ..., description="Extent [Lx, Ly] (2D) or [Lx, Ly, Lz] (3D); all > 0."
+    )
+    origin: list[float] | None = Field(
+        None, description="Lower corner; length must equal dim. Defaults to zeros."
+    )
+    mesh: Mesh
+
+    @model_validator(mode="after")
+    def _check(self) -> "Domain":
+        dim = self.dim
+        if len(self.size) != dim:
+            raise ValueError(f"domain.size must have length {dim} for dim={dim}")
+        if any(s <= 0 for s in self.size):
+            raise ValueError("domain.size entries must all be > 0")
+        if self.origin is None:
+            self.origin = [0.0] * dim
+        elif len(self.origin) != dim:
+            raise ValueError(f"domain.origin must have length {dim} for dim={dim}")
+        if len(self.mesh.resolution) != dim:
+            raise ValueError(f"mesh.resolution must have length {dim} for dim={dim}")
+        if any(n < 1 for n in self.mesh.resolution):
+            raise ValueError("mesh.resolution entries must all be >= 1")
+        if dim == 2 and (self.shape != "rectangle" or self.mesh.element not in ("quad", "tri")):
+            raise ValueError("dim=2 requires shape 'rectangle' and element in {quad,tri}")
+        if dim == 3 and (self.shape != "box" or self.mesh.element not in ("hex", "tet")):
+            raise ValueError("dim=3 requires shape 'box' and element in {hex,tet}")
+        return self
+
+
+# ----------------------------------------------------------------------------
+# physics (material + source + boundary)
+# ----------------------------------------------------------------------------
+
+
+class Material(BaseModel):
+    conductivity: float = Field(
+        ..., gt=0, description="Isotropic constant conductivity k, W/(m·K)."
+    )
+
+
+class Source(BaseModel):
+    value: float = Field(0.0, description="Constant volumetric heat source f, W/m^3. 0 = none.")
+
+
+class DirichletBC(BaseModel):
+    type: Literal["dirichlet"]
+    temperature: float = Field(..., description="Prescribed boundary temperature T_b (°C).")
+
+
+class NeumannBC(BaseModel):
+    type: Literal["neumann"]
+    flux: float = Field(
+        0.0, description="Prescribed outward heat flux q = -k·∂T/∂n (W/m^2). 0 = adiabatic."
+    )
+
+
+class ConvectionBC(BaseModel):
+    type: Literal["convection"]
+    h: float = Field(..., gt=0, description="Convective coefficient h, W/(m^2·K).")
+    t_inf: float = Field(..., description="Ambient temperature T_inf (°C).")
+
+
+# Discriminated union: `type` selects the BC variant.
+BoundaryCondition = Annotated[
+    Union[DirichletBC, NeumannBC, ConvectionBC], Field(discriminator="type")
+]
+
+
+class Physics(BaseModel):
+    material: Material
+    source: Source = Field(default_factory=Source)
+    boundary: dict[str, BoundaryCondition] = Field(
+        default_factory=dict,
+        description="Map face name -> BC. Faces left/right/bottom/top (+front/back in 3D). "
+        "Omitted faces default to adiabatic (neumann flux=0).",
+    )
+
+
+# ----------------------------------------------------------------------------
+# numerics (fem + solver)
+# ----------------------------------------------------------------------------
+
+
+class FEM(BaseModel):
+    order: int = Field(1, ge=1, description="H1 polynomial order.")
+
+
+class Solver(BaseModel):
+    type: Literal["cg", "gmres", "bicgstab"] = Field(
+        "cg", description="Krylov method. Steady heat is SPD → 'cg' preferred."
+    )
+    preconditioner: Literal["none", "jacobi"] = Field("jacobi")
+    tol: float = Field(1e-8, gt=0, description="Relative tolerance.")
+    max_iter: int = Field(1000, gt=0)
+
+
+class Numerics(BaseModel):
+    fem: FEM = Field(default_factory=FEM)
+    solver: Solver = Field(default_factory=Solver)
+
+
+# ----------------------------------------------------------------------------
+# output + top level
+# ----------------------------------------------------------------------------
+
+
+class Output(BaseModel):
+    name: str = Field(
+        "solution",
+        description="ParaView collection name. Writes <name>/<name>.pvd + ASCII .vtu, "
+        "openable directly in ParaView.",
+    )
+
+
+class SteadyHeatDSL(BaseModel):
+    """Top-level steady-heat DSL document."""
+
+    problem: Problem = Field(default_factory=Problem)
+    domain: Domain
+    physics: Physics
+    numerics: Numerics = Field(default_factory=Numerics)
+    output: Output = Field(default_factory=Output)
+
+    @model_validator(mode="after")
+    def _check_boundary(self) -> "SteadyHeatDSL":
+        valid = FACES_BY_DIM[self.domain.dim]
+        bc = self.physics.boundary
+
+        unknown = [f for f in bc if f not in valid]
+        if unknown:
+            raise ValueError(
+                f"unknown/invalid faces {unknown} for dim={self.domain.dim}; "
+                f"valid faces are {list(valid)}"
+            )
+        # Fill omitted faces with adiabatic Neumann, in canonical order.
+        filled: dict[str, BoundaryCondition] = {}
+        for face in valid:
+            filled[face] = bc.get(face) or NeumannBC(type="neumann", flux=0.0)
+        self.physics.boundary = filled
+
+        if not any(
+            isinstance(s, (DirichletBC, ConvectionBC)) for s in filled.values()
+        ):
+            raise ValueError(
+                "need at least one dirichlet or convection BC "
+                "(pure-Neumann steady heat is singular / non-unique)"
+            )
+        return self
+
+    def normalized(self) -> dict[str, Any]:
+        """Canonical dict with all defaults filled (origin, omitted faces, ...)."""
+        return self.model_dump()
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> "SteadyHeatDSL":
+        return cls.model_validate(data)
+
+    @classmethod
+    def json_schema(cls) -> dict[str, Any]:
+        """Canonical JSON Schema — suitable for LLM-side filling."""
+        return cls.model_json_schema()
