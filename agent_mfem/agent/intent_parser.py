@@ -1,83 +1,125 @@
-"""intent_parser: 自然语言需求 → 稳态热 DSL (NL → DSL)。
+"""intent_parser: 自然语言需求 → 稳态热 DSL (NL → DSL),基于工具调用的逐字段填写。
 
 设计 (对应 毕业论文/FLOW.md 的 intent_parser 节点):
 
-- LLM **不写 C++,只填 JSON DSL**。每轮输出一个 JSON,带 `status`:
-  - "need_info": 缺少必要的*物理*输入(尺寸/材料 k/边界/热源),附 `questions`,
-    由 `ask_user` 回问用户,把回答塞回对话后继续。**不允许瞎猜物理量。**
-  - "ready": 给出完整 `dsl`,交给 `SteadyHeatDSL.from_dict()` 硬校验。
-- 两条修复通道:
-  - 物理输入缺失 → 问用户 (need_info)。
-  - JSON 结构/格式/取值非法 → 把 pydantic 报错喂回 LLM 自修复 (无需用户)。
+- **不让 LLM 一次性吐整个 DSL**,而是通过工具**按字段累积填写**:
+  - `set_fields(...)`   一次可填多个标量字段;每个字段的约束由 pydantic 参数模型表达,
+                        构造参数时自动逐字段校验,非法字段单独驳回(只改那一项)。
+  - `set_boundary(...)` 填一个命名面的边界条件(判别联合,单独处理)。
+  - `ask_user(...)`     缺少必要*物理*量(尺寸/材料 k/边界)时,批量回问用户。
+  - `finalize()`        信息齐时收尾:跨字段校验 (SteadyHeatDSL) + 返回结果。
+- 系统维护一个累积的部分 DSL `state`;用户补充/改口就增量更新对应字段,已填的不重来。
+- 两层校验: 工具参数模型抓单字段错(类型/范围/枚举);`finalize` 的 from_dict 抓跨字段错
+  (维度↔单元、BC 覆盖、适定性)。
 
-`ask_user(questions) -> str` 抽象成回调,便于在 CLI / Flow / 测试里替换。
+`ask_user: Callable[[list[str]], str]` 可插拔(默认 `console_ask`)。
 """
 
 from __future__ import annotations
 
-import json
+import copy
 import logging
 from dataclasses import dataclass, field
-from typing import Callable
+from typing import Any, Callable, Literal
 
-from pydantic import ValidationError
+from pydantic import BaseModel, Field, ValidationError
 
 from agent_mfem.agent.console_input import read_line
 from agent_mfem.dsl import SteadyHeatDSL
-from agent_mfem.llm import JsonOutputParser, LLMClient, assistant, system, user
+from agent_mfem.dsl.faces import FACES_BY_DIM
+from agent_mfem.llm import LLMClient, system, tool_response, user
+from agent_mfem.tools.base import Tool
 
 log = logging.getLogger(__name__)
 
-# 提问回调: 输入若干问题,返回用户的一段自由文本回答。
 AskUser = Callable[[list[str]], str]
 
-_SYSTEM_PROMPT = """你是 MFEM 热仿真的前处理助手。把用户的自然语言需求翻译成"稳态热 DSL"(JSON)。
 
-# 铁律
-- 只输出**一个 JSON 对象**,不要解释、不要 markdown 代码块、不要写任何 C++。
-- 绝不臆造物理量。导热系数 k、几何尺寸、边界条件、是否有热源——只要用户没给清楚,
-  就把 status 设为 "need_info" 并在 questions 里提问,等用户补充后再产出 DSL。
-- 数值离散参数(网格分辨率、单元类型、求解器)用户通常不关心,你可以自行取合理默认值,
-  并在 assumptions 里说明,不必为它们提问。
+# ---------------------------------------------------------------------------
+# 工具参数模型 (约束 = 每个字段的取值规则,模型可见)
+# ---------------------------------------------------------------------------
 
-# 输出格式 (每轮都必须是这个结构)
-{
-  "status": "need_info" | "ready",
-  "questions": ["...只在 need_info 时给出,一次问清所有缺的关键物理量..."],
-  "assumptions": ["...你替用户做的默认假设,如 '网格 32x32','k 按不锈钢取 16'..."],
-  "dsl": { ...只在 status=ready 时给出完整 DSL... }
+
+class SetFieldsArgs(BaseModel):
+    """一次填写任意多个标量字段;省略的字段保持不变。单位: 长度米、温度℃、k W/(m·K)。"""
+
+    dim: Literal[2, 3] | None = Field(None, description="维度: 2=平面, 3=三维")
+    size: list[float] | None = Field(None, description="区域尺寸(米): 2D [Lx,Ly], 3D [Lx,Ly,Lz], 均>0")
+    origin: list[float] | None = Field(None, description="下角点坐标(米),可省,默认全 0")
+    element: Literal["quad", "tri", "hex", "tet"] | None = Field(
+        None, description="单元类型: 2D quad/tri, 3D hex/tet。不确定可省(按维度默认)"
+    )
+    resolution: list[int] | None = Field(None, description="每轴单元数,每项>=1。不确定可省(取默认)")
+    refine: int | None = Field(None, ge=0, description="均匀加密次数,默认 0")
+    conductivity: float | None = Field(None, gt=0, description="导热系数 k, W/(m·K), >0")
+    source: float | None = Field(None, description="体热源 f, W/m^3, 默认 0(无内部产热)")
+    fem_order: int | None = Field(None, ge=1, description="有限元阶数,默认 1")
+    solver_type: Literal["cg", "gmres", "bicgstab"] | None = Field(None, description="求解器,默认 cg")
+    preconditioner: Literal["none", "jacobi"] | None = Field(None, description="预条件,默认 jacobi")
+    tol: float | None = Field(None, gt=0, description="相对容差,默认 1e-8")
+    max_iter: int | None = Field(None, gt=0, description="最大迭代,默认 1000")
+    output_name: str | None = Field(None, description="ParaView 集合名,默认 solution")
+
+
+class SetBoundaryArgs(BaseModel):
+    """设置一个命名面的边界条件。dirichlet 给 temperature; neumann 给 flux; convection 给 h 和 t_inf。"""
+
+    face: Literal["left", "right", "bottom", "top", "front", "back"] = Field(
+        ..., description="面名。2D: left/right/bottom/top; 3D 再加 front/back"
+    )
+    type: Literal["dirichlet", "neumann", "convection"]
+    temperature: float | None = Field(None, description="dirichlet: 固定温度 T_b (℃)")
+    flux: float | None = Field(None, description="neumann: 外向热流 q (W/m^2), 0=绝热")
+    h: float | None = Field(None, gt=0, description="convection: 对流系数 h, W/(m^2·K), >0")
+    t_inf: float | None = Field(None, description="convection: 环境温度 T_inf (℃)")
+
+
+class AskUserArgs(BaseModel):
+    questions: list[str] = Field(..., description="缺少的必要物理量,一次问清")
+
+
+class FinalizeArgs(BaseModel):
+    """所有必要物理量都已设置时调用,收尾并生成 DSL。"""
+
+
+# argname -> state 中的嵌套路径
+_SCALAR_PATH: dict[str, tuple[str, ...]] = {
+    "dim": ("domain", "dim"),
+    "size": ("domain", "size"),
+    "origin": ("domain", "origin"),
+    "element": ("domain", "mesh", "element"),
+    "resolution": ("domain", "mesh", "resolution"),
+    "refine": ("domain", "mesh", "refine"),
+    "conductivity": ("physics", "material", "conductivity"),
+    "source": ("physics", "source", "value"),
+    "fem_order": ("numerics", "fem", "order"),
+    "solver_type": ("numerics", "solver", "type"),
+    "preconditioner": ("numerics", "solver", "preconditioner"),
+    "tol": ("numerics", "solver", "tol"),
+    "max_iter": ("numerics", "solver", "max_iter"),
+    "output_name": ("output", "name"),
 }
 
-# DSL 结构 (键名/取值严格按此)
-problem.type = "steady_heat"
-domain: dim(2|3), shape(rectangle/box), size([Lx,Ly] 或 [Lx,Ly,Lz], 单位米),
-        origin(可省默认0), mesh{element(2D:quad/tri,3D:hex/tet), resolution([每轴单元数]), refine(默认0)}
-physics:
-  material.conductivity = k, W/(m·K), >0
-  source.value = 体热源 f, W/m^3 (默认 0 = 无内部产热)
-  boundary: 以"面名"为键的对象。2D 面: left,right,bottom,top; 3D 再加 front,back。
-            left=x最小面, right=x最大面, bottom/top 为 2D 的 y / 3D 的 z 方向,
-            front=y最小,back=y最大(3D)。省略的面默认绝热。
-            每个面取以下之一:
-              {"type":"dirichlet","temperature":T}            固定温度(℃)
-              {"type":"neumann","flux":q}                     固定外向热流(W/m^2),0=绝热
-              {"type":"convection","h":h,"t_inf":Tinf}        对流换热(h>0, 环境温 Tinf)
-numerics: fem.order(默认1), solver{type(cg/gmres/bicgstab,默认cg),
-          preconditioner(none/jacobi,默认jacobi), tol(默认1e-8), max_iter(默认1000)}
-output.name = ParaView 集合名(默认 "solution")
+_SYSTEM_PROMPT = """你是 MFEM 热仿真前处理助手。通过**工具调用按字段填写**稳态热 DSL,不要直接输出 DSL 文本。
+
+# 工作方式
+- 用 `set_fields` 一次把你从用户描述里**能确定的字段尽量多填**;用 `set_boundary` 逐个面设边界。
+- 每次工具返回会告诉你"还缺哪些必填项"。把缺的必要*物理*量用 `ask_user` **一次性问清**用户。
+- 全部必填就绪后调用 `finalize` 收尾。
+
+# 必须问用户、不许臆造的物理量
+维度、几何尺寸、导热系数 k、边界条件(哪些面、什么类型、数值)。用户没说清就 `ask_user`。
+适定性: 至少要有一个 dirichlet(定温) 或 convection(对流) 面,否则无法求解——若用户只给了绝热边界要追问。
+
+# 可自行取默认、不要问用户的(离散/数值)
+单元类型(按维度)、网格分辨率、有限元阶数、求解器/预条件/容差——省略即可,系统用默认值。
 
 # 边界类型判断
-- "固定/保持/恒定 X℃" → dirichlet
-- "施加热流 / 绝热 / 隔热(=flux 0)" → neumann
-- "对流 / 散热到环境 / 吹风冷却 / 自然冷却(给了 h 和环境温度)" → convection
-- 适定性: 至少要有一个 dirichlet 或 convection 面,否则纯绝热无法求解——若用户只描述了绝热边界,要追问。
+固定/恒定温度→dirichlet; 施加热流/绝热(flux=0)→neumann; 对流/散热到环境/吹风冷却(给 h 和环境温)→convection。
+面名: left=x最小, right=x最大, bottom/top 为 2D 的 y / 3D 的 z, front=y最小, back=y最大(3D)。省略的面默认绝热。
 
-# 单位换算
-长度统一换算成"米"(10cm→0.1, 5mm→0.005)。温度用℃。功率密度 W/m^3,热流 W/m^2,h 用 W/(m^2·K)。
-
-# 当收到"DSL 校验失败"的反馈
-那是格式/取值层面的错误,按报错修正后重新输出 ready。但如果报错根因是某个必要物理量缺失,
-请改回 need_info 去问用户,不要随意填一个数。
+# 单位
+长度换算成米(10cm→0.1)、温度℃、k W/(m·K)、热源 W/m^3、热流 W/m^2、h W/(m^2·K)。
 """
 
 
@@ -96,72 +138,174 @@ def console_ask(questions: list[str]) -> str:
     return read_line("> ").strip()
 
 
+# ---------------------------------------------------------------------------
+# 填写会话: 维护累积 state,实现各工具的副作用
+# ---------------------------------------------------------------------------
+
+
+class _FillSession:
+    def __init__(self, ask_user: AskUser) -> None:
+        self.ask_user = ask_user
+        self.state: dict[str, Any] = {"problem": {"type": "steady_heat"}}
+        self.assumptions: list[str] = []
+
+    # -- helpers --
+    def _set_path(self, path: tuple[str, ...], value: Any) -> None:
+        d = self.state
+        for k in path[:-1]:
+            d = d.setdefault(k, {})
+        d[path[-1]] = value
+
+    def _boundary(self) -> dict[str, Any]:
+        return self.state.setdefault("physics", {}).setdefault("boundary", {})
+
+    def missing_required(self) -> list[str]:
+        m: list[str] = []
+        dom = self.state.get("domain", {})
+        if "dim" not in dom:
+            m.append("维度 dim (二维/三维)")
+        if "size" not in dom:
+            m.append("几何尺寸 size (各方向长度,米)")
+        if "conductivity" not in self.state.get("physics", {}).get("material", {}):
+            m.append("导热系数 conductivity")
+        b = self._boundary()
+        if not any(v.get("type") in ("dirichlet", "convection") for v in b.values()):
+            m.append("至少一个定温(dirichlet)或对流(convection)边界")
+        return m
+
+    def _status_suffix(self) -> str:
+        miss = self.missing_required()
+        if miss:
+            return " | 仍缺必填: " + "; ".join(miss)
+        return " | 必填已齐,请调用 finalize 收尾"
+
+    # -- tool handlers (return result text; finalize 额外返回 ParseResult|None) --
+    def set_fields(self, args: dict) -> str:
+        try:
+            parsed = SetFieldsArgs(**args)
+        except ValidationError as e:
+            return "字段校验失败(只需改这些): " + _brief(e)
+        done = []
+        for name, path in _SCALAR_PATH.items():
+            val = getattr(parsed, name)
+            if val is not None:
+                self._set_path(path, val)
+                done.append(name)
+        return (f"已设置: {', '.join(done) or '(无)'}" ) + self._status_suffix()
+
+    def set_boundary(self, args: dict) -> str:
+        try:
+            a = SetBoundaryArgs(**args)
+        except ValidationError as e:
+            return "边界参数校验失败: " + _brief(e)
+        dim = self.state.get("domain", {}).get("dim")
+        if dim and a.face not in FACES_BY_DIM[dim]:
+            return f"面 '{a.face}' 在 dim={dim} 不存在,合法面: {list(FACES_BY_DIM[dim])}"
+        if a.type == "dirichlet":
+            if a.temperature is None:
+                return "dirichlet 需要 temperature"
+            bc = {"type": "dirichlet", "temperature": a.temperature}
+        elif a.type == "neumann":
+            bc = {"type": "neumann", "flux": a.flux if a.flux is not None else 0.0}
+        else:  # convection
+            if a.h is None or a.t_inf is None:
+                return "convection 需要 h 和 t_inf"
+            bc = {"type": "convection", "h": a.h, "t_inf": a.t_inf}
+        self._boundary()[a.face] = bc
+        return f"已设置边界 {a.face}={a.type}" + self._status_suffix()
+
+    def ask(self, args: dict) -> str:
+        questions = list(AskUserArgs(**args).questions)
+        log.info("反问用户 %d 个问题: %s", len(questions), questions)
+        answer = self.ask_user(questions)
+        log.info("收到用户补充: %r", answer)
+        return f"用户回答: {answer}"
+
+    def finalize(self) -> tuple[str, ParseResult | None]:
+        s = copy.deepcopy(self.state)
+        dim = s.get("domain", {}).get("dim")
+        if dim:
+            s["domain"]["shape"] = "rectangle" if dim == 2 else "box"
+            mesh = s["domain"].setdefault("mesh", {})
+            if "element" not in mesh:
+                mesh["element"] = "quad" if dim == 2 else "hex"
+                self.assumptions.append(f"单元类型默认 {mesh['element']}")
+            if "resolution" not in mesh:
+                mesh["resolution"] = [32, 32] if dim == 2 else [16, 16, 16]
+                self.assumptions.append(f"网格分辨率默认 {mesh['resolution']}")
+        if "value" not in s.get("physics", {}).get("source", {}):
+            self.assumptions.append("无内部热源 (source=0)")
+        if "solver" not in s.get("numerics", {}):
+            self.assumptions.append("求解器默认 CG + Jacobi")
+        try:
+            dsl = SteadyHeatDSL.from_dict(s)
+        except ValidationError as e:
+            return ("finalize 失败,请修正后重试: " + _brief(e) + self._status_suffix()), None
+        return "DONE", ParseResult(dsl=dsl, assumptions=self.assumptions)
+
+
+def _schema_tool(name: str, description: str, args_model: type[BaseModel]) -> Tool:
+    t = Tool()
+    t.name = name
+    t.description = description
+    t.args_model = args_model
+    return t
+
+
+_TOOLS = [
+    _schema_tool("set_fields", "一次填写任意多个标量 DSL 字段(维度/尺寸/材料/数值等)。", SetFieldsArgs),
+    _schema_tool("set_boundary", "设置一个命名面的边界条件。", SetBoundaryArgs),
+    _schema_tool("ask_user", "缺少必要物理量时,批量回问用户。", AskUserArgs),
+    _schema_tool("finalize", "所有必要物理量已就绪时调用,收尾生成 DSL。", FinalizeArgs),
+]
+
+
 async def parse_intent(
     llm: LLMClient,
     intent: str,
     ask_user: AskUser = console_ask,
-    max_rounds: int = 8,
+    max_rounds: int = 12,
 ) -> ParseResult:
-    """把自然语言需求解析成已校验的 SteadyHeatDSL,缺信息时回问用户。"""
+    """通过工具调用按字段填写,缺信息回问用户,产出已校验的 SteadyHeatDSL。"""
+    sess = _FillSession(ask_user)
+    llm_t = llm.bind_tools(_TOOLS)
     messages = [system(_SYSTEM_PROMPT), user(intent)]
-    parser = JsonOutputParser()
-    assumptions: list[str] = []
-    log.info("intent_parser 开始 | intent=%r | max_rounds=%d", intent, max_rounds)
+    log.info("intent_parser(工具版) 开始 | intent=%r | max_rounds=%d", intent, max_rounds)
 
     for r in range(1, max_rounds + 1):
-        log.info("第 %d 轮: 请求 LLM 填写 DSL", r)
-        reply = await llm.invoke(messages)
-        try:
-            data = await parser.invoke(reply)
-        except json.JSONDecodeError:
-            log.warning("第 %d 轮: 输出非合法 JSON,要求重出", r)
-            messages += [
-                assistant(reply.content),
-                user("你的输出不是合法 JSON。请只输出一个符合约定结构的 JSON 对象。"),
-            ]
+        reply = await llm_t.invoke(messages)
+        if not reply.tool_calls:
+            log.warning("第 %d 轮: 模型未调用工具,提示其使用工具", r)
+            messages += [reply, user("请使用工具(set_fields/set_boundary/ask_user/finalize)填写,不要直接输出文本。")]
             continue
 
-        assumptions = data.get("assumptions") or assumptions
-        if assumptions:
-            log.info("第 %d 轮: 模型默认假设=%s", r, assumptions)
-
-        if data.get("status") == "need_info" and data.get("questions"):
-            questions = list(data["questions"])
-            log.info("第 %d 轮: 信息不足,反问用户 %d 个问题: %s", r, len(questions), questions)
-            answer = ask_user(questions)
-            log.info("第 %d 轮: 收到用户补充: %r", r, answer)
-            messages += [assistant(reply.content), user(f"用户补充: {answer}")]
-            continue
-
-        # status == ready (或模型直接给了 dsl): 硬校验
-        dsl_data = data.get("dsl")
-        if not isinstance(dsl_data, dict):
-            log.warning("第 %d 轮: status=ready 但缺 dsl 字段,要求补全", r)
-            messages += [
-                assistant(reply.content),
-                user("缺少 dsl 字段。若信息齐全请输出 status=ready 与完整 dsl;否则用 need_info 提问。"),
-            ]
-            continue
-        try:
-            dsl = SteadyHeatDSL.from_dict(dsl_data)
-            log.info("第 %d 轮: DSL 校验通过,解析完成", r)
-            return ParseResult(dsl=dsl, assumptions=assumptions, rounds=r)
-        except ValidationError as e:
-            log.warning("第 %d 轮: DSL 校验失败,喂回报错自修复 | %s", r, _brief(e))
-            messages += [
-                assistant(reply.content),
-                user(
-                    "DSL 校验失败,请修正后重新输出完整 JSON"
-                    "(若根因是缺少必要物理量,改用 status=need_info 询问用户):\n" + str(e)
-                ),
-            ]
+        messages.append(reply)  # assistant 携带 tool_calls
+        for tc in reply.tool_calls:
+            log.info("第 %d 轮: 调用 %s(%s)", r, tc.name, tc.arguments)
+            if tc.name == "set_fields":
+                result = sess.set_fields(tc.arguments)
+            elif tc.name == "set_boundary":
+                result = sess.set_boundary(tc.arguments)
+            elif tc.name == "ask_user":
+                result = sess.ask(tc.arguments)
+            elif tc.name == "finalize":
+                result, done = sess.finalize()
+                if done is not None:
+                    messages.append(tool_response(result, tool_call_id=tc.id, name=tc.name))
+                    done.rounds = r
+                    log.info("第 %d 轮: finalize 成功,解析完成 | 假设=%s", r, done.assumptions)
+                    return done
+            else:
+                result = f"未知工具 {tc.name}"
+            log.info("  → %s", result)
+            messages.append(tool_response(result, tool_call_id=tc.id, name=tc.name))
 
     log.error("intent_parser 超过 %d 轮仍未产出合法 DSL", max_rounds)
     raise RuntimeError(f"intent_parser 超过 {max_rounds} 轮仍未产出合法 DSL")
 
 
 def _brief(e: ValidationError) -> str:
-    """把 pydantic 报错压成一行 (字段路径 + 简短信息),便于日志查看。"""
+    """把 pydantic 报错压成一行 (字段路径 + 简短信息)。"""
     parts = []
     for err in e.errors():
         loc = ".".join(str(x) for x in err.get("loc", ()))
