@@ -1,0 +1,142 @@
+"""LLMClient: a Runnable that consumes messages and returns an assistant Message.
+
+Supports:
+ - one-shot (`invoke` / `chat`) and streaming (`stream`)
+ - native tool calling via `bind_tools(...)`
+ - flexible input: str | list[Message] | list[dict]
+"""
+
+from __future__ import annotations
+
+import copy
+import json
+import os
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any, AsyncIterator
+
+from agent_mfem.core.runnable import Runnable
+from agent_mfem.llm.messages import Message, ToolCall, to_openai, user
+
+if TYPE_CHECKING:
+    from agent_mfem.tools.base import Tool
+
+
+@dataclass
+class StreamEvent:
+    delta: str
+    accumulated: str
+    done: bool = False
+
+
+class LLMClient(Runnable):
+    def __init__(
+        self,
+        model: str = "gpt-4o-mini",
+        api_key: str | None = None,
+        base_url: str | None = None,
+        temperature: float = 0.1,
+        tools: list["Tool"] | None = None,
+    ):
+        self.model = model
+        self.temperature = temperature
+        self._api_key = api_key or os.getenv("OPENAI_API_KEY", "")
+        self._base_url = base_url or os.getenv("OPENAI_BASE_URL")
+        self.tools: list["Tool"] = list(tools) if tools else []
+        self._client = None
+
+    # --- composition ---------------------------------------------------------
+
+    def bind_tools(self, tools: list["Tool"]) -> "LLMClient":
+        """Return a copy of this client with `tools` available for the model to call."""
+        new = copy.copy(self)
+        new.tools = list(tools)
+        new._client = None  # lazy-rebuild not strictly needed; sharing is fine too
+        new._client = self._client
+        return new
+
+    # --- main entry points ---------------------------------------------------
+
+    async def invoke(self, input: Any) -> Message:
+        messages = _coerce_messages(input)
+        client = self._ensure_client()
+        kwargs: dict = {
+            "model": self.model,
+            "messages": to_openai(messages),
+            "temperature": self.temperature,
+        }
+        if self.tools:
+            kwargs["tools"] = [_tool_schema(t) for t in self.tools]
+        resp = await client.chat.completions.create(**kwargs)
+        choice = resp.choices[0].message
+        return _from_openai_message(choice)
+
+    # Alias preserved for ergonomics.
+    chat = invoke
+
+    async def stream(self, input: Any) -> AsyncIterator[StreamEvent]:
+        messages = _coerce_messages(input)
+        client = self._ensure_client()
+        s = await client.chat.completions.create(
+            model=self.model,
+            messages=to_openai(messages),
+            temperature=self.temperature,
+            stream=True,
+        )
+        accumulated = ""
+        async for chunk in s:
+            ch = chunk.choices[0]
+            delta = ch.delta.content or ""
+            accumulated += delta
+            yield StreamEvent(delta=delta, accumulated=accumulated, done=ch.finish_reason is not None)
+
+    # --- internals -----------------------------------------------------------
+
+    def _ensure_client(self):
+        if self._client is None:
+            from openai import AsyncOpenAI
+            self._client = AsyncOpenAI(api_key=self._api_key, base_url=self._base_url)
+        return self._client
+
+
+# --- helpers --------------------------------------------------------------------
+
+def _coerce_messages(input: Any) -> list[Message]:
+    if isinstance(input, str):
+        return [user(input)]
+    if isinstance(input, Message):
+        return [input]
+    if isinstance(input, list):
+        out: list[Message] = []
+        for item in input:
+            if isinstance(item, Message):
+                out.append(item)
+            elif isinstance(item, dict):
+                out.append(Message(**item))
+            else:
+                raise TypeError(f"unsupported message: {type(item).__name__}")
+        return out
+    raise TypeError(f"unsupported input: {type(input).__name__}")
+
+
+def _from_openai_message(choice) -> Message:
+    tool_calls: list[ToolCall] = []
+    if getattr(choice, "tool_calls", None):
+        for tc in choice.tool_calls:
+            try:
+                args = json.loads(tc.function.arguments or "{}")
+            except json.JSONDecodeError:
+                args = {"_raw": tc.function.arguments}
+            tool_calls.append(ToolCall(id=tc.id, name=tc.function.name, arguments=args))
+    return Message(role="assistant", content=choice.content or "", tool_calls=tool_calls)
+
+
+def _tool_schema(tool: "Tool") -> dict:
+    params = tool.args_model.model_json_schema() if tool.args_model else {"type": "object"}
+    return {
+        "type": "function",
+        "function": {
+            "name": tool.name,
+            "description": tool.description,
+            "parameters": params,
+        },
+    }
