@@ -14,3 +14,4 @@ venv/
 .rag_store
 tmp/
 *.html
+workspace/
