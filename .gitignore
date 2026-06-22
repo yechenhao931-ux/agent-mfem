@@ -7,6 +7,7 @@ __pycache__/
 .vscode/*.log
 data/
 *.log
+*.jsonl
 test_file/
 */build/
 venv/
@@ -15,3 +16,4 @@ venv/
 tmp/
 *.html
 workspace/
+
