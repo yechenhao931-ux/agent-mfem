@@ -18,6 +18,7 @@ from agent_mfem.core.runnable import Runnable
 from agent_mfem.llm.messages import Message, ToolCall, to_openai, user
 
 if TYPE_CHECKING:
+    from agent_mfem.observability import RunLogger
     from agent_mfem.tools.base import Tool
 
 
@@ -37,6 +38,7 @@ class LLMClient(Runnable):
         temperature: float = 0.1,
         tools: list["Tool"] | None = None,
         verify_ssl: bool | None = None,
+        logger: "RunLogger | None" = None,
     ):
         self.model = model or os.getenv("ECNU_MODEL") or os.getenv("OPENAI_MODEL") or "gpt-4o-mini"
         self.temperature = temperature
@@ -46,6 +48,7 @@ class LLMClient(Runnable):
             verify_ssl = os.getenv("ECNU_VERIFY_SSL", "true").strip().lower() not in ("false", "0", "no")
         self._verify_ssl = verify_ssl
         self.tools: list["Tool"] = list(tools) if tools else []
+        self.logger = logger
         self._client = None
 
     # --- composition ---------------------------------------------------------
@@ -63,16 +66,23 @@ class LLMClient(Runnable):
     async def invoke(self, input: Any) -> Message:
         messages = _coerce_messages(input)
         client = self._ensure_client()
+        msg_dicts = to_openai(messages)
+        tool_schemas = [_tool_schema(t) for t in self.tools] if self.tools else None
+        if self.logger:
+            self.logger.log_llm_request(msg_dicts, tool_schemas)
         kwargs: dict = {
             "model": self.model,
-            "messages": to_openai(messages),
+            "messages": msg_dicts,
             "temperature": self.temperature,
         }
-        if self.tools:
-            kwargs["tools"] = [_tool_schema(t) for t in self.tools]
+        if tool_schemas:
+            kwargs["tools"] = tool_schemas
         resp = await client.chat.completions.create(**kwargs)
-        choice = resp.choices[0].message
-        return _from_openai_message(choice)
+        choice = resp.choices[0]
+        out = _from_openai_message(choice.message)
+        if self.logger:
+            self.logger.log_llm_response(out.to_openai(), choice.finish_reason)
+        return out
 
     # Alias preserved for ergonomics.
     chat = invoke

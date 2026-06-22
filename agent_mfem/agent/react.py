@@ -20,11 +20,14 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from agent_mfem.llm.client import LLMClient
 from agent_mfem.llm.messages import Message, system, tool_response, user
 from agent_mfem.tools.base import Tool
+
+if TYPE_CHECKING:
+    from agent_mfem.observability import RunLogger
 
 
 @dataclass
@@ -48,11 +51,15 @@ class ReActAgent:
         *,
         system_prompt: str = "You are a helpful assistant. Use tools when useful.",
         max_iters: int = 10,
+        logger: "RunLogger | None" = None,
     ):
         self.llm = llm.bind_tools(tools)
+        if logger is not None:
+            self.llm.logger = logger
         self.tools_by_name = {t.name: t for t in tools}
         self.system_prompt = system_prompt
         self.max_iters = max_iters
+        self.logger = logger
 
     async def run(self, question: str) -> AgentResult:
         trace = AgentTrace()
@@ -69,15 +76,26 @@ class ReActAgent:
 
             for tc in ai_msg.tool_calls:
                 trace.tool_calls += 1
+                if self.logger:
+                    self.logger.log_tool_call(tc.name, tc.arguments)
                 tool = self.tools_by_name.get(tc.name)
                 if tool is None:
+                    err = f"unknown tool: {tc.name}"
+                    if self.logger:
+                        self.logger.log_tool_result(tc.name, ok=False, error=err)
                     history.append(tool_response(
-                        f'{{"error": "unknown tool: {tc.name}"}}',
+                        json.dumps({"error": err}),
                         tool_call_id=tc.id,
                         name=tc.name,
                     ))
                     continue
                 result = await tool.invoke(tc.arguments)
+                if self.logger:
+                    self.logger.log_tool_result(
+                        tc.name, ok=result.ok,
+                        value=result.value if result.ok else None,
+                        error=result.error if not result.ok else None,
+                    )
                 history.append(tool_response(
                     _serialize(result.value if result.ok else {"error": result.error}),
                     tool_call_id=tc.id,
