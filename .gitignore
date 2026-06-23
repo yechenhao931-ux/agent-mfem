@@ -16,4 +16,5 @@ venv/
 tmp/
 *.html
 workspace/
+out/
 

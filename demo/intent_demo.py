@@ -22,7 +22,7 @@ if str(ROOT) not in sys.path:
 
 from agent_mfem.agent import console_ask, parse_intent
 from agent_mfem.agent.console_input import read_line
-from agent_mfem.dsl import render
+from agent_mfem.dsl import build_mesh, render
 from agent_mfem.llm import LLMClient
 from agent_mfem.observability import RunLogger
 
@@ -75,6 +75,12 @@ async def main() -> None:
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(render(result.dsl).code)
     print(f"\n已渲染 MFEM C++ → {out.relative_to(ROOT)}")
+
+    # gmsh 后端: 把 .geo + .msh 也生成到 cpp 同目录 (运行时 cpp 按相对路径加载 .msh)。
+    if result.dsl.domain.mesh.backend == "gmsh":
+        msh = build_mesh(result.dsl, out.parent)
+        print(f"已生成 gmsh 网格 → {msh.relative_to(ROOT)} (+ 同目录 .geo)")
+
     print(f"LLM 往返日志 → {runlog.log_path.relative_to(ROOT)} (含 .jsonl)")
     print(f"Token 估算: {runlog.summary()['total_tokens']}")
 

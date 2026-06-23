@@ -29,14 +29,45 @@ output:    { vtk_file }
 | `size` | [Lx,Ly] / [Lx,Ly,Lz],全 > 0 | 区域尺寸 |
 | `origin` | 长度=dim,默认全 0 | 下角点 (非零时模板生成顶点平移) |
 | `mesh.element` | quad\|tri (2D) · hex\|tet (3D) | 单元类型 |
-| `mesh.resolution` | 长度=dim,每项 ≥ 1 | 每轴单元数 |
+| `mesh.resolution` | 长度=dim,每项 ≥ 1 | 每轴单元数 (gmsh 后端作密度提示→特征长度) |
 | `mesh.refine` | ≥ 0,默认 0 | 均匀加密次数 (每次 ×2^dim) |
+| `mesh.backend` | builtin(默认) \| gmsh | builtin=MFEM Cartesian (单材料);gmsh=外部网格 (多材料/分区热源必需) |
+| `mesh.geometry` | generate(默认) \| file | gmsh 专用:由 regions 生成 .geo,或网格用户自带文件 |
+| `mesh.geo_file` | 路径 | gmsh+file:用户 .geo(由 gmsh 网格化) 或 .msh(直接读取) |
+| `mesh.msh_file` | 路径,默认 mesh.msh | gmsh:生成 C++ 加载的 .msh 路径 |
 
 ## 3. physics
 
-### 3.1 material / source
+### 3.1 material / source (单材料,builtin 后端)
 - `material.conductivity` k > 0,W/(m·K)
 - `source.value` f,W/m³,默认 0 (无体热源)
+
+> 多材料时 `material`/`source` 不填,改用 `regions`(见 3.3)。
+
+### 3.3 regions — 多材料 / 分区热源 (gmsh 后端)
+
+`physics.regions` 是材料块列表,**非空即切到 gmsh 后端**,取代全局 `material`/`source`。
+每块在列表中的 1-based 次序即其 MFEM **element attribute**;模板用 `PWConstCoefficient`
+(按属性取值) 装配分区 k 和分区热源。
+
+| 字段 | 说明 |
+| --- | --- |
+| `name` | 块名,成为 gmsh 物理组名 (如 steel/chip) |
+| `box` | `geometry=generate` 必填:轴对齐范围 (绝对坐标,米) 2D `[x0,y0,x1,y1]` / 3D `[x0,y0,z0,x1,y1,z1]` |
+| `conductivity` | 该块 k > 0 |
+| `source` | 该块体热源 f,默认 0 |
+
+**生成几何 (`generate`)**:各 `box` 须**轴对齐拼满整个区域且互不重叠** (上下分层、并排分块)。
+`tiling.py` 沿所有块边切出共形网格 (共享点/线),`geo.py` 输出 `.geo`,每块一个
+`Physical Surface(name, i)` → attr i,每条命名面 `Physical Curve(face, t)` → 边界 attr
+(t 沿用 `faces.FACE_ATTR`,与 builtin 一致,故 BC 代码两后端通用)。**目前 generate 仅支持 2D**;
+3D 多材料请走 `file` 自带网格。
+
+**自带网格 (`file`)**:`mesh.geo_file` 指向 `.geo`(gmsh 网格化) 或 `.msh`(直接读),
+仍用 `regions`(可省 `box`) 按 `name` 绑定各块 k/源。
+
+> ⚠ MFEM 4.8 只认 **MSH 2.2 ASCII**,`mesh_build.py` 调 gmsh 固定 `-format msh22`
+> (gmsh 4.x 默认 msh4.1 会被 MFEM 误读)。gmsh 路径:`$GMSH_BIN` 或 `/Applications/Gmsh.app/...`。
 
 ### 3.2 boundary — 命名面
 
@@ -96,13 +127,17 @@ DSL 用 **JSON** 编写。
 ```bash
 python -m agent_mfem.dsl examples/steady_heat_2d.json out.cpp
 # 产出 out.cpp 与 out.normalized.json(填满默认值的规范形)
+# gmsh 后端时会额外在 out.cpp 同目录生成 .msh(CLI 自动调 build_mesh)
 ```
 
 ```python
-from agent_mfem.dsl import SteadyHeatDSL, render
+from agent_mfem.dsl import SteadyHeatDSL, render, build_mesh
 dsl = SteadyHeatDSL.from_dict(data)   # 校验,非法即抛 ValidationError
 res = render(dsl)                      # res.code, res.field_map
+if dsl.domain.mesh.backend == "gmsh":
+    build_mesh(dsl, out_dir)           # 写 .geo + 调 gmsh → .msh(供 cpp 加载)
 ```
 
-示例见 `examples/`:`steady_heat_2d` · `steady_heat_convection_2d` (Robin) · `steady_heat_3d`。
-三者均已通过 MFEM 4.8 编译 + 运行 (CG 收敛、无 NaN) 验证。
+示例见 `examples/`:`steady_heat_2d` · `steady_heat_convection_2d` (Robin) · `steady_heat_3d`
+· `steady_heat_multimat_2d` (gmsh 双材料+分区热源)。均已通过 MFEM 4.8 编译 + 运行
+(CG 收敛、无 NaN;多材料案例属性正确、全 quad、温度有界) 验证。
