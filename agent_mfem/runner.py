@@ -1,0 +1,157 @@
+"""Compile + run probe for the DSL pipeline (the FSM's COMPILE/RUN states).
+
+Deterministic, no LLM. Renders are turned into a binary and executed; the
+generated C++ prints a machine-readable diagnostics block (===DIAG_BEGIN===
+... ===DIAG_END===) which we parse back out. Everything funnels into one
+structured `RunReport` so the DIAGNOSE state can route on it:
+
+    phase="compile"  compile failed         -> stderr has line numbers (field_map)
+    phase="run"      ran but crashed/hung   -> returncode / timed_out / stderr
+    phase="done"     ran, DIAG parsed       -> diag dict (PHYS_CHECK consumes it)
+
+MFEM lives at $MFEM_DIR (default ~/Desktop/mfem-4.8), out-of-source build in
+`build/`; the verified compile line is `c++ -std=c++11 -O3 -DNDEBUG -I build
+-I . src.cpp build/libmfem.a -o out` (build include first, for mfem.hpp).
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+import re
+import subprocess
+from dataclasses import dataclass
+from pathlib import Path
+
+from agent_mfem.dsl import SteadyHeatDSL, build_mesh, render
+
+log = logging.getLogger(__name__)
+
+_DIAG_RE = re.compile(r"===DIAG_BEGIN===\s*(\{.*?\})\s*===DIAG_END===", re.S)
+_DEFAULT_MFEM = Path.home() / "Desktop" / "mfem-4.8"
+
+
+def mfem_dir() -> Path:
+    return Path(os.environ.get("MFEM_DIR") or _DEFAULT_MFEM)
+
+
+@dataclass
+class RunReport:
+    """Outcome of compiling and running one rendered DSL."""
+
+    ok: bool  # compiled AND ran to completion AND emitted a parseable DIAG
+    phase: str  # "compile" | "run" | "done" — where it stopped
+    compile_ok: bool
+    compile_log: str  # compiler stderr (line numbers → field_map)
+    returncode: int | None  # process exit code (None if it timed out / never ran)
+    timed_out: bool
+    stdout: str
+    stderr: str  # runtime stderr (e.g. MFEM_ABORT message)
+    diag: dict | None  # parsed DIAG-JSON, or None
+
+
+def parse_diag(stdout: str) -> dict | None:
+    """Extract and json.loads the DIAG block from a run's stdout."""
+    m = _DIAG_RE.search(stdout)
+    if not m:
+        return None
+    try:
+        return json.loads(m.group(1))
+    except json.JSONDecodeError:
+        return None
+
+
+def compile_cpp(cpp: Path, *, mfem: Path | None = None) -> tuple[bool, str, Path | None]:
+    """Compile one .cpp against MFEM. Returns (ok, compiler_stderr, binary|None)."""
+    cpp = Path(cpp)
+    m = mfem or mfem_dir()
+    binary = cpp.with_suffix("")
+    cmd = [
+        "c++", "-std=c++11", "-O3", "-DNDEBUG",
+        "-I", str(m / "build"), "-I", str(m),
+        str(cpp), str(m / "build" / "libmfem.a"),
+        "-o", str(binary),
+    ]
+    log.info("compiling %s", cpp.name)
+    proc = subprocess.run(cmd, capture_output=True, text=True)
+    ok = proc.returncode == 0 and binary.exists()
+    if not ok:
+        log.warning("compile failed for %s", cpp.name)
+    return ok, proc.stderr, (binary if ok else None)
+
+
+def run_binary(binary: Path, *, cwd: Path | None = None, timeout: float = 120) -> dict:
+    """Execute a binary with a timeout; capture stdout/stderr/exit. cwd defaults
+    to the binary's dir (the generated C++ loads its .msh by relative path)."""
+    binary = Path(binary).resolve()  # absolute: cwd may differ from the binary's dir
+    cwd = Path(cwd) if cwd else binary.parent
+    log.info("running %s (timeout=%ss)", binary.name, timeout)
+    try:
+        proc = subprocess.run(
+            [str(binary)], cwd=str(cwd), capture_output=True, text=True, timeout=timeout
+        )
+        return {
+            "returncode": proc.returncode,
+            "timed_out": False,
+            "stdout": proc.stdout,
+            "stderr": proc.stderr,
+        }
+    except subprocess.TimeoutExpired as e:
+        log.warning("run timed out after %ss: %s", timeout, binary.name)
+
+        def _txt(x: object) -> str:
+            return x.decode("utf-8", "replace") if isinstance(x, bytes) else (x or "")
+
+        return {
+            "returncode": None,
+            "timed_out": True,
+            "stdout": _txt(e.stdout),
+            "stderr": _txt(e.stderr),
+        }
+
+
+def compile_and_run(
+    cpp: Path, *, mfem: Path | None = None, cwd: Path | None = None, timeout: float = 120
+) -> RunReport:
+    """Compile then run a rendered .cpp into a single structured RunReport."""
+    ok_c, clog, binary = compile_cpp(cpp, mfem=mfem)
+    if not ok_c:
+        return RunReport(False, "compile", False, clog, None, False, "", "", None)
+
+    r = run_binary(binary, cwd=cwd or Path(cpp).parent, timeout=timeout)
+    diag = parse_diag(r["stdout"])
+    done = r["returncode"] == 0 and not r["timed_out"] and diag is not None
+    return RunReport(
+        ok=done,
+        phase="done" if done else "run",
+        compile_ok=True,
+        compile_log=clog,
+        returncode=r["returncode"],
+        timed_out=r["timed_out"],
+        stdout=r["stdout"],
+        stderr=r["stderr"],
+        diag=diag,
+    )
+
+
+def probe_dsl(
+    dsl: SteadyHeatDSL,
+    workdir: str | Path,
+    *,
+    name: str = "probe",
+    timeout: float = 120,
+    mfem: Path | None = None,
+) -> RunReport:
+    """RENDER + MESH + COMPILE + RUN a DSL end to end — the flow's runner node.
+
+    Writes <name>.cpp (and, for the gmsh backend, the .geo/.msh) into workdir,
+    then compiles and runs there.
+    """
+    workdir = Path(workdir)
+    workdir.mkdir(parents=True, exist_ok=True)
+    cpp = workdir / f"{name}.cpp"
+    cpp.write_text(render(dsl).code)
+    if dsl.domain.mesh.backend == "gmsh":
+        build_mesh(dsl, workdir)
+    return compile_and_run(cpp, mfem=mfem, cwd=workdir, timeout=timeout)

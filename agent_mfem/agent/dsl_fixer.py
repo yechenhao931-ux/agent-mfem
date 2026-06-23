@@ -1,0 +1,171 @@
+"""dsl_fixer: the REPAIR node — propose a targeted DSL patch from a Diagnosis.
+
+Given the current (validated) DSL and a `diagnose.Diagnosis` (category A), an LLM
+proposes the *minimal* change that fixes the failure, expressed as point-path
+patches. Two hard guards keep the loop from drifting:
+
+- **Whitelist**: only paths under `Diagnosis.suspect_fields` may be edited; any
+  other path is rejected and fed back (FLOW §5.3 — code-enforced, not prompt-only).
+- **Re-validation**: the patched dict must pass `SteadyHeatDSL.from_dict` (so the
+  same schema constraints that catch a bad value — k>0, dim↔element, BC coverage —
+  apply to fixes too). A failure is fed back for another attempt.
+
+Returns a candidate DSL'; the user-facing CONFIRM step is the caller's job
+(matches runner/diagnose: mechanism produces a structured result, the flow wraps it).
+"""
+
+from __future__ import annotations
+
+import copy
+import json
+import logging
+from dataclasses import dataclass, field
+from typing import Any
+
+from pydantic import BaseModel, Field, ValidationError
+
+from agent_mfem.agent.intent_parser import _brief, _schema_tool
+from agent_mfem.diagnose import Diagnosis
+from agent_mfem.dsl import SteadyHeatDSL
+from agent_mfem.llm import LLMClient, system, tool_response, user
+
+log = logging.getLogger(__name__)
+
+
+# ---------------------------------------------------------------------------
+# patch tool
+# ---------------------------------------------------------------------------
+
+
+class PatchChange(BaseModel):
+    path: str = Field(..., description="点号路径,如 'numerics.solver.max_iter' 或 'physics.boundary.top'。")
+    value: Any = Field(..., description="该路径的新值(标量或对象)。")
+
+
+class PatchArgs(BaseModel):
+    changes: list[PatchChange] = Field(..., description="一组定向修改;仅限白名单字段。")
+    rationale: str = Field(..., description="一句话说明为什么这样改能修复诊断到的问题。")
+
+
+# ---------------------------------------------------------------------------
+# whitelist-enforced patch application (pure)
+# ---------------------------------------------------------------------------
+
+
+def _allowed(path: str, whitelist: list[str]) -> bool:
+    return any(path == w or path.startswith(w + ".") for w in whitelist)
+
+
+def _set_path(d: Any, path: str, value: Any) -> None:
+    keys = path.split(".")
+    cur = d
+    for k in keys[:-1]:
+        cur = cur[int(k)] if isinstance(cur, list) else cur[k]
+    last = keys[-1]
+    if isinstance(cur, list):
+        cur[int(last)] = value
+    else:
+        cur[last] = value
+
+
+def apply_patch(
+    base: dict, changes: list[tuple[str, Any]], whitelist: list[str]
+) -> tuple[dict | None, list[str]]:
+    """Apply changes atomically. Returns (patched_dict, []) or (None, problems).
+
+    A change is rejected if its path is outside the whitelist or cannot be
+    located; on any problem nothing is applied (so the LLM redoes the whole patch).
+    """
+    problems = [f"{p}: 不在可改白名单 {whitelist}" for p, _ in changes if not _allowed(p, whitelist)]
+    if problems:
+        return None, problems
+    patched = copy.deepcopy(base)
+    for path, value in changes:
+        try:
+            _set_path(patched, path, value)
+        except (KeyError, IndexError, ValueError, TypeError) as e:
+            problems.append(f"{path}: 路径无法定位 ({e})")
+    if problems:
+        return None, problems
+    return patched, []
+
+
+# ---------------------------------------------------------------------------
+# repair loop
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class RepairResult:
+    dsl: SteadyHeatDSL | None  # candidate DSL' (None if repair failed)
+    changes: list[tuple[str, Any]] = field(default_factory=list)
+    rationale: str = ""
+    error: str | None = None
+    rounds: int = 0
+
+
+_SYSTEM_PROMPT = """你是 MFEM 稳态热仿真 DSL 的修复器。给定一次失败的诊断(证据 + 受疑字段白名单)
+和当前 DSL,提出**最小的定向修改**来修复问题。规则:
+- 只能改白名单里的字段;改其他字段会被代码拒绝。
+- 用 patch_dsl(changes=[{path, value}], rationale) 输出;path 用点号路径。
+- 物理量必须合理(导热系数>0、对流系数 h>0 等);改完仍须是一份合法 DSL。
+- 对症下药,不要无关改动:
+  · 不收敛 → 换求解器(cg/gmres/bicgstab)/预条件器,或加大 max_iter;
+  · 超时 → 同上,必要时降低网格分辨率;
+  · 温度越界 / NaN → 检查边界/材料/热源是否设错。"""
+
+
+def _describe(dsl: SteadyHeatDSL, diag: Diagnosis) -> str:
+    return (
+        f"诊断阶段: {diag.phase} | 类别: {diag.category} | 具体: {diag.klass}\n"
+        f"证据:\n{diag.evidence}\n\n"
+        f"只允许修改这些字段(白名单): {diag.suspect_fields}\n\n"
+        f"当前 DSL:\n{json.dumps(dsl.normalized(), ensure_ascii=False, indent=2)}\n\n"
+        "请用 patch_dsl 给出最小定向修改。"
+    )
+
+
+async def repair(
+    llm: LLMClient, dsl: SteadyHeatDSL, diag: Diagnosis, *, max_rounds: int = 4
+) -> RepairResult:
+    """LLM 据 Diagnosis 提定向 patch(限白名单),应用并重校验,产出候选 DSL'。"""
+    base = dsl.normalized()
+    tool = _schema_tool("patch_dsl", "提出对 DSL 的定向修改(仅限白名单字段)。", PatchArgs)
+    llm_t = llm.bind_tools([tool])
+    messages = [system(_SYSTEM_PROMPT), user(_describe(dsl, diag))]
+    log.info("dsl_fixer 开始 | klass=%s | 白名单=%s", diag.klass, diag.suspect_fields)
+
+    for r in range(1, max_rounds + 1):
+        reply = await llm_t.invoke(messages)
+        if not reply.tool_calls:
+            messages += [reply, user("请用 patch_dsl 工具给出修改,不要直接输出文本。")]
+            continue
+        messages.append(reply)
+        tc = reply.tool_calls[0]
+        log.info("第 %d 轮: patch_dsl(%s)", r, tc.arguments)
+
+        try:
+            args = PatchArgs(**tc.arguments)
+        except ValidationError as e:
+            messages.append(tool_response("参数错误: " + _brief(e), tool_call_id=tc.id, name=tc.name))
+            continue
+
+        changes = [(c.path, c.value) for c in args.changes]
+        patched, problems = apply_patch(base, changes, diag.suspect_fields)
+        if problems:
+            log.info("  → 拒绝: %s", problems)
+            messages.append(tool_response("; ".join(problems), tool_call_id=tc.id, name=tc.name))
+            continue
+        try:
+            dsl2 = SteadyHeatDSL.from_dict(patched)
+        except ValidationError as e:
+            messages.append(
+                tool_response("校验失败,请修正: " + _brief(e), tool_call_id=tc.id, name=tc.name)
+            )
+            continue
+
+        log.info("  → 候选修复就绪 | 改动=%s | 理由=%s", changes, args.rationale)
+        return RepairResult(dsl=dsl2, changes=changes, rationale=args.rationale, rounds=r)
+
+    log.warning("dsl_fixer 超过 %d 轮未得到有效修复", max_rounds)
+    return RepairResult(None, [], "", error=f"超过 {max_rounds} 轮未得到有效修复", rounds=max_rounds)

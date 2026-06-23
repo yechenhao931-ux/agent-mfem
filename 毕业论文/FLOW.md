@@ -155,6 +155,137 @@ DSL Schema 必须显式声明:
 
 ---
 
+## 3.5 运行状态机:状态清单 + 状态转移表
+
+> §3 是数据流总图,本节把它收成一台**有限状态机 (FSM)**:每个阶段是一个状态,边由"事件 / 错误分类"触发。整个 Agent 的运行就是这台机器从 `START` 跑到 `DONE` 或 `HALT`。核心不变量:**所有下游错误最终都汇回 DSL 这唯一一个修复面**(LLM 只改 DSL,代码永远是 render 出来的、从不手改),所以循环可收敛、可复现、可写 trace。
+>
+> (注:§2 的 yaml 示例、§6 的 Jinja2/mesh_file 写法是 06-22 初稿,现已演进为 **JSON DSL + 纯 Python render + gmsh 命名材料块 + 内嵌 DIAG-JSON**;本节按现状描述。)
+
+### 3.5.1 状态清单
+
+| 状态 | 含义 | 用 LLM | 失败时去向 |
+| --- | --- | --- | --- |
+| `PARSE` | NL→DSL,工具调用增量填写 | 是 | 单字段校验错→自回灌 LLM;缺必要量→`ASK_USER` |
+| `ASK_USER` | 向用户批量追问缺失物理量 | — | 用户放弃→`HALT` |
+| `VALIDATE` | pydantic 类型/值域 + 跨字段 + tiling 共形检查 | 否 | →`DIAGNOSE` |
+| `RENDER` | DSL→cpp + `field_map`(确定性,无 LLM) | 否 | 能力缺口→`HALT(capability)` |
+| `MESH` | gmsh:geo→msh(仅 gmsh 后端;builtin 跳过) | 否 | gmsh 失败→`DIAGNOSE` |
+| `COMPILE` | cpp→可执行 | 否 | 编译失败→`DIAGNOSE` |
+| `RUN` | 执行,抓 DIAG-JSON / stderr / exit / 超时 | 否 | 崩溃/abort/超时→`DIAGNOSE` |
+| `PHYS_CHECK` | 据 DIAG 判物理合理性(收敛/温度有界/无 NaN) | 否 | 不合理→`DIAGNOSE` |
+| `DIAGNOSE` | 定位出错阶段 + 分类(A/B/C)+ 反查 `suspect_fields` | 可选 | 按分类分流(见 3.5.3) |
+| `REPAIR` | `dsl_fixer` 产出**定向 patch**(限白名单字段) | 是 | →`CONFIRM` |
+| `CONFIRM` | 用户确认 DSL 改动 | — | 同意→`VALIDATE`;拒绝→`REPAIR` |
+| `DONE` | 物理合理,产物(cpp + msh + 结果)可交付 | — | **终态** |
+| `HALT` | 需用户介入,带 `reason`(能力缺口/预算耗尽/框架 bug/用户放弃) | — | **终态** |
+
+入口:`START → PARSE`。
+
+### 3.5.2 状态转移表
+
+| 当前状态 | 事件 / 条件 | 动作 | 下一状态 |
+| --- | --- | --- | --- |
+| `START` | 收到 NL intent | 初始化 state | `PARSE` |
+| `PARSE` | 工具参数单字段校验错 | 错误回灌 LLM 重填 | `PARSE` |
+| `PARSE` | `missing_required` 非空 | 生成问题清单 | `ASK_USER` |
+| `PARSE` | `finalize` 成功 | 产出候选 DSL | `VALIDATE` |
+| `ASK_USER` | 用户答复 | 注入 state | `PARSE` |
+| `ASK_USER` | 用户放弃 | — | `HALT(user_abort)` |
+| `VALIDATE` | 通过 | — | `RENDER` |
+| `VALIDATE` | 跨字段 / tiling 校验失败 | 记错误 + suspect | `DIAGNOSE` |
+| `RENDER` | 成功 | 产出 cpp + `field_map` | gmsh→`MESH` / builtin→`COMPILE` |
+| `RENDER` | 抛 `NotImplemented`(B 能力缺口) | — | `HALT(capability)` |
+| `MESH` | gmsh 成功 | 产出 `.msh` | `COMPILE` |
+| `MESH` | gmsh 失败(A 几何) | 抓 gmsh stderr | `DIAGNOSE` |
+| `COMPILE` | 成功 | 产出可执行 | `RUN` |
+| `COMPILE` | 失败(行号) | 抓 stderr + 行号 | `DIAGNOSE` |
+| `RUN` | 正常退出且有 DIAG | 解析 DIAG-JSON | `PHYS_CHECK` |
+| `RUN` | 崩溃 / abort / 超时 / 非有限 | 抓 stderr / exit | `DIAGNOSE` |
+| `PHYS_CHECK` | 收敛 + 温度有界 + 无 NaN | — | `DONE` |
+| `PHYS_CHECK` | 不收敛 / 越界 / NaN(A) | 记证据 | `DIAGNOSE` |
+| `DIAGNOSE` | 分类 A 且预算未尽 | `field_map`/DIAG → `suspect_fields` | `REPAIR` |
+| `DIAGNOSE` | 分类 B(能力缺口) | — | `HALT(capability)` |
+| `DIAGNOSE` | 分类 C(render/框架 bug) | — | `HALT(bug)` |
+| `DIAGNOSE` | 预算耗尽 / 同错复现(震荡) | — | `HALT(budget)` |
+| `REPAIR` | LLM 产出定向 patch | 仅命中白名单字段才 apply + 存快照 | `CONFIRM` |
+| `CONFIRM` | 用户同意 | 覆盖 DSL,`dsl_history` 入栈 | `VALIDATE` |
+| `CONFIRM` | 用户拒绝 / 追加提示 | 反馈带回 | `REPAIR` |
+| `CONFIRM` | 用户接管 | — | `HALT(user)` |
+
+每次转移追加一条 `state.trace`(见 §4),论文里就是一条完整的"诊断→修复"决策链。
+
+### 3.5.3 错误分类:不是所有错误都"返回 DSL"
+
+`DIAGNOSE` 的第一职责是**分类**,不同类走不同出口——把这三类混为一谈是这类闭环系统翻车的头号原因:
+
+| 类 | 含义 | 例子 | 出口 |
+| --- | --- | --- | --- |
+| **A 可改 DSL** | 错因落在 DSL 字段上,改字段能修 | 校验错、几何拼不上、不收敛、温度越界、NaN | 进 `REPAIR` 循环 |
+| **B 能力缺口** | DSL 表达了模板/求解器还不支持的东西 | 请求了未实现的物理/单元组合 | `HALT(capability)`,告诉用户,**别让 LLM 瞎改 DSL 绕** |
+| **C 框架 bug** | **校验过的 DSL 却编译不过 ⇒ 几乎一定是 render.py 模板 bug,不是 DSL 错** | 渲染出的 cpp 语法/API 错 | `HALT(bug)`,标给开发者,**绝不让 LLM 把 DSL 改畸形迁就 codegen** |
+
+> 关键判据:**DSL 已过 `VALIDATE` 时,COMPILE 失败应优先怀疑 C 而非 A。** 因为 render 是确定性的,一份合法 DSL 理应总能编译;编译错通常是模板问题。
+
+终止与防震荡:每类错误有独立预算(`attempts.per_class < 3`),总预算 `attempts.total < 10`;"同一错误连续两次"即判震荡 → `HALT(budget)`。`CONFIRM` 这道用户闸天然防跑飞。
+
+### 3.5.4 Node 表(节点 ↔ 机制实现 ↔ 是否用 LLM / Tools ↔ 现状)
+
+每个 FSM 状态对应一个 **Node**(`flow/node.py` 的 `Node`/`FnNode`):节点很薄,只做 `state→state` 适配,真正的能力在"机制实现"列的纯函数里(`render`/`mesh_build`/`runner`/`diagnose`)。"用 Tools"指节点内部是否驱动 LLM 工具调用(`tools/` 里的 `Tool`)。
+
+| 节点(状态) | 机制实现(落点) | 用 LLM | 用 Tools | 现状 |
+| --- | --- | --- | --- | --- |
+| `PARSE` | `agent/intent_parser.py`(`_FillSession`) | 是 | `set_fields`·`set_boundary`·`add_region`·`use_geo_file`·`ask_user`·`finalize` | ✅ |
+| `ASK_USER` | `console_ask`(可插拔 `ask_user`) | — | — | ✅ |
+| `VALIDATE` | `dsl/schema.py`(pydantic)+ `dsl/tiling.py` | 否 | — | ✅ |
+| `RENDER` | `dsl/render.py` → cpp + `field_map` | 否 | — | ✅ |
+| `MESH` | `dsl/geo.py` + `dsl/mesh_build.py`(gmsh `-format msh22`) | 否 | — | ✅ |
+| `COMPILE` | `runner.compile_cpp` | 否 | — | ✅ |
+| `RUN` | `runner.run_binary` + `parse_diag`(消费内嵌 DIAG-JSON) | 否 | — | ✅ |
+| `PHYS_CHECK` | `diagnose.phys_check`(收敛 / 有限 / 最大值原理界) | 否 | — | ✅ |
+| `DIAGNOSE` | `diagnose.diagnose`(A/B/C 分类 + `field_map` 反查 + 类→字段) | 可选¹ | — | ✅(规则版) |
+| `REPAIR` | `agent/dsl_fixer.py`(`repair`/`apply_patch`) | 是 | `patch_dsl`(点路径修改,限 `suspect_fields` 白名单) | ✅ |
+| `CONFIRM` | `ask_user` 交互 | — | — | 机制已有 |
+
+¹ 现为确定性规则;后续可叠一层 LLM 解读 stderr/DIAG 做更细分类。
+² `REPAIR` 用单个 `patch_dsl(changes=[{path,value}], rationale)` 工具 + 路径前缀白名单 + `from_dict` 重校验,而非直接复用 `set_fields/...`:按点路径改既有字段、白名单按前缀判定更直接,且 schema 约束(k>0、维度↔单元…)在重校验时同样生效。
+
+**节点产物契约**(供 `DIAGNOSE`/`REPAIR` 消费):
+- `runner.RunReport(ok, phase∈{compile,run,done}, compile_log, returncode, timed_out, stdout, stderr, diag)`
+- `diagnose.PhysCheck(ok, failures, expected_bounds)`
+- `diagnose.Diagnosis(phase, category∈{A,B,C}, klass, evidence, suspect_fields)` —— `suspect_fields` 即 `REPAIR` 唯一可改的字段白名单。
+
+> `runner.probe_dsl(dsl, workdir)` 把 RENDER+MESH+COMPILE+RUN 串成一体化探针(`flow` 的 runner 节点);`compile_and_run`/`run_binary`/`compile_cpp` 为分粒度入口。MFEM 路径 `$MFEM_DIR`(默认 `~/Desktop/mfem-4.8`)。
+
+### 3.5.5 Flow 路由表(节点级;与 §3.5.2 事件级转移表互补)
+
+| 节点 | 正常 → | 失败 → |
+| --- | --- | --- |
+| `START` | `PARSE` | — |
+| `PARSE` | `VALIDATE` | `ASK_USER`(缺信息) / 自环(单字段错回灌) |
+| `ASK_USER` | `PARSE` | `HALT`(用户放弃) |
+| `VALIDATE` | `RENDER` | `DIAGNOSE` |
+| `RENDER` | gmsh→`MESH` / builtin→`COMPILE` | `HALT(capability, B)` |
+| `MESH` | `COMPILE` | `DIAGNOSE` |
+| `COMPILE` | `RUN` | `DIAGNOSE`(多半判 C) |
+| `RUN` | `PHYS_CHECK` | `DIAGNOSE`(崩溃 / 超时) |
+| `PHYS_CHECK` | `DONE` | `DIAGNOSE`(physical) |
+| `DIAGNOSE` | `REPAIR`(A 类) | `HALT`(B 能力缺口 / C 框架 bug / 预算耗尽) |
+| `REPAIR` | `CONFIRM` | — |
+| `CONFIRM` | `VALIDATE` | `REPAIR`(用户拒绝) / `HALT`(用户接管) |
+
+### 3.5.6 现状结论(回答"框架能否支持")
+
+**闭环的全部节点能力已就位,且端到端自愈已验证。** `PARSE → VALIDATE → RENDER → MESH → COMPILE → RUN → PHYS_CHECK → DIAGNOSE → REPAIR` 各态均有落点:runner 产 `RunReport`,`diagnose` 判 `PhysCheck`/`Diagnosis`+`suspect_fields`,`dsl_fixer` 据此提白名单内的定向 patch、重校验后产候选 DSL'。
+
+闭环自愈集成验证(确定性,假 LLM 顶替修复决策):故意把 `solver.max_iter=2` → `RUN` 得 `converged=False` → `DIAGNOSE` 判 `not_converged`(suspect=solver)→ `REPAIR` 把 `max_iter` 改 1000 → 重跑 `converged=True`、温度有界 → `PHYS_CHECK` 通过、`DIAGNOSE` 返回 None → `DONE`。一圈 `RUN→DIAGNOSE→REPAIR→RUN` 走通。
+
+**编排已落地(含全链)**:`agent_mfem/flow/pipeline.py` 的 `build_flow(with_parse=)` 用 `Flow`+`FnNode` 把 `[parse →] run/phys_check/diagnose/repair/confirm/done/halt` 按 §3.5.5 路由表连成图(`run` 节点=`runner.probe_dsl`,涵盖 RENDER+MESH+COMPILE+RUN;`parse` 节点=`parse_intent`,自带 ASK_USER),含 `CONFIRM` 钩子与 `max_attempts` 预算。入口:`run_repair_loop(dsl,...)`(从 DSL 起)/`run_from_intent(intent,...)`(从 NL 起,全链)。Flow 引擎实跑通:① 有效修复→`DONE`;② 无效修复+预算=1→`HALT(budget_exhausted)`;③ **全链 NL→DSL→RUN→`DONE`**;④ **全链含自愈**:NL→DSL(max_iter=2)→RUN 不收敛→DIAGNOSE→REPAIR→CONFIRM→RUN 收敛→`DONE`。demo:`demo/flow_demo.py`(NL 文本走全链 / .json 走闭环 / 无参注入故障演示自愈)。
+两条反查通道(编译期 `field_map`、运行期 DIAG)——闭环承重墙——均已就位验证。
+
+**后续硬化(非阻塞)**:`CONFIRM` 接真用户交互(demo 已用 `read_line` 控制台确认);防震荡(同错签名连续两次即停,现仅预算计数);如需更细的失败定位,可把 `run` 拆成 RENDER/MESH/COMPILE/RUN 独立节点。
+
+---
+
 ## 4. State Schema (Flow 节点间流动的账本)
 
 ```python
@@ -281,3 +412,11 @@ field_map = {
 - 2026-06-22:规划方式定为静态 Flow + 条件边,不做 LLM 动态 planning。
 - 2026-06-22:不读取 MFEM API,模板写死;Agent 的核心价值是 DSL 填写 + 纠错闭环。
 - 2026-06-22:暂不做评测,先把闭环跑通。
+- 2026-06-23:DSL 落地为 **JSON + 纯 Python render**(非 yaml/Jinja2);几何从 mesh_file 演进为 **命名面 + builtin Cartesian / gmsh 双后端**(多材料用 gmsh 命名材料块,§2/§6 初稿据此过时)。
+- 2026-06-23:生成的 cpp 内嵌 **DIAG-JSON**(收敛/温度/属性/NaN),作为 `RUN`→`PHYS_CHECK`/`DIAGNOSE` 的运行期信号源。
+- 2026-06-23:补 §3.5 **运行状态机(状态清单 + 状态转移表 + A/B/C 错误分类)**;明确"校验过的 DSL 编译不过 ⇒ 怀疑 render bug(C)而非改 DSL(A)";确认唯一缺失环节是 COMPILE/RUN runner → DIAGNOSE 分类 → REPAIR。
+- 2026-06-23:落地 `agent_mfem/runner.py`(COMPILE/RUN 探针):`probe_dsl`/`compile_and_run`/`run_binary`/`compile_cpp` → `RunReport(ok,phase,compile_log,returncode,timed_out,stdout,stderr,diag)`,`phase∈{compile,run,done}` 对接转移表;四分支(done/编译错/运行崩溃 rc≠0/超时)均已验证。剩 DIAGNOSE 分类 + PHYS_CHECK + REPAIR + flow 编排。
+- 2026-06-23:落地 `agent_mfem/diagnose.py`(PHYS_CHECK + DIAGNOSE):`phys_check(diag,dsl)`→`PhysCheck`(收敛/有限/无源时最大值原理界);`diagnose(report,dsl,phys)`→`Diagnosis(phase,category A/B/C,klass,evidence,suspect_fields)`,编译错经 `field_map` 反查、运行/物理错按类→字段。补 §3.5.4 Node 表(含用 LLM/Tools 列)+ §3.5.5 Flow 路由表。剩 REPAIR(dsl_fixer)+ flow 编排。
+- 2026-06-23:落地 `agent_mfem/agent/dsl_fixer.py`(REPAIR):`repair(llm,dsl,diag)` 用单工具 `patch_dsl`(点路径)提定向修改,`apply_patch` 按前缀白名单(`suspect_fields`)+`from_dict` 重校验双重守卫,产候选 `RepairResult.dsl`。假 LLM 验证:一轮修复/出界回灌/非法值重校验回灌。**端到端闭环自愈验证通过**(max_iter=2 不收敛→诊断→修复→重跑收敛→DONE)。机制层零缺口,仅剩用 `flow/` 编排成图 + CONFIRM + 预算计数。
+- 2026-06-23:落地基础编排 `agent_mfem/flow/pipeline.py`:`build_flow()` 七节点(run/phys_check/diagnose/repair/confirm/done/halt)按 §3.5.5 路由表连图,`run_repair_loop()` 入口;Flow 引擎实跑通 DONE 路径与 HALT(budget_exhausted) 路径。
+- 2026-06-23:接入 `PARSE` 节点(`build_flow(with_parse=True)` + `run_from_intent`),全链 NL→DSL→Run→Diagnose→Repair 打通;Flow 引擎实跑 NL→DONE 与「NL→max_iter=2 不收敛→自愈→DONE」。demo `demo/flow_demo.py`(NL/JSON/无参三态)。剩硬化:真 CONFIRM(demo 已接)/防震荡/细分 RENDER·MESH·COMPILE·RUN。
