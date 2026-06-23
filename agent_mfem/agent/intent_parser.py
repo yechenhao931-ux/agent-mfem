@@ -292,8 +292,6 @@ class _FillSession:
             if "resolution" not in mesh:
                 mesh["resolution"] = [32, 32] if dim == 2 else [16, 16, 16]
                 self.assumptions.append(f"网格分辨率默认 {mesh['resolution']}")
-            if regions and mesh.get("backend") == "gmsh" and mesh.get("geometry", "generate") == "generate" and dim == 3:
-                return ("暂不支持三维‘生成几何’多材料;请用 use_geo_file 提供网格,或改二维。", None)
         if not regions and "value" not in s.get("physics", {}).get("source", {}):
             self.assumptions.append("无内部热源 (source=0)")
         if "solver" not in s.get("numerics", {}):

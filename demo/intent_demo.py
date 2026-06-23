@@ -73,8 +73,14 @@ async def main() -> None:
 
     out = ROOT / "workspace" / "dsl_out" / "from_intent.cpp"
     out.parent.mkdir(parents=True, exist_ok=True)
+
+    # 把归一化 DSL 也落盘 (cpp 同目录),便于复跑/审阅/复现。
+    dsl_json = out.with_suffix(".json")
+    dsl_json.write_text(json.dumps(result.dsl.normalized(), indent=2, ensure_ascii=False))
+    print(f"\n已保存归一化 DSL → {dsl_json.relative_to(ROOT)}")
+
     out.write_text(render(result.dsl).code)
-    print(f"\n已渲染 MFEM C++ → {out.relative_to(ROOT)}")
+    print(f"已渲染 MFEM C++ → {out.relative_to(ROOT)}")
 
     # gmsh 后端: 把 .geo + .msh 也生成到 cpp 同目录 (运行时 cpp 按相对路径加载 .msh)。
     if result.dsl.domain.mesh.backend == "gmsh":
