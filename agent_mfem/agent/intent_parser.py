@@ -74,6 +74,25 @@ class SetBoundaryArgs(BaseModel):
     t_inf: float | None = Field(None, description="convection: 环境温度 T_inf (℃)")
 
 
+class AddRegionArgs(BaseModel):
+    """加一个材料块(多材料/分区热源用)。每调用一次加一块;调用后整模型自动切到 gmsh 网格后端。"""
+
+    name: str = Field(..., description="材料块名,如 steel/copper/芯片。会成为 gmsh 物理组名")
+    conductivity: float = Field(..., gt=0, description="该块导热系数 k, W/(m·K), >0")
+    box: list[float] | None = Field(
+        None,
+        description="生成几何时必填: 轴对齐范围(绝对坐标,米) 2D [x0,y0,x1,y1] / 3D [x0,y0,z0,x1,y1,z1]。"
+        "所有块须拼满整个区域、互不重叠。若用户直接提供 geo 文件则省略,按 name 绑定。",
+    )
+    source: float | None = Field(None, description="该块体热源 f, W/m^3, 默认 0")
+
+
+class UseGeoFileArgs(BaseModel):
+    """用户直接提供网格几何时调用: 切到 gmsh 'file' 模式。仍需用 add_region 按名字绑定各块的 k。"""
+
+    geo_file: str = Field(..., description="用户提供的 .geo(由 gmsh 网格化) 或 .msh(直接读取) 文件路径")
+
+
 class AskUserArgs(BaseModel):
     questions: list[str] = Field(..., description="缺少的必要物理量,一次问清")
 
@@ -107,8 +126,16 @@ _SYSTEM_PROMPT = """你是 MFEM 热仿真前处理助手。通过**工具调用�
 - 每次工具返回会告诉你"还缺哪些必填项"。把缺的必要*物理*量用 `ask_user` **一次性问清**用户。
 - 全部必填就绪后调用 `finalize` 收尾。
 
+# 单材料 vs 多材料(关键判断)
+- **整个区域只有一种材料** → 用 `set_fields` 的 conductivity 填全局 k(走内建 Cartesian 网格,快)。
+- **区域内有多种材料 / 不同位置不同产热(多热源)** → **不要**填全局 conductivity,改用 `add_region` 每块调一次:
+  给 name、该块 k、该块体热源 source(无则省)、以及 box=轴对齐范围(2D [x0,y0,x1,y1] 绝对坐标米)。
+  **各块必须拼满整个区域且不重叠**(如上下分层、并排分块)。一旦用了 add_region,系统自动切到 gmsh 网格。
+- 用户**自带几何/网格文件**(.geo/.msh) → 先 `use_geo_file` 指定文件,再用 `add_region`(不带 box)按名字绑定每块的 k。
+- 注意: 三维多材料目前只支持 use_geo_file 自带网格,不支持自动生成几何。
+
 # 必须问用户、不许臆造的物理量
-维度、几何尺寸、导热系数 k、边界条件(哪些面、什么类型、数值)。用户没说清就 `ask_user`。
+维度、几何尺寸、导热系数 k(或各材料块的 k 与范围)、边界条件(哪些面、什么类型、数值)。用户没说清就 `ask_user`。
 适定性: 至少要有一个 dirichlet(定温) 或 convection(对流) 面,否则无法求解——若用户只给了绝热边界要追问。
 
 # 可自行取默认、不要问用户的(离散/数值)
@@ -162,11 +189,13 @@ class _FillSession:
     def missing_required(self) -> list[str]:
         m: list[str] = []
         dom = self.state.get("domain", {})
+        phys = self.state.get("physics", {})
         if "dim" not in dom:
             m.append("维度 dim (二维/三维)")
         if "size" not in dom:
             m.append("几何尺寸 size (各方向长度,米)")
-        if "conductivity" not in self.state.get("physics", {}).get("material", {}):
+        # 多材料: k 由各区域携带,不再要求全局 conductivity
+        if not phys.get("regions") and "conductivity" not in phys.get("material", {}):
             m.append("导热系数 conductivity")
         b = self._boundary()
         if not any(v.get("type") in ("dirichlet", "convection") for v in b.values()):
@@ -214,6 +243,35 @@ class _FillSession:
         self._boundary()[a.face] = bc
         return f"已设置边界 {a.face}={a.type}" + self._status_suffix()
 
+    def add_region(self, args: dict) -> str:
+        try:
+            a = AddRegionArgs(**args)
+        except ValidationError as e:
+            return "区域参数校验失败(只需改这些): " + _brief(e)
+        phys = self.state.setdefault("physics", {})
+        regions = phys.setdefault("regions", [])
+        reg: dict[str, Any] = {"name": a.name, "conductivity": a.conductivity}
+        if a.box is not None:
+            reg["box"] = a.box
+        if a.source is not None:
+            reg["source"] = a.source
+        regions.append(reg)
+        mesh = self.state.setdefault("domain", {}).setdefault("mesh", {})
+        mesh["backend"] = "gmsh"
+        mesh.setdefault("geometry", "generate")
+        return f"已加材料块 {a.name}(k={a.conductivity}),共 {len(regions)} 块" + self._status_suffix()
+
+    def use_geo_file(self, args: dict) -> str:
+        try:
+            a = UseGeoFileArgs(**args)
+        except ValidationError as e:
+            return "网格文件参数校验失败: " + _brief(e)
+        mesh = self.state.setdefault("domain", {}).setdefault("mesh", {})
+        mesh["backend"] = "gmsh"
+        mesh["geometry"] = "file"
+        mesh["geo_file"] = a.geo_file
+        return f"将用用户网格文件 {a.geo_file}(仍需 add_region 绑定各块 k)" + self._status_suffix()
+
     def ask(self, args: dict) -> str:
         questions = list(AskUserArgs(**args).questions)
         log.info("反问用户 %d 个问题: %s", len(questions), questions)
@@ -224,6 +282,7 @@ class _FillSession:
     def finalize(self) -> tuple[str, ParseResult | None]:
         s = copy.deepcopy(self.state)
         dim = s.get("domain", {}).get("dim")
+        regions = s.get("physics", {}).get("regions")
         if dim:
             s["domain"]["shape"] = "rectangle" if dim == 2 else "box"
             mesh = s["domain"].setdefault("mesh", {})
@@ -233,7 +292,9 @@ class _FillSession:
             if "resolution" not in mesh:
                 mesh["resolution"] = [32, 32] if dim == 2 else [16, 16, 16]
                 self.assumptions.append(f"网格分辨率默认 {mesh['resolution']}")
-        if "value" not in s.get("physics", {}).get("source", {}):
+            if regions and mesh.get("backend") == "gmsh" and mesh.get("geometry", "generate") == "generate" and dim == 3:
+                return ("暂不支持三维‘生成几何’多材料;请用 use_geo_file 提供网格,或改二维。", None)
+        if not regions and "value" not in s.get("physics", {}).get("source", {}):
             self.assumptions.append("无内部热源 (source=0)")
         if "solver" not in s.get("numerics", {}):
             self.assumptions.append("求解器默认 CG + Jacobi")
@@ -255,6 +316,8 @@ def _schema_tool(name: str, description: str, args_model: type[BaseModel]) -> To
 _TOOLS = [
     _schema_tool("set_fields", "一次填写任意多个标量 DSL 字段(维度/尺寸/材料/数值等)。", SetFieldsArgs),
     _schema_tool("set_boundary", "设置一个命名面的边界条件。", SetBoundaryArgs),
+    _schema_tool("add_region", "加一个材料块(多材料/分区热源);调用即切到 gmsh 网格后端。", AddRegionArgs),
+    _schema_tool("use_geo_file", "用户直接提供 geo/msh 网格文件时调用。", UseGeoFileArgs),
     _schema_tool("ask_user", "缺少必要物理量时,批量回问用户。", AskUserArgs),
     _schema_tool("finalize", "所有必要物理量已就绪时调用,收尾生成 DSL。", FinalizeArgs),
 ]
@@ -264,7 +327,7 @@ async def parse_intent(
     llm: LLMClient,
     intent: str,
     ask_user: AskUser = console_ask,
-    max_rounds: int = 12,
+    max_rounds: int = 36,
 ) -> ParseResult:
     """通过工具调用按字段填写,缺信息回问用户,产出已校验的 SteadyHeatDSL。"""
     sess = _FillSession(ask_user)
@@ -286,6 +349,10 @@ async def parse_intent(
                 result = sess.set_fields(tc.arguments)
             elif tc.name == "set_boundary":
                 result = sess.set_boundary(tc.arguments)
+            elif tc.name == "add_region":
+                result = sess.add_region(tc.arguments)
+            elif tc.name == "use_geo_file":
+                result = sess.use_geo_file(tc.arguments)
             elif tc.name == "ask_user":
                 result = sess.ask(tc.arguments)
             elif tc.name == "finalize":

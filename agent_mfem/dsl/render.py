@@ -103,33 +103,39 @@ def render(dsl: SteadyHeatDSL) -> RenderResult:
     )
 
     # ---------- Mesh ----------
-    el = _ELEMENT[dom.mesh.element]
-    n = dom.mesh.resolution
-    s = dom.size
     b.add("   // ---------- Mesh ----------")
-    if dim == 2:
-        mesh_line = (
-            f"   Mesh mesh = Mesh::MakeCartesian2D({n[0]}, {n[1]}, {el}, "
-            f"true, {_f(s[0])}, {_f(s[1])});"
-        )
+    if dom.mesh.backend == "gmsh":
+        # gmsh backend: load the .msh built by mesh_build (attributes carry the
+        # material regions; boundary attributes follow the faces.FACE_ATTR convention).
+        msh = dom.mesh.msh_file.rsplit("/", 1)[-1]
+        b.add(f'   Mesh mesh("{msh}");', field="domain.mesh")
     else:
-        mesh_line = (
-            f"   Mesh mesh = Mesh::MakeCartesian3D({n[0]}, {n[1]}, {n[2]}, "
-            f"{el}, {_f(s[0])}, {_f(s[1])}, {_f(s[2])});"
-        )
-    b.add(mesh_line, field="domain.mesh")
+        el = _ELEMENT[dom.mesh.element]
+        n = dom.mesh.resolution
+        s = dom.size
+        if dim == 2:
+            mesh_line = (
+                f"   Mesh mesh = Mesh::MakeCartesian2D({n[0]}, {n[1]}, {el}, "
+                f"true, {_f(s[0])}, {_f(s[1])});"
+            )
+        else:
+            mesh_line = (
+                f"   Mesh mesh = Mesh::MakeCartesian3D({n[0]}, {n[1]}, {n[2]}, "
+                f"{el}, {_f(s[0])}, {_f(s[1])}, {_f(s[2])});"
+            )
+        b.add(mesh_line, field="domain.mesh")
 
-    origin = dom.origin or [0.0] * dim
-    if any(o != 0.0 for o in origin):
-        shift = ", ".join(_f(o) for o in origin)
-        b.add(f"   // shift origin to ({shift})")
-        b.add(
-            "   for (int i = 0; i < mesh.GetNV(); ++i) {",
-            "      double *v = mesh.GetVertex(i);",
-        )
-        for d in range(dim):
-            b.add(f"      v[{d}] += {_f(origin[d])};")
-        b.add("   }", field="domain.origin")
+        origin = dom.origin or [0.0] * dim
+        if any(o != 0.0 for o in origin):
+            shift = ", ".join(_f(o) for o in origin)
+            b.add(f"   // shift origin to ({shift})")
+            b.add(
+                "   for (int i = 0; i < mesh.GetNV(); ++i) {",
+                "      double *v = mesh.GetVertex(i);",
+            )
+            for d in range(dim):
+                b.add(f"      v[{d}] += {_f(origin[d])};")
+            b.add("   }", field="domain.origin")
 
     if dom.mesh.refine > 0:
         b.add(
@@ -190,10 +196,20 @@ def render(dsl: SteadyHeatDSL) -> RenderResult:
         "   // ---------- RHS: ∫ f w dx  −  ∮ q w dS (Neumann)  +  ∮ h T_inf w dS (Robin) ----------",
         "   LinearForm b(&fespace);",
     )
-    b.add(
-        f"   ConstantCoefficient f_coef({_f(dsl.physics.source.value)});",
-        field="physics.source.value",
-    )
+    if dsl.domain.mesh.backend == "gmsh":
+        regs = dsl.physics.regions
+        b.add(f"   Vector f_vec({len(regs)});")
+        for i, r in enumerate(regs):
+            b.add(
+                f"   f_vec({i}) = {_f(r.source)};   // {r.name} (attr {i + 1})",
+                field=f"physics.regions.{i}.source",
+            )
+        b.add("   PWConstCoefficient f_coef(f_vec);")
+    else:
+        b.add(
+            f"   ConstantCoefficient f_coef({_f(dsl.physics.source.value)});",
+            field="physics.source.value",
+        )
     b.add("   b.AddDomainIntegrator(new DomainLFIntegrator(f_coef));")
     for face, spec in neumann:
         if spec.flux == 0.0:
@@ -219,10 +235,20 @@ def render(dsl: SteadyHeatDSL) -> RenderResult:
         "   // ---------- Bilinear: a(T,w) = ∫ k ∇T·∇w  +  ∮ h T w dS (Robin) ----------",
         "   BilinearForm a(&fespace);",
     )
-    b.add(
-        f"   ConstantCoefficient k_coef({_f(dsl.physics.material.conductivity)});",
-        field="physics.material.conductivity",
-    )
+    if dsl.domain.mesh.backend == "gmsh":
+        regs = dsl.physics.regions
+        b.add(f"   Vector k_vec({len(regs)});")
+        for i, r in enumerate(regs):
+            b.add(
+                f"   k_vec({i}) = {_f(r.conductivity)};   // {r.name} (attr {i + 1})",
+                field=f"physics.regions.{i}.conductivity",
+            )
+        b.add("   PWConstCoefficient k_coef(k_vec);")
+    else:
+        b.add(
+            f"   ConstantCoefficient k_coef({_f(dsl.physics.material.conductivity)});",
+            field="physics.material.conductivity",
+        )
     b.add("   a.AddDomainIntegrator(new DiffusionIntegrator(k_coef));")
     for face, spec in convection:
         b.add(

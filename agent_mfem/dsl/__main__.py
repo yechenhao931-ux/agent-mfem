@@ -12,7 +12,7 @@ import json
 import sys
 from pathlib import Path
 
-from agent_mfem.dsl import SteadyHeatDSL, render
+from agent_mfem.dsl import SteadyHeatDSL, build_mesh, render
 
 
 def main(argv: list[str]) -> int:
@@ -26,11 +26,16 @@ def main(argv: list[str]) -> int:
 
     if len(argv) >= 2:
         out = Path(argv[1])
+        out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(result.code)
         out.with_suffix(".normalized.json").write_text(
             json.dumps(dsl.normalized(), indent=2, ensure_ascii=False)
         )
-        print(f"wrote {out} ({len(result.code.splitlines())} lines)")
+        msg = f"wrote {out} ({len(result.code.splitlines())} lines)"
+        if dsl.domain.mesh.backend == "gmsh":
+            msh = build_mesh(dsl, out.parent)  # gmsh: .msh next to the .cpp
+            msg += f"; meshed {msh.name}"
+        print(msg)
     else:
         sys.stdout.write(result.code)
     return 0

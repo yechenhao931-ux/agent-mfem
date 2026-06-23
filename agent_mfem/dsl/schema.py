@@ -44,10 +44,27 @@ class Mesh(BaseModel):
         ..., description="Element type. 2D: quad|tri. 3D: hex|tet."
     )
     resolution: list[int] = Field(
-        ..., description="Initial element count per axis; length must equal dim, each >= 1."
+        ..., description="Element count per axis; length must equal dim, each >= 1. "
+        "builtin: exact per-axis subdivisions. gmsh: density hint (→ characteristic length).",
     )
     refine: int = Field(
         0, ge=0, description="Uniform refinements after construction; each ×2^dim elements."
+    )
+    backend: Literal["builtin", "gmsh"] = Field(
+        "builtin",
+        description="'builtin' = MFEM Cartesian mesh (single material). "
+        "'gmsh' = external gmsh mesh, required for multi-material / region sources.",
+    )
+    geometry: Literal["generate", "file"] = Field(
+        "generate",
+        description="gmsh only. 'generate' = build a .geo from physics.regions; "
+        "'file' = mesh a user-provided .geo/.msh (see geo_file).",
+    )
+    geo_file: str | None = Field(
+        None, description="gmsh+file: path to a user .geo (meshed by gmsh) or .msh (used as-is)."
+    )
+    msh_file: str = Field(
+        "mesh.msh", description="gmsh: path to the .msh the generated C++ loads."
     )
 
 
@@ -101,6 +118,20 @@ class Source(BaseModel):
     value: float = Field(0.0, description="Constant volumetric heat source f, W/m^3. 0 = none.")
 
 
+class Region(BaseModel):
+    """A named material block (gmsh backend). Becomes a gmsh physical group; its
+    1-based order in physics.regions is its MFEM element attribute."""
+
+    name: str = Field(..., description="Block name, e.g. 'steel'. Used as the gmsh physical-group name.")
+    box: list[float] | None = Field(
+        None,
+        description="geometry='generate' only: axis-aligned extent in absolute coords, "
+        "[x0,y0,x1,y1] (2D) or [x0,y0,z0,x1,y1,z1] (3D). Blocks must tile the domain.",
+    )
+    conductivity: float = Field(..., gt=0, description="k in this block, W/(m·K).")
+    source: float = Field(0.0, description="Volumetric heat source f in this block, W/m^3.")
+
+
 class DirichletBC(BaseModel):
     type: Literal["dirichlet"]
     temperature: float = Field(..., description="Prescribed boundary temperature T_b (°C).")
@@ -126,8 +157,15 @@ BoundaryCondition = Annotated[
 
 
 class Physics(BaseModel):
-    material: Material
+    material: Material | None = Field(
+        None, description="Single global material (builtin backend). Ignored when regions are set."
+    )
     source: Source = Field(default_factory=Source)
+    regions: list[Region] = Field(
+        default_factory=list,
+        description="Material blocks for the gmsh backend; each carries its own k and source. "
+        "When non-empty, supersedes the global material/source.",
+    )
     boundary: dict[str, BoundaryCondition] = Field(
         default_factory=dict,
         description="Map face name -> BC. Faces left/right/bottom/top (+front/back in 3D). "
@@ -179,6 +217,39 @@ class SteadyHeatDSL(BaseModel):
     physics: Physics
     numerics: Numerics = Field(default_factory=Numerics)
     output: Output = Field(default_factory=Output)
+
+    @model_validator(mode="after")
+    def _check_backend(self) -> "SteadyHeatDSL":
+        mesh = self.domain.mesh
+        regions = self.physics.regions
+
+        if mesh.backend == "builtin":
+            if regions:
+                raise ValueError("physics.regions requires domain.mesh.backend='gmsh'")
+            if self.physics.material is None:
+                raise ValueError("builtin backend needs physics.material.conductivity")
+            return self
+
+        # gmsh backend
+        if mesh.geometry == "file":
+            if not mesh.geo_file:
+                raise ValueError("mesh.geometry='file' needs mesh.geo_file")
+            if not regions:
+                raise ValueError("mesh.geometry='file' still needs physics.regions to bind k/source by name")
+            return self
+
+        # gmsh + generate: regions must tile the domain
+        if not regions:
+            raise ValueError("gmsh 'generate' geometry needs at least one region")
+        boxes = []
+        for i, r in enumerate(regions):
+            if r.box is None:
+                raise ValueError(f"region '{r.name}' needs a box under geometry='generate'")
+            boxes.append(r.box)
+        from agent_mfem.dsl.tiling import grid_cells  # local import: avoids cycle
+
+        grid_cells(self.domain.dim, self.domain.origin, self.domain.size, boxes)
+        return self
 
     @model_validator(mode="after")
     def _check_boundary(self) -> "SteadyHeatDSL":
