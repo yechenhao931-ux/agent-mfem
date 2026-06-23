@@ -287,6 +287,29 @@ def render(dsl: SteadyHeatDSL) -> RenderResult:
     b.add("   a.RecoverFEMSolution(X, b, T);")
     b.blank()
 
+    # ---------- Diagnostics (machine-readable; for the agent's diagnose→fix loop) ----------
+    # A single JSON line between stable markers so a downstream parser can
+    # grep it out of the solver's own (noisier) print and json.loads it.
+    b.add("   // ---------- Diagnostics (machine-readable JSON for the agent) ----------")
+    b.add(
+        '   cout << "===DIAG_BEGIN===" << endl;',
+        '   cout << "{"',
+        '        << "\\"converged\\": "      << (solver.GetConverged() ? "true" : "false")',
+        '        << ", \\"iterations\\": "    << solver.GetNumIterations()',
+        '        << ", \\"final_residual\\": " << solver.GetFinalNorm()',
+        '        << ", \\"ndofs\\": "         << fespace.GetTrueVSize()',
+        '        << ", \\"num_elements\\": "  << mesh.GetNE()',
+        '        << ", \\"num_materials\\": " << mesh.attributes.Max()',
+        '        << ", \\"num_bdr_attr\\": "  << mesh.bdr_attributes.Max()',
+        '        << ", \\"nonfinite_nodes\\": " << T.CheckFinite()',
+        '        << ", \\"T_min\\": "         << T.Min()',
+        '        << ", \\"T_max\\": "         << T.Max()',
+        '        << ", \\"T_mean\\": "        << (T.Sum() / T.Size())',
+        '        << "}" << endl;',
+        '   cout << "===DIAG_END===" << endl;',
+    )
+    b.blank()
+
     # ---------- Output (ParaView, ASCII) ----------
     name = dsl.output.name
     order = dsl.numerics.fem.order
