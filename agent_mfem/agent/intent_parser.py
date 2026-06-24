@@ -81,8 +81,9 @@ class AddRegionArgs(BaseModel):
     conductivity: float = Field(..., gt=0, description="该块导热系数 k, W/(m·K), >0")
     box: list[float] | None = Field(
         None,
-        description="生成几何时必填: 轴对齐范围(绝对坐标,米) 2D [x0,y0,x1,y1] / 3D [x0,y0,z0,x1,y1,z1]。"
-        "所有块须拼满整个区域、互不重叠。若用户直接提供 geo 文件则省略,按 name 绑定。",
+        description="轴对齐范围(绝对坐标,米) 2D [x0,y0,x1,y1] / 3D [x0,y0,z0,x1,y1,z1]。"
+        "generate 模式: 内嵌块给 box(互不重叠);**留一个不带 box 的块当背景/基体材料**填满其余"
+        "(基体+内嵌, 如块体里埋热源)。file 模式(自带 geo): 省略 box, 按 name 绑定。",
     )
     source: float | None = Field(None, description="该块体热源 f, W/m^3, 默认 0")
 
@@ -128,11 +129,11 @@ _SYSTEM_PROMPT = """你是 MFEM 热仿真前处理助手。通过**工具调用�
 
 # 单材料 vs 多材料(关键判断)
 - **整个区域只有一种材料** → 用 `set_fields` 的 conductivity 填全局 k(走内建 Cartesian 网格,快)。
-- **区域内有多种材料 / 不同位置不同产热(多热源)** → **不要**填全局 conductivity,改用 `add_region` 每块调一次:
-  给 name、该块 k、该块体热源 source(无则省)、以及 box=轴对齐范围(2D [x0,y0,x1,y1] 绝对坐标米)。
-  **各块必须拼满整个区域且不重叠**(如上下分层、并排分块)。一旦用了 add_region,系统自动切到 gmsh 网格。
+- **区域内有多种材料 / 不同位置不同产热(多热源)** → **不要**填全局 conductivity,改用 `add_region` 每块调一次
+  (name、该块 k、体热源 source 无则省、box=轴对齐绝对坐标范围)。一旦用 add_region 即切 gmsh 自动网格(2D/3D 均支持自动生成几何)。两种排布:
+  · **拼满式**(上下分层、并排分块):每块都给 box,须拼满整个区域且互不重叠。
+  · **基体+内嵌块**(如 5m 立方体里埋两个热源块):内嵌块各给 box(互不重叠),**再加一个不带 box 的"背景/基体"材料**(给 name+k、无 box)填满其余;最多一个背景。
 - 用户**自带几何/网格文件**(.geo/.msh) → 先 `use_geo_file` 指定文件,再用 `add_region`(不带 box)按名字绑定每块的 k。
-- 注意: 三维多材料目前只支持 use_geo_file 自带网格,不支持自动生成几何。
 
 # 必须问用户、不许臆造的物理量
 维度、几何尺寸、导热系数 k(或各材料块的 k 与范围)、边界条件(哪些面、什么类型、数值)。用户没说清就 `ask_user`。

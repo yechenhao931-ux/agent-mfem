@@ -125,8 +125,10 @@ class Region(BaseModel):
     name: str = Field(..., description="Block name, e.g. 'steel'. Used as the gmsh physical-group name.")
     box: list[float] | None = Field(
         None,
-        description="geometry='generate' only: axis-aligned extent in absolute coords, "
-        "[x0,y0,x1,y1] (2D) or [x0,y0,z0,x1,y1,z1] (3D). Blocks must tile the domain.",
+        description="geometry='generate': axis-aligned extent in absolute coords, "
+        "[x0,y0,x1,y1] (2D) or [x0,y0,z0,x1,y1,z1] (3D). Inclusion boxes must not "
+        "overlap; together with one optional background region (box omitted = fills "
+        "the rest, the 'matrix') they cover the domain. Omit also for geometry='file'.",
     )
     conductivity: float = Field(..., gt=0, description="k in this block, W/(m·K).")
     source: float = Field(0.0, description="Volumetric heat source f in this block, W/m^3.")
@@ -238,16 +240,20 @@ class SteadyHeatDSL(BaseModel):
                 raise ValueError("mesh.geometry='file' still needs physics.regions to bind k/source by name")
             return self
 
-        # gmsh + generate: regions must tile the domain
+        # gmsh + generate: inclusion boxes + an optional single background region
+        # (box omitted) fill the domain. A region with a box is an inclusion; at
+        # most one region may omit its box to act as the background "matrix".
         if not regions:
             raise ValueError("gmsh 'generate' geometry needs at least one region")
-        boxes = []
-        for i, r in enumerate(regions):
-            if r.box is None:
-                raise ValueError(f"region '{r.name}' needs a box under geometry='generate'")
-            boxes.append(r.box)
+        boxless = [r.name for r in regions if r.box is None]
+        if len(boxless) > 1:
+            raise ValueError(
+                f"geometry='generate' allows at most one background region "
+                f"(box omitted = fills the rest); got {boxless}"
+            )
         from agent_mfem.dsl.tiling import grid_cells  # local import: avoids cycle
 
+        boxes = [r.box for r in regions]  # None entry = background; grid_cells checks gaps/overlaps
         grid_cells(self.domain.dim, self.domain.origin, self.domain.size, boxes)
         return self
 

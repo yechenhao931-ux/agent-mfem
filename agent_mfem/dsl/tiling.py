@@ -7,8 +7,11 @@ each cell to the single region that contains it. This module is the shared
 decomposition used by both the schema validator (to reject gaps/overlaps early)
 and the .geo generator (to emit one surface/volume per cell).
 
-A valid tiling: the boxes exactly partition the domain — every grid cell is
-covered by exactly one region (no gap), and no two regions overlap.
+A valid tiling: every grid cell is covered by exactly one region. Inclusion
+boxes may not overlap each other. Cells covered by no inclusion box fall to the
+single optional *background* region — a region whose box is omitted (`None`),
+the "matrix" that fills the rest (e.g. two heat-source blocks embedded in a
+block). With no background, an uncovered cell is a gap error (strict partition).
 """
 
 from __future__ import annotations
@@ -49,18 +52,26 @@ def _cuts(lo: float, hi: float, edges: set[float]) -> list[float]:
 
 
 def grid_cells(
-    dim: int, origin: list[float], size: list[float], boxes: list[list[float]]
+    dim: int, origin: list[float], size: list[float], boxes: list[list[float] | None]
 ) -> list[Cell]:
     """Decompose the domain into grid cells, each tagged with its region index.
 
-    Raises ValueError on a box outside the domain, a gap (cell covered by no
-    region), or an overlap (cell covered by more than one region).
+    `boxes` is aligned with the regions list; an entry of `None` marks the single
+    optional background region (fills cells no inclusion box covers). Raises
+    ValueError on >1 background, a box outside the domain, two inclusions
+    overlapping, or — when there is no background — a cell covered by no box.
     """
     dlo = [origin[a] for a in range(dim)]
     dhi = [origin[a] + size[a] for a in range(dim)]
-    bounds = [_box_bounds(b, dim) for b in boxes]
 
-    for i, (lo, hi) in enumerate(bounds):
+    bg_idx = [i for i, b in enumerate(boxes) if b is None]
+    if len(bg_idx) > 1:
+        raise ValueError(f"at most one background region (box omitted) allowed, got {len(bg_idx)}")
+    background = bg_idx[0] if bg_idx else None
+
+    # Inclusion boxes keep their original region index.
+    incl = [(i, *_box_bounds(b, dim)) for i, b in enumerate(boxes) if b is not None]
+    for i, lo, hi in incl:
         for a in range(dim):
             if lo[a] < dlo[a] - _EPS or hi[a] > dhi[a] + _EPS:
                 raise ValueError(
@@ -68,10 +79,10 @@ def grid_cells(
                     f"[{lo[a]}, {hi[a]}] not within [{dlo[a]}, {dhi[a]}]"
                 )
 
-    # Cut coordinates per axis: domain edges plus every box edge.
+    # Cut coordinates per axis: domain edges plus every inclusion box edge.
     axis_cuts = []
     for a in range(dim):
-        edges = {lo[a] for lo, _ in bounds} | {hi[a] for _, hi in bounds}
+        edges = {lo[a] for _, lo, _ in incl} | {hi[a] for _, _, hi in incl}
         axis_cuts.append(_cuts(dlo[a], dhi[a], edges))
 
     def _contains(lo: tuple, hi: tuple, c: tuple) -> bool:
@@ -84,15 +95,20 @@ def grid_cells(
     def _walk(axis: int, lo: list[float], hi: list[float]) -> None:
         if axis == dim:
             centroid = tuple((lo[a] + hi[a]) / 2 for a in range(dim))
-            owners = [i for i, (blo, bhi) in enumerate(bounds) if _contains(blo, bhi, centroid)]
-            if not owners:
-                raise ValueError(f"gap in tiling: cell centered at {centroid} is in no region")
+            owners = [i for i, blo, bhi in incl if _contains(blo, bhi, centroid)]
             if len(owners) > 1:
-                names = [str(i) for i in owners]
                 raise ValueError(
-                    f"overlap in tiling: cell centered at {centroid} is in regions {names}"
+                    f"overlap in tiling: cell centered at {centroid} is in regions {owners}"
                 )
-            cells.append(Cell(tuple(lo), tuple(hi), owners[0]))
+            if owners:
+                region = owners[0]
+            elif background is not None:
+                region = background
+            else:
+                raise ValueError(
+                    f"gap in tiling: cell centered at {centroid} is in no region (and no background)"
+                )
+            cells.append(Cell(tuple(lo), tuple(hi), region))
             return
         for a0, a1 in intervals[axis]:
             _walk(axis + 1, lo + [a0], hi + [a1])
