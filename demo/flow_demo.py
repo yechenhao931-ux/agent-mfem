@@ -65,6 +65,19 @@ def _console_confirm(changes: list, rationale: str) -> bool:
     return read_line("  采纳? [Y/n] ").strip().lower() in ("", "y", "yes")
 
 
+def _make_viewer(dsl, workdir: Path, *, title: str) -> None:
+    """DISPLAY: 把最后一次成功仿真的 ParaView 输出渲染成一个独立 HTML 网页。"""
+    result_dir = workdir / dsl.output.name  # 仿真把 ParaView 集合写到 <workdir>/<output.name>/
+    html = workdir / "result.html"
+    try:
+        from display.paraview_to_html import generate_html
+
+        generate_html(result_dir, html, title=title or dsl.output.name)
+        print(f"可视化网页 → {html.relative_to(ROOT)}  (用浏览器打开)")
+    except Exception as e:  # noqa: BLE001 — 仿真已成功, 出图失败不该让 demo 崩
+        print(f"可视化网页生成失败: {e}")
+
+
 async def main() -> None:
     _load_env()
     _setup_logging()
@@ -105,6 +118,7 @@ async def main() -> None:
         out = workdir / "healed.json"
         out.write_text(json.dumps(state["dsl"].normalized(), indent=2, ensure_ascii=False))
         print(f"最终 DSL → {out.relative_to(ROOT)}  | 产物(cpp/msh)在 {workdir.relative_to(ROOT)}/")
+        _make_viewer(state["dsl"], workdir, title=arg)
     print(f"LLM 往返日志 → {runlog.log_path.relative_to(ROOT)}")
 
 
