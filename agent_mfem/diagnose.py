@@ -117,7 +117,7 @@ def _suspect(klass: str, dsl: SteadyHeatDSL) -> list[str]:
     return []
 
 
-def _tail(s: str, n: int = 600) -> str:
+def _tail(s: str, n: int = 2048) -> str:
     s = (s or "").strip()
     return s[-n:]
 
