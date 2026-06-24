@@ -29,8 +29,10 @@ from agent_mfem.dsl.faces import FACES_BY_DIM
 
 
 class Problem(BaseModel):
-    type: Literal["steady_heat"] = Field(
-        "steady_heat", description="Simulation type. v1 only supports 'steady_heat'."
+    type: Literal["steady_heat", "transient_heat"] = Field(
+        "steady_heat",
+        description="Simulation type: 'steady_heat' (default) or 'transient_heat' "
+        "(ρc ∂T/∂t = ∇·(k∇T) + f, Backward Euler).",
     )
 
 
@@ -112,6 +114,12 @@ class Material(BaseModel):
     conductivity: float = Field(
         ..., gt=0, description="Isotropic constant conductivity k, W/(m·K)."
     )
+    density: float | None = Field(
+        None, gt=0, description="Density ρ, kg/m^3. Required for transient_heat (→ ρc)."
+    )
+    specific_heat: float | None = Field(
+        None, gt=0, description="Specific heat capacity c, J/(kg·K). Required for transient_heat."
+    )
 
 
 class Source(BaseModel):
@@ -132,6 +140,12 @@ class Region(BaseModel):
     )
     conductivity: float = Field(..., gt=0, description="k in this block, W/(m·K).")
     source: float = Field(0.0, description="Volumetric heat source f in this block, W/m^3.")
+    density: float | None = Field(
+        None, gt=0, description="Density ρ in this block, kg/m^3. Required for transient_heat."
+    )
+    specific_heat: float | None = Field(
+        None, gt=0, description="Specific heat c in this block, J/(kg·K). Required for transient_heat."
+    )
 
 
 class DirichletBC(BaseModel):
@@ -168,6 +182,9 @@ class Physics(BaseModel):
         description="Material blocks for the gmsh backend; each carries its own k and source. "
         "When non-empty, supersedes the global material/source.",
     )
+    initial_temperature: float | None = Field(
+        None, description="Uniform initial temperature T0 (°C). Required for transient_heat."
+    )
     boundary: dict[str, BoundaryCondition] = Field(
         default_factory=dict,
         description="Map face name -> BC. Faces left/right/bottom/top (+front/back in 3D). "
@@ -193,9 +210,22 @@ class Solver(BaseModel):
     max_iter: int = Field(1000, gt=0)
 
 
+class Time(BaseModel):
+    """Time-stepping for transient_heat (integrate t ∈ [0, t_end])."""
+
+    t_end: float = Field(..., gt=0, description="End time (s).")
+    dt: float = Field(..., gt=0, description="Time step Δt (s). Backward Euler is unconditionally stable.")
+    scheme: Literal["backward_euler"] = Field(
+        "backward_euler", description="Time integrator (v1: backward_euler)."
+    )
+
+
 class Numerics(BaseModel):
     fem: FEM = Field(default_factory=FEM)
     solver: Solver = Field(default_factory=Solver)
+    time: Time | None = Field(
+        None, description="Time-stepping config; required for problem.type='transient_heat'."
+    )
 
 
 # ----------------------------------------------------------------------------
@@ -208,6 +238,9 @@ class Output(BaseModel):
         "solution",
         description="ParaView collection name. Writes <name>/<name>.pvd + ASCII .vtu, "
         "openable directly in ParaView.",
+    )
+    save_every: int = Field(
+        10, ge=1, description="transient: save a ParaView frame every N time steps (final step always saved)."
     )
 
 
@@ -274,13 +307,38 @@ class SteadyHeatDSL(BaseModel):
             filled[face] = bc.get(face) or NeumannBC(type="neumann", flux=0.0)
         self.physics.boundary = filled
 
-        if not any(
+        # Steady pure-Neumann is singular; transient is regularized by the initial
+        # condition + mass term, so all-Neumann is fine there.
+        if self.problem.type != "transient_heat" and not any(
             isinstance(s, (DirichletBC, ConvectionBC)) for s in filled.values()
         ):
             raise ValueError(
                 "need at least one dirichlet or convection BC "
                 "(pure-Neumann steady heat is singular / non-unique)"
             )
+        return self
+
+    @model_validator(mode="after")
+    def _check_transient(self) -> "SteadyHeatDSL":
+        """transient_heat needs time-stepping, an initial temperature, and ρc."""
+        if self.problem.type != "transient_heat":
+            return self
+        if self.numerics.time is None:
+            raise ValueError("transient_heat needs numerics.time (t_end, dt)")
+        if self.physics.initial_temperature is None:
+            raise ValueError("transient_heat needs physics.initial_temperature")
+        if self.physics.regions:
+            for r in self.physics.regions:
+                if r.density is None or r.specific_heat is None:
+                    raise ValueError(
+                        f"transient region '{r.name}' needs density and specific_heat (→ ρc)"
+                    )
+        else:
+            m = self.physics.material
+            if m is None or m.density is None or m.specific_heat is None:
+                raise ValueError(
+                    "transient_heat needs physics.material.density and specific_heat (→ ρc)"
+                )
         return self
 
     def normalized(self) -> dict[str, Any]:

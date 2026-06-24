@@ -53,6 +53,8 @@ class SetFieldsArgs(BaseModel):
     refine: int | None = Field(None, ge=0, description="均匀加密次数,默认 0")
     conductivity: float | None = Field(None, gt=0, description="导热系数 k, W/(m·K), >0")
     source: float | None = Field(None, description="体热源 f, W/m^3, 默认 0(无内部产热)")
+    density: float | None = Field(None, gt=0, description="密度 ρ, kg/m^3。瞬态必填(→ ρc)")
+    specific_heat: float | None = Field(None, gt=0, description="比热容 c, J/(kg·K)。瞬态必填")
     fem_order: int | None = Field(None, ge=1, description="有限元阶数,默认 1")
     solver_type: Literal["cg", "gmres", "bicgstab"] | None = Field(None, description="求解器,默认 cg")
     preconditioner: Literal["none", "jacobi"] | None = Field(None, description="预条件,默认 jacobi")
@@ -86,12 +88,23 @@ class AddRegionArgs(BaseModel):
         "(基体+内嵌, 如块体里埋热源)。file 模式(自带 geo): 省略 box, 按 name 绑定。",
     )
     source: float | None = Field(None, description="该块体热源 f, W/m^3, 默认 0")
+    density: float | None = Field(None, gt=0, description="该块密度 ρ, kg/m^3。瞬态必填")
+    specific_heat: float | None = Field(None, gt=0, description="该块比热容 c, J/(kg·K)。瞬态必填")
 
 
 class UseGeoFileArgs(BaseModel):
     """用户直接提供网格几何时调用: 切到 gmsh 'file' 模式。仍需用 add_region 按名字绑定各块的 k。"""
 
     geo_file: str = Field(..., description="用户提供的 .geo(由 gmsh 网格化) 或 .msh(直接读取) 文件路径")
+
+
+class SetTransientArgs(BaseModel):
+    """切到瞬态(随时间演化)分析: ρc ∂T/∂t = ∇·(k∇T)+f。给总时长、时间步、初温。"""
+
+    t_end: float = Field(..., gt=0, description="总模拟时长(秒)")
+    dt: float = Field(..., gt=0, description="时间步长(秒)。后向欧拉无条件稳定,可取较大步")
+    initial_temperature: float = Field(..., description="初始时刻整体温度 T0 (℃)")
+    save_every: int | None = Field(None, ge=1, description="每多少步存一帧 ParaView,默认 10")
 
 
 class AskUserArgs(BaseModel):
@@ -111,6 +124,8 @@ _SCALAR_PATH: dict[str, tuple[str, ...]] = {
     "resolution": ("domain", "mesh", "resolution"),
     "refine": ("domain", "mesh", "refine"),
     "conductivity": ("physics", "material", "conductivity"),
+    "density": ("physics", "material", "density"),
+    "specific_heat": ("physics", "material", "specific_heat"),
     "source": ("physics", "source", "value"),
     "fem_order": ("numerics", "fem", "order"),
     "solver_type": ("numerics", "solver", "type"),
@@ -135,9 +150,15 @@ _SYSTEM_PROMPT = """你是 MFEM 热仿真前处理助手。通过**工具调用�
   · **基体+内嵌块**(如 5m 立方体里埋两个热源块):内嵌块各给 box(互不重叠),**再加一个不带 box 的"背景/基体"材料**(给 name+k、无 box)填满其余;最多一个背景。
 - 用户**自带几何/网格文件**(.geo/.msh) → 先 `use_geo_file` 指定文件,再用 `add_region`(不带 box)按名字绑定每块的 k。
 
+# 稳态 vs 瞬态(随时间演化)
+- 默认**稳态**(只求最终稳定温度场)。
+- 需求涉及"随时间/多久后/升温降温过程/瞬态/给了初始温度" → 调 `set_transient(t_end, dt, initial_temperature)` 切瞬态。瞬态**额外**需要(物理量,问用户不许臆造):
+  ① 初始温度 T0;② **每种材料的密度 ρ 和比热容 c**(单材料填 set_fields 的 density/specific_heat;多材料填 add_region 的 density/specific_heat);③ 总时长 t_end(用户给的时间换算成秒)。dt 时间步可自取合理值(后向欧拉稳定,如总时长的 1/50~1/200)。
+- 瞬态**不要求**定温/对流边界(初值已定解),全绝热也能算。
+
 # 必须问用户、不许臆造的物理量
-维度、几何尺寸、导热系数 k(或各材料块的 k 与范围)、边界条件(哪些面、什么类型、数值)。用户没说清就 `ask_user`。
-适定性: 至少要有一个 dirichlet(定温) 或 convection(对流) 面,否则无法求解——若用户只给了绝热边界要追问。
+维度、几何尺寸、导热系数 k(或各材料块的 k 与范围)、边界条件(哪些面、什么类型、数值);瞬态再加初温 T0、密度 ρ、比热容 c、时长 t_end。用户没说清就 `ask_user`。
+适定性(仅稳态): 稳态至少要有一个 dirichlet(定温) 或 convection(对流) 面,否则无法求解——只给绝热边界要追问;瞬态有初温则不强制。
 
 # 可自行取默认、不要问用户的(离散/数值)
 单元类型(按维度)、网格分辨率、有限元阶数、求解器/预条件/容差——省略即可,系统用默认值。
@@ -191,6 +212,7 @@ class _FillSession:
         m: list[str] = []
         dom = self.state.get("domain", {})
         phys = self.state.get("physics", {})
+        transient = self.state.get("problem", {}).get("type") == "transient_heat"
         if "dim" not in dom:
             m.append("维度 dim (二维/三维)")
         if "size" not in dom:
@@ -199,8 +221,19 @@ class _FillSession:
         if not phys.get("regions") and "conductivity" not in phys.get("material", {}):
             m.append("导热系数 conductivity")
         b = self._boundary()
-        if not any(v.get("type") in ("dirichlet", "convection") for v in b.values()):
+        # 瞬态由初值定解,不强制定温/对流边界
+        if not transient and not any(v.get("type") in ("dirichlet", "convection") for v in b.values()):
             m.append("至少一个定温(dirichlet)或对流(convection)边界")
+        if transient:
+            if "initial_temperature" not in phys:
+                m.append("初始温度 T0")
+            if "time" not in self.state.get("numerics", {}):
+                m.append("时间设置(总时长 t_end + 时间步 dt)")
+            if phys.get("regions"):
+                if any("density" not in r or "specific_heat" not in r for r in phys["regions"]):
+                    m.append("各材料块的密度 ρ 与比热容 c")
+            elif not ({"density", "specific_heat"} <= set(phys.get("material", {}))):
+                m.append("材料密度 ρ 与比热容 c")
         return m
 
     def _status_suffix(self) -> str:
@@ -256,6 +289,10 @@ class _FillSession:
             reg["box"] = a.box
         if a.source is not None:
             reg["source"] = a.source
+        if a.density is not None:
+            reg["density"] = a.density
+        if a.specific_heat is not None:
+            reg["specific_heat"] = a.specific_heat
         regions.append(reg)
         mesh = self.state.setdefault("domain", {}).setdefault("mesh", {})
         mesh["backend"] = "gmsh"
@@ -272,6 +309,21 @@ class _FillSession:
         mesh["geometry"] = "file"
         mesh["geo_file"] = a.geo_file
         return f"将用用户网格文件 {a.geo_file}(仍需 add_region 绑定各块 k)" + self._status_suffix()
+
+    def set_transient(self, args: dict) -> str:
+        try:
+            a = SetTransientArgs(**args)
+        except ValidationError as e:
+            return "瞬态参数校验失败: " + _brief(e)
+        self.state.setdefault("problem", {})["type"] = "transient_heat"
+        self.state.setdefault("numerics", {})["time"] = {"t_end": a.t_end, "dt": a.dt}
+        self.state.setdefault("physics", {})["initial_temperature"] = a.initial_temperature
+        if a.save_every is not None:
+            self.state.setdefault("output", {})["save_every"] = a.save_every
+        return (
+            f"已切到瞬态: t_end={a.t_end}s dt={a.dt}s T0={a.initial_temperature}℃"
+            + self._status_suffix()
+        )
 
     def ask(self, args: dict) -> str:
         questions = list(AskUserArgs(**args).questions)
@@ -317,6 +369,7 @@ _TOOLS = [
     _schema_tool("set_boundary", "设置一个命名面的边界条件。", SetBoundaryArgs),
     _schema_tool("add_region", "加一个材料块(多材料/分区热源);调用即切到 gmsh 网格后端。", AddRegionArgs),
     _schema_tool("use_geo_file", "用户直接提供 geo/msh 网格文件时调用。", UseGeoFileArgs),
+    _schema_tool("set_transient", "切到瞬态(随时间演化)分析;给总时长/时间步/初温。", SetTransientArgs),
     _schema_tool("ask_user", "缺少必要物理量时,批量回问用户。", AskUserArgs),
     _schema_tool("finalize", "所有必要物理量已就绪时调用,收尾生成 DSL。", FinalizeArgs),
 ]
@@ -338,7 +391,7 @@ async def parse_intent(
         reply = await llm_t.invoke(messages)
         if not reply.tool_calls:
             log.warning("第 %d 轮: 模型未调用工具,提示其使用工具", r)
-            messages += [reply, user("请使用工具(set_fields/set_boundary/ask_user/finalize)填写,不要直接输出文本。")]
+            messages += [reply, user("请使用工具(set_fields/set_boundary/add_region/set_transient/ask_user/finalize)填写,不要直接输出文本。")]
             continue
 
         messages.append(reply)  # assistant 携带 tool_calls
@@ -352,6 +405,8 @@ async def parse_intent(
                 result = sess.add_region(tc.arguments)
             elif tc.name == "use_geo_file":
                 result = sess.use_geo_file(tc.arguments)
+            elif tc.name == "set_transient":
+                result = sess.set_transient(tc.arguments)
             elif tc.name == "ask_user":
                 result = sess.ask(tc.arguments)
             elif tc.name == "finalize":

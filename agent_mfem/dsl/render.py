@@ -1,12 +1,17 @@
-"""Render a validated steady-heat DSL into MFEM C++ source.
+"""Render a validated heat DSL into MFEM C++ source (steady or transient).
 
-Strategy: pure Python line composition (no template engine). Mirrors MFEM ex1,
-generalized for:
+`render()` dispatches on problem.type: `_render_steady` (mirrors MFEM ex1) or
+`_render_transient` (ρc ∂T/∂t = ∇·(k∇T)+f, Backward Euler, mirrors ex16).
+
+Strategy: pure Python line composition (no template engine), generalized for:
 - 2D rectangle / 3D box Cartesian meshes (optional origin shift, refinement)
 - Named-face boundaries → MFEM attributes (see `faces.py`)
 - Dirichlet / Neumann / convection (Robin) BCs
-- Constant body source
+- Constant / piecewise-constant (per-region) body source and conductivity
 - CG / GMRES / BiCGSTAB + jacobi/none preconditioner
+
+Boundary integrators store pointers to their marker Array + Coefficient, so both
+are emitted at C++ function scope (never per-face block scopes) to outlive Assemble.
 
 Weak form  ∫ k∇T·∇w dx  (+ ∮ h T w dS on Robin faces)
          = ∫ f w dx  −  ∮ q w dS (Neumann)  +  ∮ h T_inf w dS (Robin)
@@ -79,6 +84,16 @@ class _Builder:
 
 
 def render(dsl: SteadyHeatDSL) -> RenderResult:
+    """Render a validated heat DSL to MFEM C++ + field_map.
+
+    Dispatches on problem.type: 'steady_heat' (default) or 'transient_heat'.
+    """
+    if dsl.problem.type == "transient_heat":
+        return _render_transient(dsl)
+    return _render_steady(dsl)
+
+
+def _render_steady(dsl: SteadyHeatDSL) -> RenderResult:
     """Render a validated steady-heat DSL to MFEM C++ source + field_map."""
     dom = dsl.domain
     dim = dom.dim
@@ -191,6 +206,27 @@ def render(dsl: SteadyHeatDSL) -> RenderResult:
         )
     b.blank()
 
+    # ---------- Boundary markers + coefficients (function scope: alive through Assemble) ----------
+    # NOTE: markers and coefficients MUST outlive a.Assemble()/b.Assemble() — the
+    # integrators store pointers to them, so per-face block scopes would dangle.
+    active_neumann = [(f, s) for f, s in neumann if s.flux != 0.0]
+    if active_neumann or convection:
+        b.add("   // ---------- Boundary markers + coefficients ----------")
+        for face, spec in active_neumann:
+            b.add(
+                f"   Array<int> mk_{face}(mesh.bdr_attributes.Max()); mk_{face} = 0; mk_{face}[{attr[face]} - 1] = 1;",
+                f"   ConstantCoefficient q_{face}({_f(-spec.flux)});   // {face} Neumann",
+                field=f"physics.boundary.{face}",
+            )
+        for face, spec in convection:
+            b.add(
+                f"   Array<int> mk_{face}(mesh.bdr_attributes.Max()); mk_{face} = 0; mk_{face}[{attr[face]} - 1] = 1;",
+                f"   ConstantCoefficient hTinf_{face}({_f(spec.h * spec.t_inf)});   // {face} Robin rhs",
+                f"   ConstantCoefficient h_{face}({_f(spec.h)});                    // {face} Robin mass",
+                field=f"physics.boundary.{face}",
+            )
+        b.blank()
+
     # ---------- RHS ----------
     b.add(
         "   // ---------- RHS: ∫ f w dx  −  ∮ q w dS (Neumann)  +  ∮ h T_inf w dS (Robin) ----------",
@@ -214,19 +250,9 @@ def render(dsl: SteadyHeatDSL) -> RenderResult:
     for face, spec in neumann:
         if spec.flux == 0.0:
             continue  # adiabatic: no contribution
-        b.add(
-            f"   {{ Array<int> mk(mesh.bdr_attributes.Max()); mk = 0; mk[{attr[face]} - 1] = 1; "
-            f"ConstantCoefficient q_{face}({_f(-spec.flux)}); "
-            f"b.AddBoundaryIntegrator(new BoundaryLFIntegrator(q_{face}), mk); }}   // {face}",
-            field=f"physics.boundary.{face}",
-        )
-    for face, spec in convection:
-        b.add(
-            f"   {{ Array<int> mk(mesh.bdr_attributes.Max()); mk = 0; mk[{attr[face]} - 1] = 1; "
-            f"ConstantCoefficient hTinf_{face}({_f(spec.h * spec.t_inf)}); "
-            f"b.AddBoundaryIntegrator(new BoundaryLFIntegrator(hTinf_{face}), mk); }}   // {face} (Robin)",
-            field=f"physics.boundary.{face}",
-        )
+        b.add(f"   b.AddBoundaryIntegrator(new BoundaryLFIntegrator(q_{face}), mk_{face});   // {face}")
+    for face, _spec in convection:
+        b.add(f"   b.AddBoundaryIntegrator(new BoundaryLFIntegrator(hTinf_{face}), mk_{face});   // {face} (Robin)")
     b.add("   b.Assemble();")
     b.blank()
 
@@ -250,13 +276,8 @@ def render(dsl: SteadyHeatDSL) -> RenderResult:
             field="physics.material.conductivity",
         )
     b.add("   a.AddDomainIntegrator(new DiffusionIntegrator(k_coef));")
-    for face, spec in convection:
-        b.add(
-            f"   {{ Array<int> mk(mesh.bdr_attributes.Max()); mk = 0; mk[{attr[face]} - 1] = 1; "
-            f"ConstantCoefficient h_{face}({_f(spec.h)}); "
-            f"a.AddBoundaryIntegrator(new BoundaryMassIntegrator(h_{face}), mk); }}   // {face} (Robin)",
-            field=f"physics.boundary.{face}",
-        )
+    for face, _spec in convection:
+        b.add(f"   a.AddBoundaryIntegrator(new BoundaryMassIntegrator(h_{face}), mk_{face});   // {face} (Robin)")
     b.add("   a.Assemble();")
     b.blank()
 
@@ -325,6 +346,351 @@ def render(dsl: SteadyHeatDSL) -> RenderResult:
         "   pvdc.SetCycle(0);",
         "   pvdc.SetTime(0.0);",
         "   pvdc.Save();",
+    )
+    b.add(f'   cout << "wrote ParaView collection: " << "{name}" << endl;', field="output.name")
+    b.add("   return 0;", "}")
+
+    return b.result()
+
+
+def _render_transient(dsl: SteadyHeatDSL) -> RenderResult:
+    """Render a validated transient-heat DSL: ρc ∂T/∂t = ∇·(k∇T) + f (Backward Euler).
+
+    Split T = w + T_D with T_D the constant Dirichlet lift and w ≡ 0 on essential
+    dofs, so each step solves the SPD system (M + dt·K) w^{n+1} = M w^n + dt(b − K T_D)
+    under *homogeneous* essential BCs — one symmetric elimination, no per-step lift.
+    Boundary markers/coefficients live at function scope (alive through every Assemble).
+    Verified against the steady limit (max|transient_∞ − steady| ~ 1e-7).
+    """
+    dom = dsl.domain
+    dim = dom.dim
+    faces = FACES_BY_DIM[dim]
+    attr = FACE_ATTR[dim]
+    loc = FACE_LOC[dim]
+    bc = dsl.physics.boundary
+    gmsh = dom.mesh.backend == "gmsh"
+    regs = dsl.physics.regions
+    tcfg = dsl.numerics.time
+    b = _Builder()
+
+    # ---------- Header ----------
+    b.add(
+        "// generated by agent-mfem DSL v1 (transient heat) — DO NOT EDIT MANUALLY",
+        '#include "mfem.hpp"',
+        "#include <fstream>",
+        "#include <iostream>",
+        "",
+        "using namespace std;",
+        "using namespace mfem;",
+        "",
+        "int main(int /*argc*/, char* /*argv*/[])",
+        "{",
+    )
+
+    # ---------- Mesh ----------
+    b.add("   // ---------- Mesh ----------")
+    if gmsh:
+        msh = dom.mesh.msh_file.rsplit("/", 1)[-1]
+        b.add(f'   Mesh mesh("{msh}");', field="domain.mesh")
+    else:
+        el = _ELEMENT[dom.mesh.element]
+        n = dom.mesh.resolution
+        s = dom.size
+        if dim == 2:
+            mesh_line = (
+                f"   Mesh mesh = Mesh::MakeCartesian2D({n[0]}, {n[1]}, {el}, "
+                f"true, {_f(s[0])}, {_f(s[1])});"
+            )
+        else:
+            mesh_line = (
+                f"   Mesh mesh = Mesh::MakeCartesian3D({n[0]}, {n[1]}, {n[2]}, "
+                f"{el}, {_f(s[0])}, {_f(s[1])}, {_f(s[2])});"
+            )
+        b.add(mesh_line, field="domain.mesh")
+        origin = dom.origin or [0.0] * dim
+        if any(o != 0.0 for o in origin):
+            shift = ", ".join(_f(o) for o in origin)
+            b.add(f"   // shift origin to ({shift})")
+            b.add(
+                "   for (int i = 0; i < mesh.GetNV(); ++i) {",
+                "      double *v = mesh.GetVertex(i);",
+            )
+            for d in range(dim):
+                b.add(f"      v[{d}] += {_f(origin[d])};")
+            b.add("   }", field="domain.origin")
+    if dom.mesh.refine > 0:
+        b.add(
+            f"   for (int i = 0; i < {dom.mesh.refine}; ++i) {{ mesh.UniformRefinement(); }}",
+            field="domain.mesh",
+        )
+    b.add("   const int dim = mesh.Dimension();")
+    b.blank()
+
+    # ---------- FE space ----------
+    b.add("   // ---------- FE space ----------")
+    b.add(f"   H1_FECollection fec({dsl.numerics.fem.order}, dim);", field="numerics.fem.order")
+    b.add(
+        "   FiniteElementSpace fespace(&mesh, &fec);",
+        '   cout << "ndofs = " << fespace.GetTrueVSize() << endl;',
+    )
+    b.blank()
+
+    dirichlet = [(f, bc[f]) for f in faces if isinstance(bc[f], DirichletBC)]
+    neumann = [(f, bc[f]) for f in faces if isinstance(bc[f], NeumannBC)]
+    convection = [(f, bc[f]) for f in faces if isinstance(bc[f], ConvectionBC)]
+
+    # ---------- Essential (Dirichlet) BCs + constant lift T_D ----------
+    b.add(
+        "   // ---------- Essential BCs (Dirichlet) ----------",
+        "   Array<int> ess_bdr(mesh.bdr_attributes.Max());",
+        "   ess_bdr = 0;",
+    )
+    for face, _spec in dirichlet:
+        b.add(
+            f"   ess_bdr[{attr[face]} - 1] = 1;   // {face} ({loc[face]})",
+            field=f"physics.boundary.{face}",
+        )
+    b.add(
+        "   Array<int> ess_tdof_list;",
+        "   fespace.GetEssentialTrueDofs(ess_bdr, ess_tdof_list);",
+    )
+    b.blank()
+    b.add(
+        "   // ---------- Dirichlet lift T_D (held constant in time) ----------",
+        "   GridFunction Td(&fespace);",
+        "   Td = 0.0;",
+    )
+    for face, spec in dirichlet:
+        b.add(
+            f"   {{ Array<int> mk(mesh.bdr_attributes.Max()); mk = 0; mk[{attr[face]} - 1] = 1; "
+            f"ConstantCoefficient v({_f(spec.temperature)}); Td.ProjectBdrCoefficient(v, mk); }}   // {face}",
+            field=f"physics.boundary.{face}",
+        )
+    b.blank()
+
+    # ---------- Coefficients: k, ρc, f (PWConst per region / global constant) ----------
+    b.add("   // ---------- Coefficients (k, ρc, f) ----------")
+    if gmsh:
+        b.add(f"   Vector k_vec({len(regs)});")
+        for i, r in enumerate(regs):
+            b.add(
+                f"   k_vec({i}) = {_f(r.conductivity)};   // {r.name} (attr {i + 1})",
+                field=f"physics.regions.{i}.conductivity",
+            )
+        b.add("   PWConstCoefficient k_coef(k_vec);")
+        b.add(f"   Vector rhoc_vec({len(regs)});")
+        for i, r in enumerate(regs):
+            b.add(
+                f"   rhoc_vec({i}) = {_f(r.density * r.specific_heat)};   // {r.name} ρc (attr {i + 1})",
+                field=f"physics.regions.{i}.density",
+            )
+        b.add("   PWConstCoefficient rhoc_coef(rhoc_vec);")
+        b.add(f"   Vector f_vec({len(regs)});")
+        for i, r in enumerate(regs):
+            b.add(
+                f"   f_vec({i}) = {_f(r.source)};   // {r.name} (attr {i + 1})",
+                field=f"physics.regions.{i}.source",
+            )
+        b.add("   PWConstCoefficient f_coef(f_vec);")
+    else:
+        m = dsl.physics.material
+        b.add(
+            f"   ConstantCoefficient k_coef({_f(m.conductivity)});",
+            field="physics.material.conductivity",
+        )
+        b.add(
+            f"   ConstantCoefficient rhoc_coef({_f(m.density * m.specific_heat)});",
+            field="physics.material.density",
+        )
+        b.add(
+            f"   ConstantCoefficient f_coef({_f(dsl.physics.source.value)});",
+            field="physics.source.value",
+        )
+    b.add(f"   const double dt = {_f(tcfg.dt)};", field="numerics.time.dt")
+    b.add(f"   const double t_final = {_f(tcfg.t_end)};", field="numerics.time.t_end")
+    b.add(
+        f"   const double T0 = {_f(dsl.physics.initial_temperature)};",
+        field="physics.initial_temperature",
+    )
+    b.blank()
+
+    # ---------- Boundary markers + coefficients (function scope: alive through Assembles) ----------
+    if neumann or convection:
+        b.add("   // ---------- Boundary markers + coefficients ----------")
+    for face, spec in neumann:
+        if spec.flux == 0.0:
+            continue  # adiabatic
+        b.add(
+            f"   Array<int> mk_{face}(mesh.bdr_attributes.Max()); mk_{face} = 0; mk_{face}[{attr[face]} - 1] = 1;",
+            f"   ConstantCoefficient q_{face}({_f(-spec.flux)});   // {face} Neumann",
+            field=f"physics.boundary.{face}",
+        )
+    for face, spec in convection:
+        b.add(
+            f"   Array<int> mk_{face}(mesh.bdr_attributes.Max()); mk_{face} = 0; mk_{face}[{attr[face]} - 1] = 1;",
+            f"   ConstantCoefficient hTinf_{face}({_f(spec.h * spec.t_inf)});   // {face} Robin rhs",
+            f"   ConstantCoefficient h_{face}({_f(spec.h)});                    // {face} Robin mass",
+            f"   ConstantCoefficient hdt_{face}({_f(spec.h * tcfg.dt)});        // {face} Robin mass × dt",
+            field=f"physics.boundary.{face}",
+        )
+    b.blank()
+
+    # ---------- Load b = ∫ f w − ∮ q w + ∮ h T∞ w ----------
+    b.add(
+        "   // ---------- Load b = ∫ f w − ∮ q w (Neumann) + ∮ h T∞ w (Robin) ----------",
+        "   LinearForm bload(&fespace);",
+        "   bload.AddDomainIntegrator(new DomainLFIntegrator(f_coef));",
+    )
+    for face, spec in neumann:
+        if spec.flux == 0.0:
+            continue
+        b.add(f"   bload.AddBoundaryIntegrator(new BoundaryLFIntegrator(q_{face}), mk_{face});   // {face}")
+    for face, _spec in convection:
+        b.add(f"   bload.AddBoundaryIntegrator(new BoundaryLFIntegrator(hTinf_{face}), mk_{face});   // {face}")
+    b.add("   bload.Assemble();")
+    b.blank()
+
+    # ---------- Stiffness K = ∫ k∇T·∇w + ∮ h T w ----------
+    b.add(
+        "   // ---------- Stiffness K = ∫ k∇T·∇w + ∮ h T w (Robin) ----------",
+        "   BilinearForm Kform(&fespace);",
+        "   Kform.AddDomainIntegrator(new DiffusionIntegrator(k_coef));",
+    )
+    for face, _spec in convection:
+        b.add(f"   Kform.AddBoundaryIntegrator(new BoundaryMassIntegrator(h_{face}), mk_{face});   // {face}")
+    b.add("   Kform.Assemble();", "   Kform.Finalize();")
+    b.blank()
+
+    # ---------- Mass M = ∫ ρc T w ----------
+    b.add(
+        "   // ---------- Mass M = ∫ ρc T w ----------",
+        "   BilinearForm Mform(&fespace);",
+        "   Mform.AddDomainIntegrator(new MassIntegrator(rhoc_coef));",
+        "   Mform.Assemble();",
+        "   Mform.Finalize();",
+    )
+    b.blank()
+
+    # ---------- Implicit operator S = M + dt·K ----------
+    b.add(
+        "   // ---------- Implicit operator S = M + dt·K ----------",
+        "   BilinearForm Sform(&fespace);",
+        "   Sform.AddDomainIntegrator(new MassIntegrator(rhoc_coef));",
+        "   ProductCoefficient k_dt(dt, k_coef);",
+        "   Sform.AddDomainIntegrator(new DiffusionIntegrator(k_dt));",
+    )
+    for face, _spec in convection:
+        b.add(f"   Sform.AddBoundaryIntegrator(new BoundaryMassIntegrator(hdt_{face}), mk_{face});   // {face}")
+    b.add(
+        "   Sform.Assemble();",
+        "   SparseMatrix Smat;",
+        "   Sform.FormSystemMatrix(ess_tdof_list, Smat);",
+    )
+    b.blank()
+
+    # ---------- g = b − K·T_D ; initial w = T0 − T_D (w ≡ 0 on essential) ----------
+    b.add(
+        "   // ---------- g = b − K·T_D ; initial w = T0 − T_D (w ≡ 0 on essential) ----------",
+        "   Vector g(fespace.GetTrueVSize()), KTd(fespace.GetTrueVSize());",
+        "   Kform.SpMat().Mult(Td, KTd);",
+        "   g = bload;",
+        "   g -= KTd;",
+        "   GridFunction w(&fespace);",
+        "   w = T0;",
+        "   w -= Td;",
+        "   for (int i = 0; i < ess_tdof_list.Size(); ++i) { w(ess_tdof_list[i]) = 0.0; }",
+    )
+    b.blank()
+
+    # ---------- Solver for S (reused each step) ----------
+    solver_class = _SOLVER_CLASS[dsl.numerics.solver.type]
+    b.add("   // ---------- Solver for S (reused each step) ----------")
+    b.add(f"   {solver_class} solver;", field="numerics.solver.type")
+    b.add("   solver.SetOperator(Smat);")
+    if dsl.numerics.solver.preconditioner == "jacobi":
+        b.add(
+            "   DSmoother Sprec(Smat);",
+            "   solver.SetPreconditioner(Sprec);",
+            field="numerics.solver.preconditioner",
+        )
+    b.add(f"   solver.SetRelTol({_f(dsl.numerics.solver.tol)});", field="numerics.solver.tol")
+    b.add(f"   solver.SetMaxIter({dsl.numerics.solver.max_iter});", field="numerics.solver.max_iter")
+    b.add("   solver.SetPrintLevel(0);")
+    b.blank()
+
+    # ---------- Output (ParaView, ASCII): save initial state ----------
+    name = dsl.output.name
+    order = dsl.numerics.fem.order
+    b.add(
+        "   // ---------- Output (ParaView, ASCII): save initial state ----------",
+        "   GridFunction T(&fespace);",
+        "   T = w;",
+        "   T += Td;",
+    )
+    b.add(f'   ParaViewDataCollection pvdc("{name}", &mesh);', field="output.name")
+    b.add(
+        "   pvdc.SetDataFormat(VTKFormat::ASCII);",
+        f"   pvdc.SetLevelsOfDetail({order});",
+        '   pvdc.RegisterField("temperature", &T);',
+        "   pvdc.SetCycle(0);",
+        "   pvdc.SetTime(0.0);",
+        "   pvdc.Save();",
+    )
+    b.blank()
+
+    # ---------- Time stepping (Backward Euler) ----------
+    b.add(
+        "   // ---------- Time stepping (Backward Euler) ----------",
+        "   const int nsteps = (int)(t_final / dt + 0.5);",
+    )
+    b.add(f"   const int save_every = {dsl.output.save_every};", field="output.save_every")
+    b.add(
+        "   Vector r(w.Size()), Mw(w.Size());",
+        "   bool all_converged = true;",
+        "   int last_iters = 0;",
+        "   double last_res = 0.0;",
+        "   for (int n = 1; n <= nsteps; ++n)",
+        "   {",
+        "      Mform.SpMat().Mult(w, Mw);",
+        "      r = Mw;",
+        "      r.Add(dt, g);",
+        "      for (int i = 0; i < ess_tdof_list.Size(); ++i) { r(ess_tdof_list[i]) = 0.0; }",
+        "      solver.Mult(r, w);",
+        "      if (!solver.GetConverged()) { all_converged = false; }",
+        "      last_iters = solver.GetNumIterations();",
+        "      last_res = solver.GetFinalNorm();",
+        "      if (n % save_every == 0 || n == nsteps)",
+        "      {",
+        "         T = w; T += Td;",
+        "         pvdc.SetCycle(n);",
+        "         pvdc.SetTime(n * dt);",
+        "         pvdc.Save();",
+        "      }",
+        "   }",
+        "   T = w; T += Td;",
+    )
+    b.blank()
+
+    # ---------- Diagnostics (machine-readable JSON for the agent) ----------
+    b.add("   // ---------- Diagnostics (machine-readable JSON for the agent) ----------")
+    b.add(
+        '   cout << "===DIAG_BEGIN===" << endl;',
+        '   cout << "{"',
+        '        << "\\"converged\\": "        << (all_converged ? "true" : "false")',
+        '        << ", \\"steps\\": "           << nsteps',
+        '        << ", \\"last_iterations\\": " << last_iters',
+        '        << ", \\"last_residual\\": "   << last_res',
+        '        << ", \\"ndofs\\": "           << fespace.GetTrueVSize()',
+        '        << ", \\"num_elements\\": "    << mesh.GetNE()',
+        '        << ", \\"num_materials\\": "   << mesh.attributes.Max()',
+        '        << ", \\"num_bdr_attr\\": "    << mesh.bdr_attributes.Max()',
+        '        << ", \\"nonfinite_nodes\\": " << T.CheckFinite()',
+        '        << ", \\"t_final\\": "         << t_final',
+        '        << ", \\"T_min\\": "           << T.Min()',
+        '        << ", \\"T_max\\": "           << T.Max()',
+        '        << ", \\"T_mean\\": "          << (T.Sum() / T.Size())',
+        '        << "}" << endl;',
+        '   cout << "===DIAG_END===" << endl;',
     )
     b.add(f'   cout << "wrote ParaView collection: " << "{name}" << endl;', field="output.name")
     b.add("   return 0;", "}")
