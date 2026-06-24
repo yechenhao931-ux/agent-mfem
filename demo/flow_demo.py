@@ -79,7 +79,8 @@ async def main() -> None:
         if from_intent:
             print(f"（NL → DSL → 闭环）需求: {arg}")
             state = await run_from_intent(
-                arg, llm, workdir, ask_confirm=_console_confirm, max_attempts=5, name="flow"
+                arg, llm, workdir, ask_confirm=_console_confirm,
+                max_attempts=5, name="flow", llm_diagnose=True,
             )
         else:
             if arg:
@@ -90,7 +91,8 @@ async def main() -> None:
                 dsl = SteadyHeatDSL.from_dict(d)
                 print("（未给输入：用 steady_heat_2d 注入 max_iter=2 演示自愈）")
             state = await run_repair_loop(
-                dsl, llm, workdir, ask_confirm=_console_confirm, max_attempts=5, name="flow"
+                dsl, llm, workdir, ask_confirm=_console_confirm,
+                max_attempts=5, name="flow", llm_diagnose=True,
             )
 
     print("\n=== 闭环轨迹 ===")

@@ -116,8 +116,10 @@ _SYSTEM_PROMPT = """你是 MFEM 稳态热仿真 DSL 的修复器。给定一次�
 
 
 def _describe(dsl: SteadyHeatDSL, diag: Diagnosis) -> str:
+    root = f"根因: {diag.root_cause}\n" if diag.root_cause else ""
     return (
         f"诊断阶段: {diag.phase} | 类别: {diag.category} | 具体: {diag.klass}\n"
+        f"{root}"
         f"证据:\n{diag.evidence}\n\n"
         f"只允许修改这些字段(白名单): {diag.suspect_fields}\n\n"
         f"当前 DSL:\n{json.dumps(dsl.normalized(), ensure_ascii=False, indent=2)}\n\n"

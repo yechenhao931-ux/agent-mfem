@@ -14,14 +14,39 @@ prepended later as another node).
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 from agent_mfem import diagnose as diag_mod
 from agent_mfem import runner
 from agent_mfem.agent import console_ask, parse_intent
+from agent_mfem.agent.diagnoser import refine_diagnosis
 from agent_mfem.agent.dsl_fixer import repair
+from agent_mfem.dsl.geo import build_geo
 from agent_mfem.flow.flow import END, Flow
 from agent_mfem.flow.node import FnNode
+
+
+def _geo_text(dsl: Any, workdir: Any) -> str | None:
+    """The .geo to hand the LLM diagnoser: read it (file mode) or regenerate it
+    (generate mode); None for the builtin backend. Best-effort context only."""
+    mesh = dsl.domain.mesh
+    if mesh.backend != "gmsh":
+        return None
+    if mesh.geometry == "file":
+        if not mesh.geo_file:
+            return None
+        p = Path(mesh.geo_file)
+        for cand in ([p] if p.is_absolute() else [Path(workdir) / p, p]):
+            try:
+                return cand.read_text()
+            except OSError:
+                continue
+        return None
+    try:
+        return build_geo(dsl)
+    except Exception:  # noqa: BLE001 — geo is optional context, never block diagnosis
+        return None
 
 
 # --- nodes (thin adapters over the mechanism layer) -------------------------
@@ -64,9 +89,22 @@ async def _phys_check(state: dict[str, Any]) -> dict[str, Any]:
 
 
 async def _diagnose(state: dict[str, Any]) -> dict[str, Any]:
-    dg = diag_mod.diagnose(state["report"], state["dsl"], state.get("phys"))
+    rule_dg = diag_mod.diagnose(state["report"], state["dsl"], state.get("phys"))
+    state["rule_diagnosis"] = rule_dg  # 确定性基线(留作 ablation / 日志)
+    state["trace"].append(
+        f"DIAGNOSE → {rule_dg.category}/{rule_dg.klass} suspect={rule_dg.suspect_fields}"
+        if rule_dg else "DIAGNOSE → None"
+    )
+    dg = rule_dg
+    if rule_dg is not None and state.get("llm_diagnose") and state.get("llm") is not None:
+        geo = _geo_text(state["dsl"], state["workdir"])
+        dg = await refine_diagnosis(state["llm"], state["report"], state["dsl"], rule_dg, geo_text=geo)
+        if dg is not rule_dg:
+            note = f" 根因: {dg.root_cause}" if dg.root_cause else ""
+            state["trace"].append(
+                f"DIAGNOSE(LLM) → {dg.category}/{dg.klass} suspect={dg.suspect_fields}{note}"
+            )
     state["diagnosis"] = dg
-    state["trace"].append(f"DIAGNOSE → {dg.category}/{dg.klass} suspect={dg.suspect_fields}" if dg else "DIAGNOSE → None")
     return state
 
 
@@ -199,11 +237,17 @@ async def run_repair_loop(
     max_attempts: int = 5,
     name: str = "probe",
     timeout: float = 120,
+    llm_diagnose: bool = False,
 ) -> dict[str, Any]:
-    """Drive the closed loop from a built DSL until DONE or HALT."""
+    """Drive the closed loop from a built DSL until DONE or HALT.
+
+    llm_diagnose=True turns on the LLM enrichment in the DIAGNOSE node (reads
+    DSL + geo + logs); False keeps it rule-only (deterministic baseline).
+    """
     state = {
         "dsl": dsl, "llm": llm, "workdir": workdir, "ask_confirm": ask_confirm,
         "max_attempts": max_attempts, "name": name, "timeout": timeout,
+        "llm_diagnose": llm_diagnose,
         "attempts": 0, "trace": [], "dsl_history": [],
     }
     return await build_flow().run(state)
@@ -219,12 +263,14 @@ async def run_from_intent(
     max_attempts: int = 5,
     name: str = "probe",
     timeout: float = 120,
+    llm_diagnose: bool = False,
 ) -> dict[str, Any]:
     """Full chain: NL intent → DSL → closed loop, until DONE or HALT."""
     state = {
         "intent": intent, "llm": llm, "workdir": workdir,
         "ask_user": ask_user, "ask_confirm": ask_confirm,
         "max_attempts": max_attempts, "name": name, "timeout": timeout,
+        "llm_diagnose": llm_diagnose,
         "attempts": 0, "trace": [], "dsl_history": [],
     }
     return await build_flow(with_parse=True).run(state)

@@ -93,6 +93,7 @@ class Diagnosis:
     klass: str  # compile_error | crash | timeout | not_converged | nan | out_of_bounds
     evidence: str
     suspect_fields: list[str] = field(default_factory=list)
+    root_cause: str = ""  # filled by the optional LLM diagnoser; "" for the rule baseline
 
 
 def _material_fields(dsl: SteadyHeatDSL) -> list[str]:

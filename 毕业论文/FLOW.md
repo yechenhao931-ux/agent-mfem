@@ -242,17 +242,17 @@ DSL Schema 必须显式声明:
 | `COMPILE` | `runner.compile_cpp` | 否 | — | ✅ |
 | `RUN` | `runner.run_binary` + `parse_diag`(消费内嵌 DIAG-JSON) | 否 | — | ✅ |
 | `PHYS_CHECK` | `diagnose.phys_check`(收敛 / 有限 / 最大值原理界) | 否 | — | ✅ |
-| `DIAGNOSE` | `diagnose.diagnose`(A/B/C 分类 + `field_map` 反查 + 类→字段) | 可选¹ | — | ✅(规则版) |
+| `DIAGNOSE` | `diagnose.diagnose`(规则基线)+ `agent/diagnoser.refine_diagnosis`(可选 LLM 增强) | 规则 + 可选 LLM¹ | `refine_diagnosis`(可选) | ✅(规则基线 + 可选 LLM 层) |
 | `REPAIR` | `agent/dsl_fixer.py`(`repair`/`apply_patch`) | 是 | `patch_dsl`(点路径修改,限 `suspect_fields` 白名单) | ✅ |
 | `CONFIRM` | `ask_user` 交互 | — | — | 机制已有 |
 
-¹ 现为确定性规则;后续可叠一层 LLM 解读 stderr/DIAG 做更细分类。
+¹ 两层:规则基线(`diagnose`)恒定执行,确定性、可复现、零成本,只看结构化 DIAG-JSON / `field_map`,适合按类别评测;`llm_diagnose=True` 时再叠 `refine_diagnosis`——读**完整上下文(DSL + 几何 .geo + DIAG + stderr)**,能重判 A/B/C、识别几何语义错(region.box 重叠/留缝、命名面与 Physical 组不符、退化几何)、给一句话根因。**LLM 给的 `suspect_fields` 直接成为 REPAIR 白名单(放开设计)**:护栏从静态字段表换成 `from_dict` 重校验 + 用户 CONFIRM。LLM 不调用工具/参数错/超 N 轮则回退规则基线(只增强不阻断)。规则基线另存 `state["rule_diagnosis"]` 供 ablation。
 ² `REPAIR` 用单个 `patch_dsl(changes=[{path,value}], rationale)` 工具 + 路径前缀白名单 + `from_dict` 重校验,而非直接复用 `set_fields/...`:按点路径改既有字段、白名单按前缀判定更直接,且 schema 约束(k>0、维度↔单元…)在重校验时同样生效。
 
 **节点产物契约**(供 `DIAGNOSE`/`REPAIR` 消费):
 - `runner.RunReport(ok, phase∈{compile,run,done}, compile_log, returncode, timed_out, stdout, stderr, diag)`
 - `diagnose.PhysCheck(ok, failures, expected_bounds)`
-- `diagnose.Diagnosis(phase, category∈{A,B,C}, klass, evidence, suspect_fields)` —— `suspect_fields` 即 `REPAIR` 唯一可改的字段白名单。
+- `diagnose.Diagnosis(phase, category∈{A,B,C}, klass, evidence, suspect_fields, root_cause)` —— `suspect_fields` 即 `REPAIR` 唯一可改的字段白名单;`root_cause` 由可选 LLM 诊断层填写(规则基线留空),进 REPAIR 提示与 CONFIRM 展示。
 
 > `runner.probe_dsl(dsl, workdir)` 把 RENDER+MESH+COMPILE+RUN 串成一体化探针(`flow` 的 runner 节点);`compile_and_run`/`run_binary`/`compile_cpp` 为分粒度入口。MFEM 路径 `$MFEM_DIR`(默认 `~/Desktop/mfem-4.8`)。
 
@@ -420,3 +420,4 @@ field_map = {
 - 2026-06-23:落地 `agent_mfem/agent/dsl_fixer.py`(REPAIR):`repair(llm,dsl,diag)` 用单工具 `patch_dsl`(点路径)提定向修改,`apply_patch` 按前缀白名单(`suspect_fields`)+`from_dict` 重校验双重守卫,产候选 `RepairResult.dsl`。假 LLM 验证:一轮修复/出界回灌/非法值重校验回灌。**端到端闭环自愈验证通过**(max_iter=2 不收敛→诊断→修复→重跑收敛→DONE)。机制层零缺口,仅剩用 `flow/` 编排成图 + CONFIRM + 预算计数。
 - 2026-06-23:落地基础编排 `agent_mfem/flow/pipeline.py`:`build_flow()` 七节点(run/phys_check/diagnose/repair/confirm/done/halt)按 §3.5.5 路由表连图,`run_repair_loop()` 入口;Flow 引擎实跑通 DONE 路径与 HALT(budget_exhausted) 路径。
 - 2026-06-23:接入 `PARSE` 节点(`build_flow(with_parse=True)` + `run_from_intent`),全链 NL→DSL→Run→Diagnose→Repair 打通;Flow 引擎实跑 NL→DONE 与「NL→max_iter=2 不收敛→自愈→DONE」。demo `demo/flow_demo.py`(NL/JSON/无参三态)。剩硬化:真 CONFIRM(demo 已接)/防震荡/细分 RENDER·MESH·COMPILE·RUN。
+- 2026-06-24:`DIAGNOSE` 叠**可选 LLM 增强层** `agent_mfem/agent/diagnoser.py`:`refine_diagnosis(llm,report,dsl,rule,*,geo_text)` 读完整上下文(DSL + 几何 .geo + DIAG + stderr),重判 A/B/C、识别规则看不到的几何语义错(region.box 重叠/留缝、命名面↔Physical 组不符、退化几何)、产 `root_cause`;**LLM 的 `suspect_fields` 直接作 REPAIR 白名单**(护栏改为 `from_dict` 重校验 + CONFIRM),失败回退规则基线(只增强不阻断)。`Diagnosis` 加 `root_cause` 字段;`_diagnose` 节点先算规则基线(存 `state["rule_diagnosis"]` 供 ablation)再按 `llm_diagnose` 开关叠 LLM;入口 `run_repair_loop/run_from_intent(..., llm_diagnose=False)`,`demo/flow_demo.py` 默认开。几何取数 `pipeline._geo_text`(file 模式读、generate 模式 `build_geo` 现生成、builtin→None)。假 LLM 冒烟全过:细化/无工具回退/A 类空白名单回退/B 类留空/节点开关两态。
