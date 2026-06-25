@@ -25,7 +25,7 @@ from typing import Any, Callable, Literal
 from pydantic import BaseModel, Field, ValidationError
 
 from agent_mfem.agent.console_input import read_line
-from agent_mfem.dsl import SteadyHeatDSL
+from agent_mfem.dsl import HeatDSL
 from agent_mfem.dsl.faces import FACES_BY_DIM
 from agent_mfem.llm import LLMClient, system, tool_response, user
 from agent_mfem.tools.base import Tool
@@ -174,7 +174,7 @@ _SYSTEM_PROMPT = """你是 MFEM 热仿真前处理助手。通过**工具调用�
 
 @dataclass
 class ParseResult:
-    dsl: SteadyHeatDSL
+    dsl: HeatDSL
     assumptions: list[str] = field(default_factory=list)
     rounds: int = 0
 
@@ -350,7 +350,7 @@ class _FillSession:
         if "solver" not in s.get("numerics", {}):
             self.assumptions.append("求解器默认 CG + Jacobi")
         try:
-            dsl = SteadyHeatDSL.from_dict(s)
+            dsl = HeatDSL.from_dict(s)
         except ValidationError as e:
             return ("finalize 失败,请修正后重试: " + _brief(e) + self._status_suffix()), None
         return "DONE", ParseResult(dsl=dsl, assumptions=self.assumptions)

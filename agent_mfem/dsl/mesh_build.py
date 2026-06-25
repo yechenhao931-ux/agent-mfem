@@ -16,7 +16,7 @@ import subprocess
 from pathlib import Path
 
 from agent_mfem.dsl.geo import build_geo
-from agent_mfem.dsl.schema import SteadyHeatDSL
+from agent_mfem.dsl.schema import HeatDSL
 
 _DEFAULT_GMSH = "/Applications/Gmsh.app/Contents/MacOS/gmsh"
 
@@ -27,7 +27,7 @@ def gmsh_bin() -> str:
     )
 
 
-def build_mesh(dsl: SteadyHeatDSL, workdir: str | Path) -> Path:
+def build_mesh(dsl: HeatDSL, workdir: str | Path) -> Path:
     """Produce the .msh next to where the generated C++ will run; return its path."""
     mesh = dsl.domain.mesh
     if mesh.backend != "gmsh":

@@ -27,7 +27,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from agent_mfem.agent.console_input import read_line
-from agent_mfem.dsl import SteadyHeatDSL
+from agent_mfem.dsl import HeatDSL
 from agent_mfem.flow.pipeline import run_from_intent, run_repair_loop
 from agent_mfem.llm import LLMClient
 from agent_mfem.observability import RunLogger
@@ -97,11 +97,11 @@ async def main() -> None:
             )
         else:
             if arg:
-                dsl = SteadyHeatDSL.from_dict(json.loads(Path(arg).read_text()))
+                dsl = HeatDSL.from_dict(json.loads(Path(arg).read_text()))
             else:
                 d = json.loads((ROOT / "examples" / "steady_heat_2d.json").read_text())
                 d["numerics"].setdefault("solver", {})["max_iter"] = 2  # 故意不收敛
-                dsl = SteadyHeatDSL.from_dict(d)
+                dsl = HeatDSL.from_dict(d)
                 print("（未给输入：用 steady_heat_2d 注入 max_iter=2 演示自愈）")
             state = await run_repair_loop(
                 dsl, llm, workdir, ask_confirm=_console_confirm,

@@ -35,7 +35,7 @@ from agent_mfem.dsl.schema import (
     ConvectionBC,
     DirichletBC,
     NeumannBC,
-    SteadyHeatDSL,
+    HeatDSL,
 )
 
 _ELEMENT = {
@@ -83,7 +83,7 @@ class _Builder:
         return RenderResult("\n".join(self.lines) + "\n", self.field_map)
 
 
-def render(dsl: SteadyHeatDSL) -> RenderResult:
+def render(dsl: HeatDSL) -> RenderResult:
     """Render a validated heat DSL to MFEM C++ + field_map.
 
     Dispatches on problem.type: 'steady_heat' (default) or 'transient_heat'.
@@ -93,7 +93,7 @@ def render(dsl: SteadyHeatDSL) -> RenderResult:
     return _render_steady(dsl)
 
 
-def _render_steady(dsl: SteadyHeatDSL) -> RenderResult:
+def _render_steady(dsl: HeatDSL) -> RenderResult:
     """Render a validated steady-heat DSL to MFEM C++ source + field_map."""
     dom = dsl.domain
     dim = dom.dim
@@ -353,7 +353,7 @@ def _render_steady(dsl: SteadyHeatDSL) -> RenderResult:
     return b.result()
 
 
-def _render_transient(dsl: SteadyHeatDSL) -> RenderResult:
+def _render_transient(dsl: HeatDSL) -> RenderResult:
     """Render a validated transient-heat DSL: ρc ∂T/∂t = ∇·(k∇T) + f (Backward Euler).
 
     Split T = w + T_D with T_D the constant Dirichlet lift and w ≡ 0 on essential

@@ -28,7 +28,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from agent_mfem.agent.intent_parser import _brief, _schema_tool
 from agent_mfem.diagnose import Diagnosis
-from agent_mfem.dsl import SteadyHeatDSL
+from agent_mfem.dsl import HeatDSL
 from agent_mfem.llm import LLMClient, system, tool_response, user
 from agent_mfem.runner import RunReport
 
@@ -81,7 +81,7 @@ def _tail(s: str, n: int = 2048) -> str:
     return s[-n:]
 
 
-def _describe(report: RunReport, dsl: SteadyHeatDSL, rule: Diagnosis, geo_text: str | None) -> str:
+def _describe(report: RunReport, dsl: HeatDSL, rule: Diagnosis, geo_text: str | None) -> str:
     parts = [
         f"规则基线: 阶段={rule.phase} 类别={rule.category} 具体={rule.klass}",
         f"规则给的受疑字段: {rule.suspect_fields}",
@@ -103,7 +103,7 @@ def _describe(report: RunReport, dsl: SteadyHeatDSL, rule: Diagnosis, geo_text: 
 async def refine_diagnosis(
     llm: LLMClient,
     report: RunReport,
-    dsl: SteadyHeatDSL,
+    dsl: HeatDSL,
     rule: Diagnosis,
     *,
     geo_text: str | None = None,

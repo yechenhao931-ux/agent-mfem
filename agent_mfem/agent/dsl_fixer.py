@@ -26,7 +26,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from agent_mfem.agent.intent_parser import _brief, _schema_tool
 from agent_mfem.diagnose import Diagnosis
-from agent_mfem.dsl import SteadyHeatDSL
+from agent_mfem.dsl import HeatDSL
 from agent_mfem.llm import LLMClient, system, tool_response, user
 
 log = logging.getLogger(__name__)
@@ -97,7 +97,7 @@ def apply_patch(
 
 @dataclass
 class RepairResult:
-    dsl: SteadyHeatDSL | None  # candidate DSL' (None if repair failed)
+    dsl: HeatDSL | None  # candidate DSL' (None if repair failed)
     changes: list[tuple[str, Any]] = field(default_factory=list)
     rationale: str = ""
     error: str | None = None
@@ -115,7 +115,7 @@ _SYSTEM_PROMPT = """你是 MFEM 稳态热仿真 DSL 的修复器。给定一次�
   · 温度越界 / NaN → 检查边界/材料/热源是否设错。"""
 
 
-def _describe(dsl: SteadyHeatDSL, diag: Diagnosis) -> str:
+def _describe(dsl: HeatDSL, diag: Diagnosis) -> str:
     root = f"根因: {diag.root_cause}\n" if diag.root_cause else ""
     return (
         f"诊断阶段: {diag.phase} | 类别: {diag.category} | 具体: {diag.klass}\n"
@@ -128,7 +128,7 @@ def _describe(dsl: SteadyHeatDSL, diag: Diagnosis) -> str:
 
 
 async def repair(
-    llm: LLMClient, dsl: SteadyHeatDSL, diag: Diagnosis, *, max_rounds: int = 4
+    llm: LLMClient, dsl: HeatDSL, diag: Diagnosis, *, max_rounds: int = 4
 ) -> RepairResult:
     """LLM 据 Diagnosis 提定向 patch(限白名单),应用并重校验,产出候选 DSL'。"""
     base = dsl.normalized()
@@ -159,7 +159,7 @@ async def repair(
             messages.append(tool_response("; ".join(problems), tool_call_id=tc.id, name=tc.name))
             continue
         try:
-            dsl2 = SteadyHeatDSL.from_dict(patched)
+            dsl2 = HeatDSL.from_dict(patched)
         except ValidationError as e:
             messages.append(
                 tool_response("校验失败,请修正: " + _brief(e), tool_call_id=tc.id, name=tc.name)

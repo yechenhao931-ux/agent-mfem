@@ -24,7 +24,7 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
-from agent_mfem.dsl import SteadyHeatDSL, build_mesh, render
+from agent_mfem.dsl import HeatDSL, build_mesh, render
 
 log = logging.getLogger(__name__)
 
@@ -136,7 +136,7 @@ def compile_and_run(
 
 
 def probe_dsl(
-    dsl: SteadyHeatDSL,
+    dsl: HeatDSL,
     workdir: str | Path,
     *,
     name: str = "probe",

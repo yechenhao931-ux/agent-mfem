@@ -244,7 +244,7 @@ class Output(BaseModel):
     )
 
 
-class SteadyHeatDSL(BaseModel):
+class HeatDSL(BaseModel):
     """Top-level steady-heat DSL document."""
 
     problem: Problem = Field(default_factory=Problem)
@@ -254,7 +254,7 @@ class SteadyHeatDSL(BaseModel):
     output: Output = Field(default_factory=Output)
 
     @model_validator(mode="after")
-    def _check_backend(self) -> "SteadyHeatDSL":
+    def _check_backend(self) -> "HeatDSL":
         mesh = self.domain.mesh
         regions = self.physics.regions
 
@@ -291,7 +291,7 @@ class SteadyHeatDSL(BaseModel):
         return self
 
     @model_validator(mode="after")
-    def _check_boundary(self) -> "SteadyHeatDSL":
+    def _check_boundary(self) -> "HeatDSL":
         valid = FACES_BY_DIM[self.domain.dim]
         bc = self.physics.boundary
 
@@ -319,7 +319,7 @@ class SteadyHeatDSL(BaseModel):
         return self
 
     @model_validator(mode="after")
-    def _check_transient(self) -> "SteadyHeatDSL":
+    def _check_transient(self) -> "HeatDSL":
         """transient_heat needs time-stepping, an initial temperature, and ρc."""
         if self.problem.type != "transient_heat":
             return self
@@ -346,7 +346,7 @@ class SteadyHeatDSL(BaseModel):
         return self.model_dump()
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "SteadyHeatDSL":
+    def from_dict(cls, data: dict[str, Any]) -> "HeatDSL":
         return cls.model_validate(data)
 
     @classmethod

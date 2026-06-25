@@ -9,6 +9,6 @@
 from agent_mfem.dsl.geo import build_geo
 from agent_mfem.dsl.mesh_build import build_mesh
 from agent_mfem.dsl.render import RenderResult, render
-from agent_mfem.dsl.schema import SteadyHeatDSL
+from agent_mfem.dsl.schema import HeatDSL
 
-__all__ = ["SteadyHeatDSL", "render", "RenderResult", "build_mesh", "build_geo"]
+__all__ = ["HeatDSL", "render", "RenderResult", "build_mesh", "build_geo"]

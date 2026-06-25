@@ -12,7 +12,7 @@ import json
 import sys
 from pathlib import Path
 
-from agent_mfem.dsl import SteadyHeatDSL, build_mesh, render
+from agent_mfem.dsl import HeatDSL, build_mesh, render
 
 
 def main(argv: list[str]) -> int:
@@ -21,7 +21,7 @@ def main(argv: list[str]) -> int:
         return 2
 
     data = json.loads(Path(argv[0]).read_text())
-    dsl = SteadyHeatDSL.from_dict(data)  # raises on invalid input
+    dsl = HeatDSL.from_dict(data)  # raises on invalid input
     result = render(dsl)
 
     if len(argv) >= 2:

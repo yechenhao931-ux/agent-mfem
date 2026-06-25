@@ -15,7 +15,7 @@ Mesh density comes from a characteristic length derived from mesh.resolution;
 from __future__ import annotations
 
 from agent_mfem.dsl.faces import FACE_ATTR
-from agent_mfem.dsl.schema import SteadyHeatDSL
+from agent_mfem.dsl.schema import HeatDSL
 from agent_mfem.dsl.tiling import grid_cells
 
 _EPS = 1e-9
@@ -45,7 +45,7 @@ class _LineRegistry:
         return lid if sa == a else -lid
 
 
-def build_geo(dsl: SteadyHeatDSL) -> str:
+def build_geo(dsl: HeatDSL) -> str:
     """Render the .geo for a gmsh 'generate' DSL (2D or 3D)."""
     dim = dsl.domain.dim
     if dim == 2:
@@ -55,7 +55,7 @@ def build_geo(dsl: SteadyHeatDSL) -> str:
     raise NotImplementedError(f"gmsh 'generate' geometry supports dim 2 or 3, not {dim}")
 
 
-def _build_geo_2d(dsl: SteadyHeatDSL) -> str:
+def _build_geo_2d(dsl: HeatDSL) -> str:
     dom = dsl.domain
     origin = dom.origin or [0.0, 0.0]
     boxes = [r.box for r in dsl.physics.regions]
@@ -147,7 +147,7 @@ _FACE_OF = {
 }
 
 
-def _build_geo_3d(dsl: SteadyHeatDSL) -> str:
+def _build_geo_3d(dsl: HeatDSL) -> str:
     """Render a 3D .geo: box tiled by axis-aligned material sub-boxes.
 
     Cells share points/edges/faces so adjacent volumes mesh conformingly. Each

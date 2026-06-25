@@ -17,7 +17,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-from agent_mfem.dsl import SteadyHeatDSL, render
+from agent_mfem.dsl import HeatDSL, render
 from agent_mfem.runner import RunReport
 
 _BLOWUP = 1e7  # |T| beyond this is a blow-up even if technically finite
@@ -35,7 +35,7 @@ class PhysCheck:
     expected_bounds: tuple[float, float] | None = None
 
 
-def _bc_temps(dsl: SteadyHeatDSL) -> list[float]:
+def _bc_temps(dsl: HeatDSL) -> list[float]:
     """Prescribed temperatures: Dirichlet values + convection ambients."""
     temps: list[float] = []
     for bc in dsl.physics.boundary.values():
@@ -46,13 +46,13 @@ def _bc_temps(dsl: SteadyHeatDSL) -> list[float]:
     return temps
 
 
-def _has_source(dsl: SteadyHeatDSL) -> bool:
+def _has_source(dsl: HeatDSL) -> bool:
     if dsl.physics.regions:
         return any(r.source != 0.0 for r in dsl.physics.regions)
     return dsl.physics.source.value != 0.0
 
 
-def phys_check(diag: dict | None, dsl: SteadyHeatDSL) -> PhysCheck:
+def phys_check(diag: dict | None, dsl: HeatDSL) -> PhysCheck:
     """Judge a solved temperature field for physical plausibility."""
     if not diag:
         return PhysCheck(False, ["no_diag"])
@@ -96,7 +96,7 @@ class Diagnosis:
     root_cause: str = ""  # filled by the optional LLM diagnoser; "" for the rule baseline
 
 
-def _material_fields(dsl: SteadyHeatDSL) -> list[str]:
+def _material_fields(dsl: HeatDSL) -> list[str]:
     return ["physics.regions"] if dsl.physics.regions else ["physics.material", "physics.source"]
 
 
@@ -104,7 +104,7 @@ _SOLVER = ["numerics.solver.type", "numerics.solver.preconditioner",
            "numerics.solver.tol", "numerics.solver.max_iter"]
 
 
-def _suspect(klass: str, dsl: SteadyHeatDSL) -> list[str]:
+def _suspect(klass: str, dsl: HeatDSL) -> list[str]:
     if klass == "timeout":
         return _SOLVER + ["domain.mesh.resolution"]
     if klass == "not_converged":
@@ -147,7 +147,7 @@ def _phys_klass(failures: list[str]) -> str:
 
 
 def diagnose(
-    report: RunReport, dsl: SteadyHeatDSL, phys: PhysCheck | None = None
+    report: RunReport, dsl: HeatDSL, phys: PhysCheck | None = None
 ) -> Diagnosis | None:
     """Classify a failed RunReport (+ optional phys verdict) into a Diagnosis.
 
