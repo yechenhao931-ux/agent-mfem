@@ -104,9 +104,14 @@ class RunLogger:
         self.tokens.prompt += tok
         self._emit("llm_request", turn=self.turns, messages=messages, tools=tools, est_tokens=tok)
 
-        # Pretty: print turn header, plus initial system/user on turn 1.
+        # Pretty: turn header, plus the system/user preamble whenever a node
+        # starts a fresh sub-conversation (no assistant/tool yet). One flow runs
+        # several nodes (PARSE/DIAGNOSE/REPAIR…) through one logger; keying off a
+        # fresh message list — not turn==1 — means each node's prompt+context
+        # gets printed, not only the very first.
         lines = [f"\n{RULE}", f"turn {self.turns}  (req ~{tok} tok)", RULE]
-        if self.turns == 1:
+        node_start = not any(m.get("role") in ("assistant", "tool") for m in messages)
+        if node_start:
             for m in messages:
                 lines.append(self._fmt_message(m))
             if tools:
