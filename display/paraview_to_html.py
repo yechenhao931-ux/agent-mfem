@@ -56,6 +56,8 @@ class RenderGeometry:
     dimension: int
     axes: tuple[int, int]
     bounds: tuple[float, float, float, float, float, float]
+    original_point_count: int
+    original_triangle_count: int
 
 
 def generate_html(
@@ -68,6 +70,8 @@ def generate_html(
     max_frames: int | None = None,
     precision: int = 6,
     show_edges: bool = False,
+    show_axes: bool = True,
+    max_triangles: int | None = 300_000,
 ) -> Path:
     """Read MFEM ParaView output and write a self-contained HTML viewer."""
 
@@ -80,7 +84,7 @@ def generate_html(
 
     first_frame = read_frame(selected_frames[0])
     field_name = choose_field(first_frame, field)
-    base_geometry = _build_render_geometry(first_frame)
+    base_geometry = _build_render_geometry(first_frame, max_triangles=max_triangles)
 
     frame_payloads: list[dict[str, object]] = []
     global_min = math.inf
@@ -88,9 +92,15 @@ def generate_html(
     shared_geometry = True
 
     for ref in selected_frames:
-        frame = first_frame if ref == selected_frames[0] else read_frame(ref)
-        geometry = _build_render_geometry(frame)
-        if not _same_geometry(base_geometry, geometry):
+        is_first = ref == selected_frames[0]
+        frame = first_frame if is_first else read_frame(ref)
+        if is_first or _same_mesh_frame(first_frame, frame):
+            geometry = base_geometry
+            same_geometry = True
+        else:
+            geometry = _build_render_geometry(frame, max_triangles=max_triangles)
+            same_geometry = _same_geometry(base_geometry, geometry)
+        if not same_geometry:
             shared_geometry = False
         values = _point_values_for_geometry(frame, field_name, geometry)
         finite = values[np.isfinite(values)]
@@ -110,7 +120,7 @@ def generate_html(
             "max": _clean_float(frame_max, precision),
             "values": _float_list(values, precision),
         }
-        if not _same_geometry(base_geometry, geometry):
+        if not same_geometry:
             item["geometry"] = _geometry_payload(geometry, precision)
         frame_payloads.append(item)
 
@@ -131,6 +141,8 @@ def generate_html(
         "globalMin": _clean_float(global_min, precision),
         "globalMax": _clean_float(global_max, precision),
         "showEdges": show_edges,
+        "showAxes": show_axes,
+        "maxTriangles": max_triangles,
     }
 
     html = _render_html(payload)
@@ -151,11 +163,17 @@ def _select_frames(frames: Sequence[FrameRef], *, stride: int, max_frames: int |
     return selected
 
 
-def _build_render_geometry(frame: MeshFrame) -> RenderGeometry:
+def _build_render_geometry(frame: MeshFrame, *, max_triangles: int | None = None) -> RenderGeometry:
     if frame.dimension <= 2:
         triangles = _triangles_for_2d(frame)
     else:
         triangles = _surface_triangles(frame)
+
+    original_triangle_count = int(triangles.shape[0])
+    original_point_count = int(frame.points.shape[0])
+    if max_triangles is not None and max_triangles > 0 and triangles.shape[0] > max_triangles:
+        pick = np.linspace(0, triangles.shape[0] - 1, max_triangles, dtype=np.int64)
+        triangles = triangles[np.unique(pick)]
 
     if triangles.size:
         used = np.unique(triangles.ravel())
@@ -175,6 +193,8 @@ def _build_render_geometry(frame: MeshFrame) -> RenderGeometry:
         dimension=frame.dimension,
         axes=axes,
         bounds=_bounds(points),
+        original_point_count=original_point_count,
+        original_triangle_count=original_triangle_count,
     )
 
 
@@ -212,8 +232,19 @@ def _same_geometry(a: RenderGeometry, b: RenderGeometry) -> bool:
         and a.axes == b.axes
         and a.points.shape == b.points.shape
         and a.triangles.shape == b.triangles.shape
-        and np.allclose(a.points, b.points)
+        and np.array_equal(a.points, b.points)
         and np.array_equal(a.triangles, b.triangles)
+    )
+
+
+def _same_mesh_frame(a: MeshFrame, b: MeshFrame) -> bool:
+    return (
+        a.dimension == b.dimension
+        and a.points.shape == b.points.shape
+        and np.array_equal(a.points, b.points)
+        and np.array_equal(a.cells.connectivity, b.cells.connectivity)
+        and np.array_equal(a.cells.offsets, b.cells.offsets)
+        and np.array_equal(a.cells.types, b.cells.types)
     )
 
 
@@ -227,6 +258,8 @@ def _geometry_payload(geometry: RenderGeometry, precision: int) -> dict[str, obj
         "triangles": geometry.triangles.reshape(-1).astype(int).tolist(),
         "pointCount": int(geometry.points.shape[0]),
         "triangleCount": int(geometry.triangles.shape[0]),
+        "originalPointCount": geometry.original_point_count,
+        "originalTriangleCount": geometry.original_triangle_count,
     }
 
 
@@ -257,13 +290,13 @@ def _clean_float(value: float | None, precision: int) -> float | None:
 
 def _float_list(values: np.ndarray, precision: int) -> list[float | None]:
     arr = np.asarray(values, dtype=float).reshape(-1)
-    out: list[float | None] = []
-    for value in arr:
-        if math.isfinite(float(value)):
-            out.append(round(float(value), precision))
-        else:
-            out.append(None)
-    return out
+    rounded = np.round(arr, precision)
+    finite = np.isfinite(rounded)
+    if bool(finite.all()):
+        return rounded.tolist()
+    out = rounded.astype(object)
+    out[~finite] = None
+    return out.tolist()
 
 
 def _render_html(payload: dict[str, object]) -> str:
@@ -284,6 +317,13 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--max-frames", type=int, default=None, help="Maximum number of frames to embed.")
     parser.add_argument("--precision", type=int, default=6, help="Decimal precision embedded in HTML.")
     parser.add_argument("--show-edges", action="store_true", help="Show mesh edges by default in HTML.")
+    parser.add_argument("--hide-axes", action="store_true", help="Hide coordinate axes by default in HTML.")
+    parser.add_argument(
+        "--max-triangles",
+        type=int,
+        default=300_000,
+        help="Maximum triangles embedded in HTML for large meshes. Use 0 to keep the full surface.",
+    )
     return parser
 
 
@@ -302,6 +342,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             max_frames=args.max_frames,
             precision=args.precision,
             show_edges=args.show_edges,
+            show_axes=not args.hide_axes,
+            max_triangles=args.max_triangles if args.max_triangles > 0 else None,
         )
     except ViewerError as exc:
         print(f"error: {exc}", file=sys.stderr)
@@ -447,6 +489,25 @@ button:hover {
   line-height: 1.4;
   pointer-events: none;
 }
+.probe {
+  position: absolute;
+  z-index: 3;
+  display: none;
+  min-width: 168px;
+  padding: 8px 10px;
+  background: rgba(12, 14, 16, 0.86);
+  border: 1px solid rgba(255,255,255,0.16);
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+  pointer-events: none;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.28);
+}
+.probe strong {
+  color: var(--text);
+  font-weight: 560;
+}
 .colorbar {
   position: absolute;
   right: 18px;
@@ -510,10 +571,14 @@ button:hover {
     <div class="control">
       <label class="check" for="edges"><span>Mesh edges</span><input id="edges" type="checkbox"></label>
     </div>
+    <div class="control">
+      <label class="check" for="axes"><span>Coordinate axes</span><input id="axes" type="checkbox"></label>
+    </div>
     <div class="readout" id="readout"></div>
   </aside>
   <main class="stage">
     <canvas id="scene"></canvas>
+    <div class="probe" id="probe"></div>
     <div class="overlay" id="overlay"></div>
     <div class="colorbar" id="colorbar">
       <div class="ticks"><span id="tickMax"></span><span id="tickMid"></span><span id="tickMin"></span></div>
@@ -532,11 +597,26 @@ const frameSlider = document.getElementById("frameSlider");
 const playButton = document.getElementById("play");
 const speedSlider = document.getElementById("speed");
 const edgeToggle = document.getElementById("edges");
+const axisToggle = document.getElementById("axes");
+const probe = document.getElementById("probe");
+const AXIS_COLORS = ["#f05d5e", "#65d46e", "#63a8ff"];
+const PALETTE_SIZE = 256;
+const PALETTE = buildPalette(PALETTE_SIZE);
+const MAX_FULL_TRIANGLES = 350000;
+const MAX_INTERACTIVE_TRIANGLES = 70000;
+const PICK_CELL_SIZE = 28;
+
+let nextGeometryId = 1;
+let drawQueued = false;
+let settleTimer = null;
+preparePayload(data);
 
 const state = {
   frame: Math.max(0, data.frames.length - 1),
   playing: false,
   timer: null,
+  interactive: false,
+  viewVersion: 0,
   rotX: -0.62,
   rotZ: 0.72,
   zoom: 0.9,
@@ -544,7 +624,14 @@ const state = {
   panY: 0,
   dragging: false,
   lastX: 0,
-  lastY: 0
+  lastY: 0,
+  mouseCanvasX: null,
+  mouseCanvasY: null,
+  mouseClientX: null,
+  mouseClientY: null,
+  lastProjection: null,
+  lastGeometry: null,
+  lastFrame: null
 };
 
 document.getElementById("title").textContent = data.title;
@@ -558,10 +645,47 @@ document.getElementById("tickMax").textContent = formatNumber(data.globalMax);
 document.getElementById("tickMid").textContent = formatNumber((data.globalMin + data.globalMax) / 2);
 document.getElementById("tickMin").textContent = formatNumber(data.globalMin);
 edgeToggle.checked = Boolean(data.showEdges);
+axisToggle.checked = data.showAxes !== false;
 frameSlider.max = Math.max(0, data.frames.length - 1);
 frameSlider.value = state.frame;
 if (data.frames.length <= 1) {
   playButton.disabled = true;
+}
+
+function preparePayload(payload) {
+  prepareGeometry(payload.geometry);
+  for (const frame of payload.frames) {
+    if (frame.geometry) {
+      prepareGeometry(frame.geometry);
+    }
+    frame.values = toFloatArray(frame.values);
+    frame._colorCaches = new Map();
+  }
+}
+
+function prepareGeometry(geometry) {
+  geometry._id = nextGeometryId;
+  nextGeometryId += 1;
+  geometry.bounds = Float64Array.from(geometry.bounds);
+  geometry.points = Float32Array.from(geometry.points);
+  geometry.triangles = toIndexArray(geometry.triangles, geometry.pointCount || 0);
+  geometry.pointCount = geometry.points.length / 3;
+  geometry.triangleCount = geometry.triangles.length / 3;
+  geometry._projection = null;
+}
+
+function toFloatArray(values) {
+  const out = new Float32Array(values.length);
+  for (let i = 0; i < values.length; i += 1) {
+    const value = values[i];
+    out[i] = value === null || value === undefined ? NaN : Number(value);
+  }
+  return out;
+}
+
+function toIndexArray(values, pointCount) {
+  const ctor = pointCount <= 65535 ? Uint16Array : Uint32Array;
+  return ctor.from(values);
 }
 
 function resize() {
@@ -569,7 +693,8 @@ function resize() {
   const dpr = window.devicePixelRatio || 1;
   canvas.width = Math.max(1, Math.floor(rect.width * dpr));
   canvas.height = Math.max(1, Math.floor(rect.height * dpr));
-  draw();
+  markViewChanged();
+  requestDraw();
 }
 
 function geometryFor(frame) {
@@ -603,53 +728,117 @@ function updateReadout() {
       : "Drag pan | Wheel zoom | Double click reset";
 }
 
+function markViewChanged() {
+  state.viewVersion += 1;
+}
+
+function requestDraw(options = {}) {
+  if (options.interactive) {
+    state.interactive = true;
+    if (settleTimer) {
+      clearTimeout(settleTimer);
+    }
+    settleTimer = setTimeout(() => {
+      state.interactive = false;
+      settleTimer = null;
+      requestDraw();
+    }, 120);
+  }
+  if (drawQueued) {
+    return;
+  }
+  drawQueued = true;
+  window.requestAnimationFrame(() => {
+    drawQueued = false;
+    draw();
+  });
+}
+
+function finishInteraction() {
+  if (settleTimer) {
+    clearTimeout(settleTimer);
+    settleTimer = null;
+  }
+  state.interactive = false;
+  requestDraw();
+}
+
 function resetView() {
   state.rotX = -0.62;
   state.rotZ = 0.72;
   state.zoom = 0.9;
   state.panX = 0;
   state.panY = 0;
-  draw();
+  markViewChanged();
+  requestDraw();
 }
 
-function projectPoint(points, index, geometry) {
-  const i = index * 3;
+function projectGeometry(geometry) {
+  const cached = geometry._projection;
+  if (
+    cached &&
+    cached.viewVersion === state.viewVersion &&
+    cached.width === canvas.width &&
+    cached.height === canvas.height
+  ) {
+    return cached;
+  }
+
+  const points = geometry.points;
+  const pointCount = geometry.pointCount;
   const bounds = geometry.bounds;
   const cx = (bounds[0] + bounds[1]) * 0.5;
   const cy = (bounds[2] + bounds[3]) * 0.5;
   const cz = (bounds[4] + bounds[5]) * 0.5;
   const sx = Math.max(bounds[1] - bounds[0], bounds[3] - bounds[2], bounds[5] - bounds[4], 1e-12);
   const scale = state.zoom * Math.min(canvas.width, canvas.height) * 0.76;
-
-  let x = (points[i] - cx) / sx;
-  let y = (points[i + 1] - cy) / sx;
-  let z = (points[i + 2] - cz) / sx;
+  const projected = {
+    viewVersion: state.viewVersion,
+    width: canvas.width,
+    height: canvas.height,
+    x: new Float32Array(pointCount),
+    y: new Float32Array(pointCount),
+    z: new Float32Array(pointCount),
+    pickGrid: null
+  };
 
   if (geometry.dimension <= 2) {
     const ax0 = geometry.axes[0];
     const ax1 = geometry.axes[1];
-    const values = [x, y, z];
-    return [
-      canvas.width * 0.5 + state.panX + values[ax0] * scale,
-      canvas.height * 0.5 + state.panY - values[ax1] * scale,
-      0
-    ];
+    for (let index = 0; index < pointCount; index += 1) {
+      const i = index * 3;
+      const values = [
+        (points[i] - cx) / sx,
+        (points[i + 1] - cy) / sx,
+        (points[i + 2] - cz) / sx
+      ];
+      projected.x[index] = canvas.width * 0.5 + state.panX + values[ax0] * scale;
+      projected.y[index] = canvas.height * 0.5 + state.panY - values[ax1] * scale;
+      projected.z[index] = 0;
+    }
+  } else {
+    const czr = Math.cos(state.rotZ);
+    const szr = Math.sin(state.rotZ);
+    const cxr = Math.cos(state.rotX);
+    const sxr = Math.sin(state.rotX);
+    for (let index = 0; index < pointCount; index += 1) {
+      const i = index * 3;
+      const x = (points[i] - cx) / sx;
+      const y = (points[i + 1] - cy) / sx;
+      const z = (points[i + 2] - cz) / sx;
+      const x1 = x * czr - y * szr;
+      const y1 = x * szr + y * czr;
+      const z1 = z;
+      const y2 = y1 * cxr - z1 * sxr;
+      const z2 = y1 * sxr + z1 * cxr;
+      projected.x[index] = canvas.width * 0.5 + state.panX + x1 * scale;
+      projected.y[index] = canvas.height * 0.5 + state.panY - y2 * scale;
+      projected.z[index] = z2;
+    }
   }
 
-  const czr = Math.cos(state.rotZ);
-  const szr = Math.sin(state.rotZ);
-  const cxr = Math.cos(state.rotX);
-  const sxr = Math.sin(state.rotX);
-  const x1 = x * czr - y * szr;
-  const y1 = x * szr + y * czr;
-  const z1 = z;
-  const y2 = y1 * cxr - z1 * sxr;
-  const z2 = y1 * sxr + z1 * cxr;
-  return [
-    canvas.width * 0.5 + state.panX + x1 * scale,
-    canvas.height * 0.5 + state.panY - y2 * scale,
-    z2
-  ];
+  geometry._projection = projected;
+  return projected;
 }
 
 function draw() {
@@ -659,70 +848,464 @@ function draw() {
 
   const frame = currentFrame();
   const geometry = geometryFor(frame);
-  const points = pointsOf(geometry);
+  const projection = projectGeometry(geometry);
   const triangles = trianglesOf(geometry);
   const values = frame.values;
   const vmin = Number(data.globalMin);
   const vmax = Number(data.globalMax);
   const edge = edgeToggle.checked;
+  const triangleStride = renderStride(geometry, state.interactive);
 
   if (!triangles.length) {
-    drawPoints(points, values, geometry, vmin, vmax);
+    drawPoints(projection, values, geometry, vmin, vmax);
   } else {
-    drawTriangles(points, triangles, values, geometry, vmin, vmax, edge);
+    drawTriangles(projection, triangles, frame, geometry, vmin, vmax, edge, triangleStride);
   }
+  if (axisToggle.checked) {
+    drawCoordinateAxes(geometry);
+  }
+  state.lastProjection = projection;
+  state.lastGeometry = geometry;
+  state.lastFrame = frame;
   updateReadout();
+  updateProbe();
 }
 
-function drawTriangles(points, triangles, values, geometry, vmin, vmax, edge) {
-  const items = [];
-  for (let i = 0; i < triangles.length; i += 3) {
+function renderStride(geometry, interactive) {
+  const target = interactive ? MAX_INTERACTIVE_TRIANGLES : MAX_FULL_TRIANGLES;
+  return Math.max(1, Math.ceil(geometry.triangleCount / target));
+}
+
+function drawTriangles(projection, triangles, frame, geometry, vmin, vmax, edge, stride) {
+  const colorCache = triangleColorCache(frame, geometry, vmin, vmax);
+  if (geometry.dimension >= 3) {
+    drawDepthSortedTriangles(projection, triangles, colorCache.indices, edge, stride);
+  } else if (edge || stride > 1) {
+    drawSequentialTriangles(projection, triangles, colorCache.indices, edge, stride);
+  } else {
+    drawBatchedTriangles(projection, triangles, colorCache.buckets);
+  }
+}
+
+function drawSequentialTriangles(projection, triangles, colorIndices, edge, stride) {
+  const px = projection.x;
+  const py = projection.y;
+  const lineWidth = Math.max(0.45, window.devicePixelRatio || 1);
+  for (let tri = 0; tri < triangles.length / 3; tri += stride) {
+    const i = tri * 3;
     const a = triangles[i];
     const b = triangles[i + 1];
     const c = triangles[i + 2];
-    const pa = projectPoint(points, a, geometry);
-    const pb = projectPoint(points, b, geometry);
-    const pc = projectPoint(points, c, geometry);
-    const va = valueOr(values[a], vmin);
-    const vb = valueOr(values[b], vmin);
-    const vc = valueOr(values[c], vmin);
-    const value = (va + vb + vc) / 3;
-    items.push({
-      p: [pa, pb, pc],
-      z: (pa[2] + pb[2] + pc[2]) / 3,
-      color: colorFor(value, vmin, vmax)
-    });
-  }
-  if (geometry.dimension >= 3) {
-    items.sort((a, b) => a.z - b.z);
-  }
-  for (const item of items) {
     ctx.beginPath();
-    ctx.moveTo(item.p[0][0], item.p[0][1]);
-    ctx.lineTo(item.p[1][0], item.p[1][1]);
-    ctx.lineTo(item.p[2][0], item.p[2][1]);
+    ctx.moveTo(px[a], py[a]);
+    ctx.lineTo(px[b], py[b]);
+    ctx.lineTo(px[c], py[c]);
     ctx.closePath();
-    ctx.fillStyle = item.color;
+    ctx.fillStyle = PALETTE[colorIndices[tri]];
     ctx.fill();
     if (edge) {
       ctx.strokeStyle = "rgba(8, 10, 12, 0.35)";
-      ctx.lineWidth = Math.max(0.45, window.devicePixelRatio || 1);
+      ctx.lineWidth = lineWidth;
       ctx.stroke();
     }
   }
 }
 
-function drawPoints(points, values, geometry, vmin, vmax) {
-  const radius = Math.max(1.2, (window.devicePixelRatio || 1) * 1.4);
-  for (let i = 0; i < points.length / 3; i += 1) {
-    const p = projectPoint(points, i, geometry);
-    ctx.fillStyle = colorFor(valueOr(values[i], vmin), vmin, vmax);
-    ctx.fillRect(p[0] - radius, p[1] - radius, radius * 2, radius * 2);
+function drawBatchedTriangles(projection, triangles, buckets) {
+  const px = projection.x;
+  const py = projection.y;
+  const chunkSize = 7000;
+  for (let color = 0; color < buckets.length; color += 1) {
+    const bucket = buckets[color];
+    if (!bucket.length) {
+      continue;
+    }
+    ctx.beginPath();
+    let pending = 0;
+    ctx.fillStyle = PALETTE[color];
+    for (let i = 0; i < bucket.length; i += 1) {
+      const tri = bucket[i] * 3;
+      const a = triangles[tri];
+      const b = triangles[tri + 1];
+      const c = triangles[tri + 2];
+      ctx.moveTo(px[a], py[a]);
+      ctx.lineTo(px[b], py[b]);
+      ctx.lineTo(px[c], py[c]);
+      ctx.closePath();
+      pending += 1;
+      if (pending >= chunkSize) {
+        ctx.fill();
+        ctx.beginPath();
+        pending = 0;
+      }
+    }
+    if (pending) {
+      ctx.fill();
+    }
   }
 }
 
+function drawDepthSortedTriangles(projection, triangles, colorIndices, edge, stride) {
+  const px = projection.x;
+  const py = projection.y;
+  const order = depthOrder(projection, triangles, stride);
+  const lineWidth = Math.max(0.45, window.devicePixelRatio || 1);
+  for (let i = 0; i < order.length; i += 1) {
+    const triIndex = order[i];
+    const tri = triIndex * 3;
+    const a = triangles[tri];
+    const b = triangles[tri + 1];
+    const c = triangles[tri + 2];
+    ctx.beginPath();
+    ctx.moveTo(px[a], py[a]);
+    ctx.lineTo(px[b], py[b]);
+    ctx.lineTo(px[c], py[c]);
+    ctx.closePath();
+    ctx.fillStyle = PALETTE[colorIndices[triIndex]];
+    ctx.fill();
+    if (edge) {
+      ctx.strokeStyle = "rgba(8, 10, 12, 0.35)";
+      ctx.lineWidth = lineWidth;
+      ctx.stroke();
+    }
+  }
+}
+
+function depthOrder(projection, triangles, stride) {
+  if (!projection.depthOrders) {
+    projection.depthOrders = new Map();
+  }
+  const cached = projection.depthOrders.get(stride);
+  if (cached) {
+    return cached;
+  }
+  const pz = projection.z;
+  const triangleCount = triangles.length / 3;
+  const depths = new Float32Array(triangleCount);
+  const order = [];
+  for (let tri = 0; tri < triangleCount; tri += stride) {
+    const i = tri * 3;
+    depths[tri] = (pz[triangles[i]] + pz[triangles[i + 1]] + pz[triangles[i + 2]]) / 3;
+    order.push(tri);
+  }
+  order.sort((a, b) => depths[a] - depths[b]);
+  projection.depthOrders.set(stride, order);
+  return order;
+}
+
+function triangleColorCache(frame, geometry, vmin, vmax) {
+  const key = `${geometry._id}:${vmin}:${vmax}`;
+  const cached = frame._colorCaches.get(key);
+  if (cached) {
+    return cached;
+  }
+  const triangles = geometry.triangles;
+  const values = frame.values;
+  const triangleCount = triangles.length / 3;
+  const indices = new Uint8Array(triangleCount);
+  const buckets = Array.from({ length: PALETTE_SIZE }, () => []);
+  for (let tri = 0; tri < triangleCount; tri += 1) {
+    const i = tri * 3;
+    const value =
+      (valueOr(values[triangles[i]], vmin) +
+        valueOr(values[triangles[i + 1]], vmin) +
+        valueOr(values[triangles[i + 2]], vmin)) /
+      3;
+    const color = paletteIndex(value, vmin, vmax);
+    indices[tri] = color;
+    buckets[color].push(tri);
+  }
+  const next = { indices, buckets };
+  frame._colorCaches.set(key, next);
+  return next;
+}
+
+function drawPoints(projection, values, geometry, vmin, vmax) {
+  const radius = Math.max(1.2, (window.devicePixelRatio || 1) * 1.4);
+  const step = Math.max(1, Math.ceil(geometry.pointCount / (state.interactive ? 90000 : 350000)));
+  for (let i = 0; i < geometry.pointCount; i += step) {
+    ctx.fillStyle = PALETTE[paletteIndex(valueOr(values[i], vmin), vmin, vmax)];
+    ctx.fillRect(projection.x[i] - radius, projection.y[i] - radius, radius * 2, radius * 2);
+  }
+}
+
+function updateProbeFromEvent(event) {
+  const coords = eventToCanvas(event);
+  state.mouseCanvasX = coords[0];
+  state.mouseCanvasY = coords[1];
+  state.mouseClientX = event.clientX;
+  state.mouseClientY = event.clientY;
+  updateProbe();
+}
+
+function updateProbe() {
+  if (
+    state.dragging ||
+    state.mouseCanvasX === null ||
+    !state.lastProjection ||
+    !state.lastGeometry ||
+    !state.lastFrame
+  ) {
+    hideProbe();
+    return;
+  }
+  const dpr = window.devicePixelRatio || 1;
+  const hit = nearestProjectedPoint(
+    state.lastProjection,
+    state.mouseCanvasX,
+    state.mouseCanvasY,
+    Math.max(9 * dpr, 7)
+  );
+  if (!hit) {
+    hideProbe();
+    return;
+  }
+
+  const geometry = state.lastGeometry;
+  const frame = state.lastFrame;
+  const points = geometry.points;
+  const i = hit.index * 3;
+  const value = frame.values[hit.index];
+  probe.innerHTML =
+    `<strong>x</strong>: ${formatNumber(points[i])}<br>` +
+    `<strong>y</strong>: ${formatNumber(points[i + 1])}<br>` +
+    `<strong>z</strong>: ${formatNumber(points[i + 2])}<br>` +
+    `<strong>${escapeHtml(data.field)}</strong>: ${formatNumber(value)}`;
+  positionProbe();
+  probe.style.display = "block";
+}
+
+function hideProbe() {
+  probe.style.display = "none";
+}
+
+function positionProbe() {
+  const stageRect = canvas.parentElement.getBoundingClientRect();
+  const width = probe.offsetWidth || 180;
+  const height = probe.offsetHeight || 86;
+  let left = state.mouseClientX - stageRect.left + 12;
+  let top = state.mouseClientY - stageRect.top + 12;
+  if (left + width > stageRect.width - 8) {
+    left = state.mouseClientX - stageRect.left - width - 12;
+  }
+  if (top + height > stageRect.height - 8) {
+    top = state.mouseClientY - stageRect.top - height - 12;
+  }
+  probe.style.left = `${Math.max(8, left)}px`;
+  probe.style.top = `${Math.max(8, top)}px`;
+}
+
+function eventToCanvas(event) {
+  const rect = canvas.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  return [(event.clientX - rect.left) * dpr, (event.clientY - rect.top) * dpr];
+}
+
+function nearestProjectedPoint(projection, x, y, radius) {
+  const grid = projection.pickGrid || buildPickGrid(projection);
+  const gx = Math.floor((x + grid.pad) / grid.cell);
+  const gy = Math.floor((y + grid.pad) / grid.cell);
+  const radius2 = radius * radius;
+  let best = null;
+  let bestDistance = radius2;
+  for (let oy = -1; oy <= 1; oy += 1) {
+    for (let ox = -1; ox <= 1; ox += 1) {
+      const bucket = grid.buckets.get(gx + ox + (gy + oy) * grid.cols);
+      if (!bucket) {
+        continue;
+      }
+      for (let i = 0; i < bucket.length; i += 1) {
+        const index = bucket[i];
+        const dx = projection.x[index] - x;
+        const dy = projection.y[index] - y;
+        const distance = dx * dx + dy * dy;
+        if (distance < bestDistance) {
+          bestDistance = distance;
+          best = index;
+        }
+      }
+    }
+  }
+  return best === null ? null : { index: best, distance: Math.sqrt(bestDistance) };
+}
+
+function buildPickGrid(projection) {
+  const dpr = window.devicePixelRatio || 1;
+  const cell = Math.max(18, PICK_CELL_SIZE * dpr);
+  const pad = cell;
+  const cols = Math.max(1, Math.ceil((canvas.width + pad * 2) / cell));
+  const buckets = new Map();
+  for (let index = 0; index < projection.x.length; index += 1) {
+    const x = projection.x[index];
+    const y = projection.y[index];
+    if (x < -pad || y < -pad || x > canvas.width + pad || y > canvas.height + pad) {
+      continue;
+    }
+    const gx = Math.floor((x + pad) / cell);
+    const gy = Math.floor((y + pad) / cell);
+    const key = gx + gy * cols;
+    let bucket = buckets.get(key);
+    if (!bucket) {
+      bucket = [];
+      buckets.set(key, bucket);
+    }
+    bucket.push(index);
+  }
+  const grid = { cell, pad, cols, buckets };
+  projection.pickGrid = grid;
+  return grid;
+}
+
+function escapeHtml(value) {
+  return String(value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function drawCoordinateAxes(geometry) {
+  const dpr = window.devicePixelRatio || 1;
+  const side = Math.max(58 * dpr, Math.min(98 * dpr, Math.min(canvas.width, canvas.height) * 0.16));
+  const margin = 20 * dpr;
+  const origin = [canvas.width - margin - side * 0.44, canvas.height - margin - side * 0.36];
+  const length = side * 0.55;
+  const labels = geometry.axisLabels || ["x", "y", "z"];
+
+  ctx.save();
+  drawAxisBackplate(origin, side);
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.font = `${Math.max(11, 12 * dpr)}px Inter, ui-sans-serif, system-ui, sans-serif`;
+
+  if (geometry.dimension <= 2) {
+    const axes = geometry.axes || [0, 1];
+    drawAxisArrow(
+      origin,
+      [origin[0] + length, origin[1]],
+      AXIS_COLORS[axes[0]] || "#ffffff",
+      String(labels[axes[0]] || "x").toUpperCase(),
+      dpr
+    );
+    drawAxisArrow(
+      origin,
+      [origin[0], origin[1] - length],
+      AXIS_COLORS[axes[1]] || "#ffffff",
+      String(labels[axes[1]] || "y").toUpperCase(),
+      dpr
+    );
+  } else {
+    const axes = [
+      { label: "X", color: AXIS_COLORS[0], vector: rotateAxisVector(1, 0, 0) },
+      { label: "Y", color: AXIS_COLORS[1], vector: rotateAxisVector(0, 1, 0) },
+      { label: "Z", color: AXIS_COLORS[2], vector: rotateAxisVector(0, 0, 1) }
+    ];
+    axes.sort((a, b) => a.vector[2] - b.vector[2]);
+    for (const axis of axes) {
+      drawAxisArrow(
+        origin,
+        [origin[0] + axis.vector[0] * length, origin[1] - axis.vector[1] * length],
+        axis.color,
+        axis.label,
+        dpr
+      );
+    }
+  }
+
+  drawAxisOrigin(origin, dpr);
+  ctx.restore();
+}
+
+function drawAxisBackplate(origin, side) {
+  const x = origin[0] - side * 0.48;
+  const y = origin[1] - side * 0.62;
+  const w = side * 1.12;
+  const h = side * 1.06;
+  ctx.fillStyle = "rgba(9, 10, 11, 0.54)";
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.14)";
+  ctx.lineWidth = Math.max(1, (window.devicePixelRatio || 1) * 0.75);
+  ctx.beginPath();
+  ctx.rect(x, y, w, h);
+  ctx.fill();
+  ctx.stroke();
+}
+
+function drawAxisOrigin(origin, dpr) {
+  ctx.fillStyle = "rgba(238, 242, 244, 0.9)";
+  ctx.beginPath();
+  ctx.arc(origin[0], origin[1], Math.max(2.4, 2.7 * dpr), 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawAxisArrow(origin, end, color, label, dpr) {
+  const dx = end[0] - origin[0];
+  const dy = end[1] - origin[1];
+  const angle = Math.atan2(dy, dx);
+  const head = Math.max(6, 7 * dpr);
+  const labelGap = Math.max(5, 5 * dpr);
+
+  ctx.strokeStyle = "rgba(0, 0, 0, 0.42)";
+  ctx.lineWidth = Math.max(4, 4.5 * dpr);
+  ctx.beginPath();
+  ctx.moveTo(origin[0], origin[1]);
+  ctx.lineTo(end[0], end[1]);
+  ctx.stroke();
+
+  ctx.strokeStyle = color;
+  ctx.lineWidth = Math.max(1.7, 2 * dpr);
+  ctx.beginPath();
+  ctx.moveTo(origin[0], origin[1]);
+  ctx.lineTo(end[0], end[1]);
+  ctx.stroke();
+
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(end[0], end[1]);
+  ctx.lineTo(end[0] - head * Math.cos(angle - Math.PI / 6), end[1] - head * Math.sin(angle - Math.PI / 6));
+  ctx.lineTo(end[0] - head * Math.cos(angle + Math.PI / 6), end[1] - head * Math.sin(angle + Math.PI / 6));
+  ctx.closePath();
+  ctx.fill();
+
+  const labelX = end[0] + Math.cos(angle) * labelGap;
+  const labelY = end[1] + Math.sin(angle) * labelGap;
+  ctx.textAlign = dx < -1 ? "right" : "left";
+  ctx.textBaseline = dy < -1 ? "bottom" : "top";
+  ctx.strokeStyle = "rgba(0, 0, 0, 0.68)";
+  ctx.lineWidth = Math.max(2.2, 2.5 * dpr);
+  ctx.strokeText(label, labelX, labelY);
+  ctx.fillStyle = color;
+  ctx.fillText(label, labelX, labelY);
+}
+
+function rotateAxisVector(x, y, z) {
+  const czr = Math.cos(state.rotZ);
+  const szr = Math.sin(state.rotZ);
+  const cxr = Math.cos(state.rotX);
+  const sxr = Math.sin(state.rotX);
+  const x1 = x * czr - y * szr;
+  const y1 = x * szr + y * czr;
+  const z1 = z;
+  const y2 = y1 * cxr - z1 * sxr;
+  const z2 = y1 * sxr + z1 * cxr;
+  return [x1, y2, z2];
+}
+
 function valueOr(value, fallback) {
-  return value === null || value === undefined || Number.isNaN(value) ? fallback : Number(value);
+  return Number.isFinite(value) ? Number(value) : fallback;
+}
+
+function buildPalette(size) {
+  const colors = [];
+  for (let i = 0; i < size; i += 1) {
+    colors.push(colorFor(i / Math.max(size - 1, 1), 0, 1));
+  }
+  return colors;
+}
+
+function paletteIndex(value, vmin, vmax) {
+  const span = Math.max(vmax - vmin, 1e-12);
+  const t = Math.max(0, Math.min(1, (value - vmin) / span));
+  return Math.max(0, Math.min(PALETTE_SIZE - 1, Math.round(t * (PALETTE_SIZE - 1))));
 }
 
 function colorFor(value, vmin, vmax) {
@@ -772,7 +1355,7 @@ function setPlaying(next) {
     state.timer = setInterval(() => {
       state.frame = (state.frame + 1) % data.frames.length;
       frameSlider.value = state.frame;
-      draw();
+      requestDraw({ interactive: true });
     }, Number(speedSlider.value));
   }
 }
@@ -780,6 +1363,13 @@ function setPlaying(next) {
 playButton.addEventListener("click", () => setPlaying(!state.playing));
 document.getElementById("reset").addEventListener("click", resetView);
 document.getElementById("png").addEventListener("click", () => {
+  if (drawQueued) {
+    drawQueued = false;
+  }
+  const wasInteractive = state.interactive;
+  state.interactive = false;
+  draw();
+  state.interactive = wasInteractive;
   const link = document.createElement("a");
   link.download = `${data.title || "mfem-result"}-frame-${state.frame + 1}.png`;
   link.href = canvas.toDataURL("image/png");
@@ -787,7 +1377,7 @@ document.getElementById("png").addEventListener("click", () => {
 });
 frameSlider.addEventListener("input", () => {
   state.frame = Number(frameSlider.value);
-  draw();
+  requestDraw();
 });
 speedSlider.addEventListener("input", () => {
   document.getElementById("speedValue").textContent = `${speedSlider.value} ms`;
@@ -795,16 +1385,19 @@ speedSlider.addEventListener("input", () => {
     setPlaying(true);
   }
 });
-edgeToggle.addEventListener("change", draw);
+edgeToggle.addEventListener("change", () => requestDraw());
+axisToggle.addEventListener("change", () => requestDraw());
 
 canvas.addEventListener("pointerdown", (event) => {
   state.dragging = true;
   state.lastX = event.clientX;
   state.lastY = event.clientY;
+  hideProbe();
   canvas.setPointerCapture(event.pointerId);
 });
 canvas.addEventListener("pointermove", (event) => {
   if (!state.dragging) {
+    updateProbeFromEvent(event);
     return;
   }
   const dpr = window.devicePixelRatio || 1;
@@ -820,19 +1413,28 @@ canvas.addEventListener("pointermove", (event) => {
     state.panX += dx * dpr;
     state.panY += dy * dpr;
   }
-  draw();
+  markViewChanged();
+  requestDraw({ interactive: true });
 });
 canvas.addEventListener("pointerup", (event) => {
   state.dragging = false;
   canvas.releasePointerCapture(event.pointerId);
+  finishInteraction();
+  updateProbeFromEvent(event);
 });
 canvas.addEventListener("wheel", (event) => {
   event.preventDefault();
   const factor = event.deltaY < 0 ? 1.08 : 0.92;
   state.zoom = Math.max(0.08, Math.min(20, state.zoom * factor));
-  draw();
+  markViewChanged();
+  requestDraw({ interactive: true });
 }, { passive: false });
 canvas.addEventListener("dblclick", resetView);
+canvas.addEventListener("pointerleave", () => {
+  state.mouseCanvasX = null;
+  state.mouseCanvasY = null;
+  hideProbe();
+});
 window.addEventListener("resize", resize);
 
 resize();
