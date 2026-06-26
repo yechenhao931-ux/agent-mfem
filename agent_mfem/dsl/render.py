@@ -60,22 +60,53 @@ def _f(x: float) -> str:
 
 
 def _is_moving(src) -> bool:
-    """A gaussian source drifts iff it has a nonzero velocity (→ time-dependent)."""
-    return (
-        isinstance(src, GaussianSource)
-        and src.velocity is not None
-        and any(v != 0.0 for v in src.velocity)
-    )
+    """A gaussian source is time-dependent iff it drifts (nonzero velocity) or follows a path."""
+    if not isinstance(src, GaussianSource):
+        return False
+    if src.path is not None:
+        return True
+    return src.velocity is not None and any(v != 0.0 for v in src.velocity)
+
+
+def _gaussian_path_lines(src, dim: int) -> list[str]:
+    """A gaussian whose center follows a custom piecewise-linear path of waypoints.
+
+    Emits a time-dependent FunctionCoefficient that linearly interpolates the center
+    between waypoints (clamped to the endpoints outside [t0, tN])."""
+    wps = src.path
+    n = len(wps)
+    ts = ", ".join(_f(w.t) for w in wps)
+    cs = ", ".join("{" + ", ".join(_f(w.point[k]) for w in wps) + "}" for k in range(dim))
+    return [
+        "   FunctionCoefficient f_coef([](const Vector &x, double t) -> double {   // gaussian on a custom path, W/m^3",
+        f"      const int N = {n};",
+        f"      const double ts[{n}] = {{{ts}}};",
+        f"      const double cs[{dim}][{n}] = {{{cs}}};   // cs[axis][waypoint]",
+        f"      double xc[{dim}];",
+        f"      if (t <= ts[0]) {{ for (int k = 0; k < {dim}; ++k) xc[k] = cs[k][0]; }}",
+        f"      else if (t >= ts[N-1]) {{ for (int k = 0; k < {dim}; ++k) xc[k] = cs[k][N-1]; }}",
+        "      else {",
+        "         int i = 0; while (i < N - 1 && t > ts[i+1]) ++i;",
+        "         double a = (t - ts[i]) / (ts[i+1] - ts[i]);",
+        f"         for (int k = 0; k < {dim}; ++k) xc[k] = cs[k][i] + a * (cs[k][i+1] - cs[k][i]);",
+        "      }",
+        "      double r2 = 0.0, dxi;",
+        f"      for (int k = 0; k < {dim}; ++k) {{ dxi = x(k) - xc[k]; r2 += dxi * dxi; }}",
+        f"      return {_f(src.amplitude)} * exp(-r2 / (2.0 * {_f(src.sigma)} * {_f(src.sigma)}));",
+        "   });",
+    ]
 
 
 def _source_coef_lines(src, dim: int) -> list[str]:
     """C++ lines declaring `f_coef` for the global (builtin-backend) body source.
 
     ConstantSource → `ConstantCoefficient`; GaussianSource → a `FunctionCoefficient`
-    whose lambda is time-dependent only when the hotspot moves (so a static gaussian
-    assembles once, in steady or transient)."""
+    whose lambda is time-dependent only when the hotspot moves (drift or path), so a
+    static gaussian assembles once, in steady or transient."""
     if isinstance(src, ConstantSource):
         return [f"   ConstantCoefficient f_coef({_f(src.value)});"]
+    if src.path is not None:
+        return _gaussian_path_lines(src, dim)
     moving = _is_moving(src)
     sig = "const Vector &x, double t" if moving else "const Vector &x"
     lines = [

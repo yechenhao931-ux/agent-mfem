@@ -127,23 +127,41 @@ class ConstantSource(BaseModel):
     value: float = Field(0.0, description="Constant volumetric heat source f, W/m^3. 0 = none.")
 
 
+class Waypoint(BaseModel):
+    """One node of a custom hotspot path: the center is at `point` at time `t`."""
+
+    t: float = Field(..., description="Time at this waypoint (s).")
+    point: list[float] = Field(..., description="Hotspot center at time t; length == dim.")
+
+
 class GaussianSource(BaseModel):
     """A localized Gaussian body source f(x) = amplitude·exp(-|x-c(t)|²/2σ²), W/m^3.
 
-    Static (velocity None/0) → a fixed hotspot; works in steady or transient.
-    Moving (velocity ≠ 0) → c(t) = center + velocity·t, a drifting hotspot;
-    time-varying → transient_heat only. Single isotropic σ."""
+    Center position c(t) is given one of three ways (mutually exclusive):
+    - static: `center` only → fixed hotspot (steady or transient);
+    - linear: `center` + `velocity` → c(t) = center + velocity·t (transient);
+    - custom path: `path` = waypoints → c(t) is the piecewise-linear interpolation
+      of the waypoints, clamped to the endpoints outside [t0, tN] (transient).
+    Single isotropic σ."""
 
     type: Literal["gaussian"]
     amplitude: float = Field(..., description="Peak volumetric source at the center, W/m^3.")
-    center: list[float] = Field(
-        ..., description="Center [x,y] (2D) or [x,y,z] (3D) in absolute coords (m); length == dim."
-    )
     sigma: float = Field(..., gt=0, description="Gaussian width σ (m), isotropic.")
+    center: list[float] | None = Field(
+        None,
+        description="Center [x,y] (2D) or [x,y,z] (3D) in absolute coords (m); length == dim. "
+        "Omit when `path` is given.",
+    )
     velocity: list[float] | None = Field(
         None,
-        description="Optional drift velocity [vx,vy(,vz)] (m/s), length == dim. None/zero = static; "
-        "nonzero = moving (transient only).",
+        description="Optional drift velocity [vx,vy(,vz)] (m/s) used with `center`, length == dim. "
+        "None/zero = static; nonzero = moving (transient only).",
+    )
+    path: list[Waypoint] | None = Field(
+        None,
+        description="Custom piecewise-linear path: ≥2 waypoints with strictly increasing t; the "
+        "center is linearly interpolated (clamped outside [t0,tN]). Transient only; mutually "
+        "exclusive with center/velocity.",
     )
 
 
@@ -376,22 +394,43 @@ class HeatDSL(BaseModel):
 
     @model_validator(mode="after")
     def _check_source(self) -> "HeatDSL":
-        """Gaussian source: center/velocity length must match dim; a moving one needs transient."""
+        """Gaussian source: exactly one position mode (center|path), lengths == dim, moving → transient."""
         src = self.physics.source
         if not isinstance(src, GaussianSource):
             return self
+        dim = self.domain.dim
         if self.physics.regions:
             raise ValueError(
                 "gaussian source requires the builtin backend (no physics.regions / multi-material)"
             )
-        if len(src.center) != self.domain.dim:
+        # exactly one of {center, path}
+        if src.path is not None:
+            if src.center is not None or src.velocity is not None:
+                raise ValueError("gaussian source `path` is mutually exclusive with center/velocity")
+            if len(src.path) < 2:
+                raise ValueError("gaussian source `path` needs at least 2 waypoints")
+            for w in src.path:
+                if len(w.point) != dim:
+                    raise ValueError(
+                        f"gaussian path waypoint {w.point} length must equal domain.dim={dim}"
+                    )
+            ts = [w.t for w in src.path]
+            if any(b <= a for a, b in zip(ts, ts[1:])):
+                raise ValueError(f"gaussian path waypoint times must be strictly increasing, got {ts}")
+            if self.problem.type != "transient_heat":
+                raise ValueError("a gaussian source on a path is time-varying → needs transient_heat")
+            return self
+        # center mode (static or linear)
+        if src.center is None:
+            raise ValueError("gaussian source needs either `center` or `path`")
+        if len(src.center) != dim:
             raise ValueError(
-                f"gaussian source center {src.center} length must equal domain.dim={self.domain.dim}"
+                f"gaussian source center {src.center} length must equal domain.dim={dim}"
             )
         if src.velocity is not None:
-            if len(src.velocity) != self.domain.dim:
+            if len(src.velocity) != dim:
                 raise ValueError(
-                    f"gaussian source velocity {src.velocity} length must equal domain.dim={self.domain.dim}"
+                    f"gaussian source velocity {src.velocity} length must equal domain.dim={dim}"
                 )
             if any(v != 0.0 for v in src.velocity) and self.problem.type != "transient_heat":
                 raise ValueError(

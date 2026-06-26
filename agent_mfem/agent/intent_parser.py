@@ -27,6 +27,7 @@ from pydantic import BaseModel, Field, ValidationError
 from agent_mfem.agent.console_input import read_line
 from agent_mfem.dsl import HeatDSL
 from agent_mfem.dsl.faces import FACES_BY_DIM
+from agent_mfem.dsl.schema import Waypoint
 from agent_mfem.llm import LLMClient, system, tool_response, user
 from agent_mfem.tools.base import Tool
 
@@ -108,15 +109,23 @@ class SetTransientArgs(BaseModel):
 
 
 class SetGaussianSourceArgs(BaseModel):
-    """设高斯体热源(热点/光斑,f(x)=amplitude·exp(-|x-center|²/2σ²),W/m³)。
-    给 velocity 即“移动热源”(中心随时间平移)→ 自动转瞬态;不给则静态(稳态/瞬态都行)。
+    """设高斯体热源(热点/光斑,f(x)=amplitude·exp(-|x-中心|²/2σ²),W/m³)。位置三选一:
+    ① 只给 center → 静态(稳态/瞬态都行);② center+velocity → 匀速直线移动(转瞬态);
+    ③ path(路点列表)→ 沿**自定义折线路径**移动,在路点间线性插值(转瞬态)。
     仅单材料(不要和 add_region 多材料同用)。"""
 
     amplitude: float = Field(..., description="峰值体热源 W/m³(中心处)")
-    center: list[float] = Field(..., description="高斯中心坐标(米): 2D [x,y] / 3D [x,y,z]")
     sigma: float = Field(..., gt=0, description="高斯宽度 σ(米)")
+    center: list[float] | None = Field(
+        None, description="中心坐标(米): 2D [x,y] / 3D [x,y,z]。用 path 时省略"
+    )
     velocity: list[float] | None = Field(
-        None, description="移动速度 [vx,vy(,vz)] m/s;给了即移动热源(自动转瞬态),不给为静态"
+        None, description="匀速移动速度 [vx,vy(,vz)] m/s(配合 center);给了即移动(自动转瞬态)"
+    )
+    path: list[Waypoint] | None = Field(
+        None,
+        description="自定义路径:≥2 个路点 {t:时刻秒, point:该时刻中心坐标};中心在路点间线性插值。"
+        "用于折线/扫描/拐弯轨迹。给了 path 就不要给 center/velocity(自动转瞬态)",
     )
 
 
@@ -170,9 +179,11 @@ _SYSTEM_PROMPT = """你是 MFEM 热仿真前处理助手。通过**工具调用�
 - 瞬态**不要求**定温/对流边界(初值已定解),全绝热也能算。
 
 # 高斯体热源 / 移动热源
-- 需求是"某处有一个**热点/光斑/激光加热**、局部集中产热(不是整片均匀产热)" → 用 `set_gaussian_source(amplitude 峰值 W/m³, center 中心坐标, sigma 宽度)`,**不要**用 set_fields 的 source(那是整域均匀)。
-- 热点**移动/扫描/激光走过**(给了速度或起讫) → 再给 `velocity`(各方向 m/s),**自动转瞬态**(仍需补 T0/ρ/c/t_end)。
-- 不移动的高斯热点稳态、瞬态都能用;移动的仅瞬态。高斯体热源只支持单材料(别和 add_region 同用)。
+- 需求是"某处有一个**热点/光斑/激光加热**、局部集中产热(不是整片均匀产热)" → 用 `set_gaussian_source(amplitude 峰值 W/m³, sigma 宽度, ...)`,**不要**用 set_fields 的 source(那是整域均匀)。位置三选一:
+  · **静态**:只给 `center`(中心坐标),稳态/瞬态都行。
+  · **匀速直线移动**:`center` + `velocity`(各方向 m/s),自动转瞬态。
+  · **自定义路径(折线/扫描/拐弯)**:给 `path`=路点列表 `[{t:时刻秒, point:该时刻中心坐标}, ...]`(≥2 点、t 递增),中心在路点间线性插值,自动转瞬态。这条用于"先沿 x 再沿 y""按某轨迹扫描""拐弯/回折"等。
+- 移动/路径的仅瞬态(仍需补 T0/ρ/c/t_end);高斯体热源只支持单材料(别和 add_region 同用)。
 
 # 必须问用户、不许臆造的物理量
 维度、几何尺寸、导热系数 k(或各材料块的 k 与范围)、边界条件(哪些面、什么类型、数值);瞬态再加初温 T0、密度 ρ、比热容 c、时长 t_end。用户没说清就 `ask_user`。
@@ -348,22 +359,24 @@ class _FillSession:
             a = SetGaussianSourceArgs(**args)
         except ValidationError as e:
             return "高斯热源参数校验失败(只需改这些): " + _brief(e)
-        src: dict[str, Any] = {
-            "type": "gaussian",
-            "amplitude": a.amplitude,
-            "center": a.center,
-            "sigma": a.sigma,
-        }
-        moving = a.velocity is not None and any(v != 0 for v in a.velocity)
-        if a.velocity is not None:
-            src["velocity"] = a.velocity
+        if a.path is None and a.center is None:
+            return "高斯热源需 center(静态/匀速)或 path(自定义路径)二选一"
+        src: dict[str, Any] = {"type": "gaussian", "amplitude": a.amplitude, "sigma": a.sigma}
+        if a.path is not None:
+            src["path"] = [{"t": w.t, "point": w.point} for w in a.path]
+            mode, moving, detail = "路径移动", True, f"路点数 {len(a.path)}"
+        else:
+            src["center"] = a.center
+            moving = a.velocity is not None and any(v != 0 for v in a.velocity)
+            if a.velocity is not None:
+                src["velocity"] = a.velocity
+            mode, detail = ("移动" if moving else "静态"), f"中心 {a.center}"
         self.state.setdefault("physics", {})["source"] = src
         if moving:
-            # 移动热源随时间变化 → 必为瞬态(仍需补 T0/ρ/c/t_end,见缺项提示)
+            # 移动(匀速或路径)随时间变化 → 必为瞬态(仍需补 T0/ρ/c/t_end,见缺项提示)
             self.state.setdefault("problem", {})["type"] = "transient_heat"
-        kind = "移动" if moving else "静态"
         return (
-            f"已设高斯{kind}体热源(峰值 {a.amplitude} W/m³, 中心 {a.center}, σ={a.sigma})"
+            f"已设高斯{mode}体热源(峰值 {a.amplitude} W/m³, {detail}, σ={a.sigma})"
             + ("，已转瞬态" if moving else "")
             + self._status_suffix()
         )
