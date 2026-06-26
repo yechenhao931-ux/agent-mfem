@@ -603,7 +603,9 @@ const AXIS_COLORS = ["#f05d5e", "#65d46e", "#63a8ff"];
 const PALETTE_SIZE = 256;
 const PALETTE = buildPalette(PALETTE_SIZE);
 const MAX_FULL_TRIANGLES = 350000;
-const MAX_INTERACTIVE_TRIANGLES = 70000;
+const MAX_INTERACTIVE_TRIANGLES = 12000;
+const INTERACTIVE_POINT_BUDGET = 9000;
+const POINT_PREVIEW_TRIANGLE_THRESHOLD = 6000;
 const PICK_CELL_SIZE = 28;
 
 let nextGeometryId = 1;
@@ -631,7 +633,8 @@ const state = {
   mouseClientY: null,
   lastProjection: null,
   lastGeometry: null,
-  lastFrame: null
+  lastFrame: null,
+  readoutKey: null
 };
 
 document.getElementById("title").textContent = data.title;
@@ -715,6 +718,11 @@ function currentFrame() {
 
 function updateReadout() {
   const frame = currentFrame();
+  const key = `${state.frame}:${frame.time}:${frame.cycle}:${frame.min}:${frame.max}:${data.geometry.dimension}`;
+  if (state.readoutKey === key) {
+    return;
+  }
+  state.readoutKey = key;
   const timeText = frame.time === null || frame.time === undefined ? "n/a" : formatNumber(frame.time);
   const cycleText = frame.cycle === null || frame.cycle === undefined ? "n/a" : frame.cycle;
   document.getElementById("frameNumber").textContent = `${state.frame + 1} / ${data.frames.length}`;
@@ -855,11 +863,14 @@ function draw() {
   const vmax = Number(data.globalMax);
   const edge = edgeToggle.checked;
   const triangleStride = renderStride(geometry, state.interactive);
+  const pointPreview = shouldUsePointPreview(geometry);
 
-  if (!triangles.length) {
+  if (pointPreview) {
+    drawPointPreview(projection, geometry);
+  } else if (!triangles.length) {
     drawPoints(projection, values, geometry, vmin, vmax);
   } else {
-    drawTriangles(projection, triangles, frame, geometry, vmin, vmax, edge, triangleStride);
+    drawTriangles(projection, triangles, frame, geometry, vmin, vmax, edge, triangleStride, state.interactive);
   }
   if (axisToggle.checked) {
     drawCoordinateAxes(geometry);
@@ -876,9 +887,19 @@ function renderStride(geometry, interactive) {
   return Math.max(1, Math.ceil(geometry.triangleCount / target));
 }
 
-function drawTriangles(projection, triangles, frame, geometry, vmin, vmax, edge, stride) {
+function shouldUsePointPreview(geometry) {
+  return (
+    state.interactive &&
+    geometry.dimension >= 3 &&
+    geometry.triangleCount > POINT_PREVIEW_TRIANGLE_THRESHOLD
+  );
+}
+
+function drawTriangles(projection, triangles, frame, geometry, vmin, vmax, edge, stride, interactive) {
   const colorCache = triangleColorCache(frame, geometry, vmin, vmax);
-  if (geometry.dimension >= 3) {
+  if (geometry.dimension >= 3 && interactive) {
+    drawSequentialTriangles(projection, triangles, colorCache.indices, false, stride);
+  } else if (geometry.dimension >= 3) {
     drawDepthSortedTriangles(projection, triangles, colorCache.indices, edge, stride);
   } else if (edge || stride > 1) {
     drawSequentialTriangles(projection, triangles, colorCache.indices, edge, stride);
@@ -1025,6 +1046,16 @@ function drawPoints(projection, values, geometry, vmin, vmax) {
   const step = Math.max(1, Math.ceil(geometry.pointCount / (state.interactive ? 90000 : 350000)));
   for (let i = 0; i < geometry.pointCount; i += step) {
     ctx.fillStyle = PALETTE[paletteIndex(valueOr(values[i], vmin), vmin, vmax)];
+    ctx.fillRect(projection.x[i] - radius, projection.y[i] - radius, radius * 2, radius * 2);
+  }
+}
+
+function drawPointPreview(projection, geometry) {
+  const dpr = window.devicePixelRatio || 1;
+  const radius = Math.max(1, 1.15 * dpr);
+  const step = Math.max(1, Math.ceil(geometry.pointCount / INTERACTIVE_POINT_BUDGET));
+  ctx.fillStyle = "rgba(238, 242, 244, 0.72)";
+  for (let i = 0; i < geometry.pointCount; i += step) {
     ctx.fillRect(projection.x[i] - radius, projection.y[i] - radius, radius * 2, radius * 2);
   }
 }
@@ -1419,8 +1450,13 @@ canvas.addEventListener("pointermove", (event) => {
 canvas.addEventListener("pointerup", (event) => {
   state.dragging = false;
   canvas.releasePointerCapture(event.pointerId);
+  const coords = eventToCanvas(event);
+  state.mouseCanvasX = coords[0];
+  state.mouseCanvasY = coords[1];
+  state.mouseClientX = event.clientX;
+  state.mouseClientY = event.clientY;
+  hideProbe();
   finishInteraction();
-  updateProbeFromEvent(event);
 });
 canvas.addEventListener("wheel", (event) => {
   event.preventDefault();
