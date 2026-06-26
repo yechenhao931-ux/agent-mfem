@@ -1,0 +1,29 @@
+{
+  "problem": { "type": "steady_heat" },
+  "domain": {
+    "dim": 2,
+    "shape": "rectangle",
+    "size": [0.1, 0.1],
+    "origin": [0, 0],
+    "mesh": { "element": "quad", "resolution": [50, 50] }
+  },
+  "physics": {
+    "material": { "conductivity": 50.0 },
+    "source": {
+      "type": "gaussian",
+      "amplitude": 10000000.0,
+      "center": [0.05, 0.05],
+      "sigma": 0.01
+    },
+    "boundary": {
+      "left":   { "type": "dirichlet", "temperature": 20.0 },
+      "right":  { "type": "dirichlet", "temperature": 20.0 },
+      "bottom": { "type": "dirichlet", "temperature": 20.0 },
+      "top":    { "type": "dirichlet", "temperature": 20.0 }
+    }
+  },
+  "numerics": {
+    "solver": { "type": "cg", "preconditioner": "jacobi", "tol": 1e-10, "max_iter": 1000 }
+  },
+  "output": { "name": "gaussian_steady_2d" }
+}

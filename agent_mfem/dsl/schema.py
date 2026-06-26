@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from typing import Annotated, Any, Literal, Union
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from agent_mfem.dsl.faces import FACES_BY_DIM
 
@@ -122,8 +122,33 @@ class Material(BaseModel):
     )
 
 
-class Source(BaseModel):
+class ConstantSource(BaseModel):
+    type: Literal["constant"] = "constant"
     value: float = Field(0.0, description="Constant volumetric heat source f, W/m^3. 0 = none.")
+
+
+class GaussianSource(BaseModel):
+    """A localized Gaussian body source f(x) = amplitude·exp(-|x-c(t)|²/2σ²), W/m^3.
+
+    Static (velocity None/0) → a fixed hotspot; works in steady or transient.
+    Moving (velocity ≠ 0) → c(t) = center + velocity·t, a drifting hotspot;
+    time-varying → transient_heat only. Single isotropic σ."""
+
+    type: Literal["gaussian"]
+    amplitude: float = Field(..., description="Peak volumetric source at the center, W/m^3.")
+    center: list[float] = Field(
+        ..., description="Center [x,y] (2D) or [x,y,z] (3D) in absolute coords (m); length == dim."
+    )
+    sigma: float = Field(..., gt=0, description="Gaussian width σ (m), isotropic.")
+    velocity: list[float] | None = Field(
+        None,
+        description="Optional drift velocity [vx,vy(,vz)] (m/s), length == dim. None/zero = static; "
+        "nonzero = moving (transient only).",
+    )
+
+
+# Discriminated union: `type` selects constant vs gaussian.
+Source = Annotated[Union[ConstantSource, GaussianSource], Field(discriminator="type")]
 
 
 class Region(BaseModel):
@@ -176,7 +201,7 @@ class Physics(BaseModel):
     material: Material | None = Field(
         None, description="Single global material (builtin backend). Ignored when regions are set."
     )
-    source: Source = Field(default_factory=Source)
+    source: Source = Field(default_factory=ConstantSource)
     regions: list[Region] = Field(
         default_factory=list,
         description="Material blocks for the gmsh backend; each carries its own k and source. "
@@ -190,6 +215,14 @@ class Physics(BaseModel):
         description="Map face name -> BC. Faces left/right/bottom/top (+front/back in 3D). "
         "Omitted faces default to adiabatic (neumann flux=0).",
     )
+
+    @field_validator("source", mode="before")
+    @classmethod
+    def _default_source_type(cls, v: Any) -> Any:
+        # Back-compat: legacy `{"value": ...}` with no discriminator → constant.
+        if isinstance(v, dict) and "type" not in v:
+            return {**v, "type": "constant"}
+        return v
 
 
 # ----------------------------------------------------------------------------
@@ -338,6 +371,32 @@ class HeatDSL(BaseModel):
             if m is None or m.density is None or m.specific_heat is None:
                 raise ValueError(
                     "transient_heat needs physics.material.density and specific_heat (→ ρc)"
+                )
+        return self
+
+    @model_validator(mode="after")
+    def _check_source(self) -> "HeatDSL":
+        """Gaussian source: center/velocity length must match dim; a moving one needs transient."""
+        src = self.physics.source
+        if not isinstance(src, GaussianSource):
+            return self
+        if self.physics.regions:
+            raise ValueError(
+                "gaussian source requires the builtin backend (no physics.regions / multi-material)"
+            )
+        if len(src.center) != self.domain.dim:
+            raise ValueError(
+                f"gaussian source center {src.center} length must equal domain.dim={self.domain.dim}"
+            )
+        if src.velocity is not None:
+            if len(src.velocity) != self.domain.dim:
+                raise ValueError(
+                    f"gaussian source velocity {src.velocity} length must equal domain.dim={self.domain.dim}"
+                )
+            if any(v != 0.0 for v in src.velocity) and self.problem.type != "transient_heat":
+                raise ValueError(
+                    "a moving gaussian source (nonzero velocity) is time-varying "
+                    "→ needs problem.type='transient_heat'"
                 )
         return self
 

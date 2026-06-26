@@ -18,6 +18,7 @@ import re
 from dataclasses import dataclass, field
 
 from agent_mfem.dsl import HeatDSL, render
+from agent_mfem.dsl.schema import GaussianSource
 from agent_mfem.runner import RunReport
 
 _BLOWUP = 1e7  # |T| beyond this is a blow-up even if technically finite
@@ -49,7 +50,10 @@ def _bc_temps(dsl: HeatDSL) -> list[float]:
 def _has_source(dsl: HeatDSL) -> bool:
     if dsl.physics.regions:
         return any(r.source != 0.0 for r in dsl.physics.regions)
-    return dsl.physics.source.value != 0.0
+    src = dsl.physics.source
+    if isinstance(src, GaussianSource):
+        return src.amplitude != 0.0
+    return src.value != 0.0
 
 
 def phys_check(diag: dict | None, dsl: HeatDSL) -> PhysCheck:

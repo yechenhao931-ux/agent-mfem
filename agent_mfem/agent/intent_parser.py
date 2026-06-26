@@ -107,6 +107,19 @@ class SetTransientArgs(BaseModel):
     save_every: int | None = Field(None, ge=1, description="每多少步存一帧 ParaView,默认 10")
 
 
+class SetGaussianSourceArgs(BaseModel):
+    """设高斯体热源(热点/光斑,f(x)=amplitude·exp(-|x-center|²/2σ²),W/m³)。
+    给 velocity 即“移动热源”(中心随时间平移)→ 自动转瞬态;不给则静态(稳态/瞬态都行)。
+    仅单材料(不要和 add_region 多材料同用)。"""
+
+    amplitude: float = Field(..., description="峰值体热源 W/m³(中心处)")
+    center: list[float] = Field(..., description="高斯中心坐标(米): 2D [x,y] / 3D [x,y,z]")
+    sigma: float = Field(..., gt=0, description="高斯宽度 σ(米)")
+    velocity: list[float] | None = Field(
+        None, description="移动速度 [vx,vy(,vz)] m/s;给了即移动热源(自动转瞬态),不给为静态"
+    )
+
+
 class AskUserArgs(BaseModel):
     questions: list[str] = Field(..., description="缺少的必要物理量,一次问清")
 
@@ -155,6 +168,11 @@ _SYSTEM_PROMPT = """你是 MFEM 热仿真前处理助手。通过**工具调用�
 - 需求涉及"随时间/多久后/升温降温过程/瞬态/给了初始温度" → 调 `set_transient(t_end, dt, initial_temperature)` 切瞬态。瞬态**额外**需要(物理量,问用户不许臆造):
   ① 初始温度 T0;② **每种材料的密度 ρ 和比热容 c**(单材料填 set_fields 的 density/specific_heat;多材料填 add_region 的 density/specific_heat);③ 总时长 t_end(用户给的时间换算成秒)。dt 时间步可自取合理值(后向欧拉稳定,如总时长的 1/50~1/200)。
 - 瞬态**不要求**定温/对流边界(初值已定解),全绝热也能算。
+
+# 高斯体热源 / 移动热源
+- 需求是"某处有一个**热点/光斑/激光加热**、局部集中产热(不是整片均匀产热)" → 用 `set_gaussian_source(amplitude 峰值 W/m³, center 中心坐标, sigma 宽度)`,**不要**用 set_fields 的 source(那是整域均匀)。
+- 热点**移动/扫描/激光走过**(给了速度或起讫) → 再给 `velocity`(各方向 m/s),**自动转瞬态**(仍需补 T0/ρ/c/t_end)。
+- 不移动的高斯热点稳态、瞬态都能用;移动的仅瞬态。高斯体热源只支持单材料(别和 add_region 同用)。
 
 # 必须问用户、不许臆造的物理量
 维度、几何尺寸、导热系数 k(或各材料块的 k 与范围)、边界条件(哪些面、什么类型、数值);瞬态再加初温 T0、密度 ρ、比热容 c、时长 t_end。用户没说清就 `ask_user`。
@@ -325,6 +343,31 @@ class _FillSession:
             + self._status_suffix()
         )
 
+    def set_gaussian_source(self, args: dict) -> str:
+        try:
+            a = SetGaussianSourceArgs(**args)
+        except ValidationError as e:
+            return "高斯热源参数校验失败(只需改这些): " + _brief(e)
+        src: dict[str, Any] = {
+            "type": "gaussian",
+            "amplitude": a.amplitude,
+            "center": a.center,
+            "sigma": a.sigma,
+        }
+        moving = a.velocity is not None and any(v != 0 for v in a.velocity)
+        if a.velocity is not None:
+            src["velocity"] = a.velocity
+        self.state.setdefault("physics", {})["source"] = src
+        if moving:
+            # 移动热源随时间变化 → 必为瞬态(仍需补 T0/ρ/c/t_end,见缺项提示)
+            self.state.setdefault("problem", {})["type"] = "transient_heat"
+        kind = "移动" if moving else "静态"
+        return (
+            f"已设高斯{kind}体热源(峰值 {a.amplitude} W/m³, 中心 {a.center}, σ={a.sigma})"
+            + ("，已转瞬态" if moving else "")
+            + self._status_suffix()
+        )
+
     def ask(self, args: dict) -> str:
         questions = list(AskUserArgs(**args).questions)
         log.info("反问用户 %d 个问题: %s", len(questions), questions)
@@ -345,7 +388,8 @@ class _FillSession:
             if "resolution" not in mesh:
                 mesh["resolution"] = [32, 32] if dim == 2 else [16, 16, 16]
                 self.assumptions.append(f"网格分辨率默认 {mesh['resolution']}")
-        if not regions and "value" not in s.get("physics", {}).get("source", {}):
+        src = s.get("physics", {}).get("source", {})
+        if not regions and src.get("type", "constant") == "constant" and not src.get("value"):
             self.assumptions.append("无内部热源 (source=0)")
         if "solver" not in s.get("numerics", {}):
             self.assumptions.append("求解器默认 CG + Jacobi")
@@ -370,6 +414,11 @@ _TOOLS = [
     _schema_tool("add_region", "加一个材料块(多材料/分区热源);调用即切到 gmsh 网格后端。", AddRegionArgs),
     _schema_tool("use_geo_file", "用户直接提供 geo/msh 网格文件时调用。", UseGeoFileArgs),
     _schema_tool("set_transient", "切到瞬态(随时间演化)分析;给总时长/时间步/初温。", SetTransientArgs),
+    _schema_tool(
+        "set_gaussian_source",
+        "设高斯体热源(热点/光斑);给 velocity 即移动热源,自动转瞬态。",
+        SetGaussianSourceArgs,
+    ),
     _schema_tool("ask_user", "缺少必要物理量时,批量回问用户。", AskUserArgs),
     _schema_tool("finalize", "所有必要物理量已就绪时调用,收尾生成 DSL。", FinalizeArgs),
 ]
@@ -391,7 +440,7 @@ async def parse_intent(
         reply = await llm_t.invoke(messages)
         if not reply.tool_calls:
             log.warning("第 %d 轮: 模型未调用工具,提示其使用工具", r)
-            messages += [reply, user("请使用工具(set_fields/set_boundary/add_region/set_transient/ask_user/finalize)填写,不要直接输出文本。")]
+            messages += [reply, user("请使用工具(set_fields/set_boundary/add_region/set_transient/set_gaussian_source/ask_user/finalize)填写,不要直接输出文本。")]
             continue
 
         messages.append(reply)  # assistant 携带 tool_calls
@@ -407,6 +456,8 @@ async def parse_intent(
                 result = sess.use_geo_file(tc.arguments)
             elif tc.name == "set_transient":
                 result = sess.set_transient(tc.arguments)
+            elif tc.name == "set_gaussian_source":
+                result = sess.set_gaussian_source(tc.arguments)
             elif tc.name == "ask_user":
                 result = sess.ask(tc.arguments)
             elif tc.name == "finalize":
