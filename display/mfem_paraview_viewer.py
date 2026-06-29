@@ -31,7 +31,14 @@ import numpy as np
 
 VTK_XML_EXTENSIONS = {".pvd", ".pvtu", ".vtu", ".vti", ".vtp", ".vts", ".vtr"}
 VTK_DATA_EXTENSIONS = {".pvtu", ".vtu", ".vtk", ".vti", ".vtp", ".vts", ".vtr"}
-DEFAULT_FIELD_CANDIDATES = ("temperature", "T", "temp", "Temperature")
+DEFAULT_FIELD_CANDIDATES = (
+    "temperature_C",
+    "temperature_K",
+    "temperature",
+    "Temperature",
+    "temp",
+    "T",
+)
 
 
 class ViewerError(RuntimeError):
