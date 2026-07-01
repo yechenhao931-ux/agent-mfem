@@ -11,4 +11,29 @@ from agent_mfem.dsl.mesh_build import build_mesh
 from agent_mfem.dsl.render import RenderResult, render
 from agent_mfem.dsl.schema import HeatDSL
 
-__all__ = ["HeatDSL", "render", "RenderResult", "build_mesh", "build_geo"]
+__all__ = [
+    "HeatDSL",
+    "render",
+    "RenderResult",
+    "build_mesh",
+    "build_geo",
+    "SanityIssue",
+    "SanityReport",
+    "sanity_check",
+    "check_gaussian_source_resolution",
+]
+
+_SANITY_EXPORTS = {
+    "SanityIssue",
+    "SanityReport",
+    "sanity_check",
+    "check_gaussian_source_resolution",
+}
+
+
+def __getattr__(name: str):
+    if name in _SANITY_EXPORTS:
+        from agent_mfem.dsl import sanity
+
+        return getattr(sanity, name)
+    raise AttributeError(f"module 'agent_mfem.dsl' has no attribute {name!r}")
