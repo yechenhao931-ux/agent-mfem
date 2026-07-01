@@ -40,6 +40,7 @@ class LLMClient(Runnable):
         verify_ssl: bool | None = None,
         logger: "RunLogger | None" = None,
     ):
+        _load_dotenv()
         self.model = model or os.getenv("ECNU_MODEL") or os.getenv("OPENAI_MODEL") or "gpt-4o-mini"
         self.temperature = temperature
         self._api_key = api_key or os.getenv("ECNU_API_KEY") or os.getenv("OPENAI_API_KEY", "")
@@ -108,6 +109,10 @@ class LLMClient(Runnable):
     def _ensure_client(self):
         if self._client is None:
             from openai import AsyncOpenAI
+            if not self._api_key:
+                raise RuntimeError(
+                    "Missing API key. Set ECNU_API_KEY in .env or export it before running."
+                )
             kwargs: dict = {"api_key": self._api_key, "base_url": self._base_url}
             if not self._verify_ssl:
                 import httpx
@@ -117,6 +122,17 @@ class LLMClient(Runnable):
 
 
 # --- helpers --------------------------------------------------------------------
+
+def _load_dotenv() -> None:
+    try:
+        from dotenv import find_dotenv, load_dotenv
+    except ImportError:
+        return
+
+    path = find_dotenv(usecwd=True)
+    if path:
+        load_dotenv(path, override=False)
+
 
 def _coerce_messages(input: Any) -> list[Message]:
     if isinstance(input, str):
@@ -149,7 +165,9 @@ def _from_openai_message(choice) -> Message:
 
 
 def _tool_schema(tool: "Tool") -> dict:
-    params = tool.args_model.model_json_schema() if tool.args_model else {"type": "object"}
+    params = getattr(tool, "input_schema", None)
+    if params is None:
+        params = tool.args_model.model_json_schema() if tool.args_model else {"type": "object"}
     return {
         "type": "function",
         "function": {
