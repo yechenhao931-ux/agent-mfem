@@ -5,6 +5,8 @@
 Run:
     # 自然语言需求: NL → DSL → 闭环 (全链)
     python demo/flow_demo.py "二维 0.1m 见方钢板,左 200℃ 右 0℃,其余绝热"
+    # 消融:关闭运行前 SANITY_CHECK
+    python demo/flow_demo.py --no-sanity "二维 0.1m 见方钢板,左 200℃ 右 0℃,其余绝热"
     # 给一份现成 DSL: 直接进闭环
     python demo/flow_demo.py examples/steady_heat_multimat_2d.json
     # 不给参数: 用 steady_heat_2d 注入 max_iter=2 演示「不收敛→自愈」
@@ -82,7 +84,9 @@ async def main() -> None:
     _load_env()
     _setup_logging()
 
-    arg = " ".join(sys.argv[1:]).strip()
+    enable_sanity = "--no-sanity" not in sys.argv[1:]
+    args = [a for a in sys.argv[1:] if a != "--no-sanity"]
+    arg = " ".join(args).strip()
     from_intent = bool(arg) and not Path(arg).is_file()  # 文本=NL需求, 路径=现成DSL
 
     workdir = ROOT / "workspace" / "flow_out"
@@ -94,6 +98,7 @@ async def main() -> None:
             state = await run_from_intent(
                 arg, llm, workdir, ask_confirm=_console_confirm,
                 max_attempts=5, name="flow", llm_diagnose=True,
+                enable_sanity=enable_sanity,
             )
         else:
             if arg:
@@ -106,6 +111,7 @@ async def main() -> None:
             state = await run_repair_loop(
                 dsl, llm, workdir, ask_confirm=_console_confirm,
                 max_attempts=5, name="flow", llm_diagnose=True,
+                enable_sanity=enable_sanity,
             )
 
     print("\n=== 闭环轨迹 ===")

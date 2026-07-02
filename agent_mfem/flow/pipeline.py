@@ -1,4 +1,4 @@
-"""Basic closed-loop flow: RUN → PHYS_CHECK → DIAGNOSE → REPAIR → CONFIRM → RUN.
+"""Basic closed-loop flow: SANITY_CHECK → RUN → PHYS_CHECK → DIAGNOSE → REPAIR → CONFIRM.
 
 Wires the existing mechanisms (runner / diagnose / dsl_fixer) into a graph via
 the Flow engine, following the FLOW.md §3.5.5 routing table. Each node is a thin
@@ -14,6 +14,7 @@ prepended later as another node).
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any
 
@@ -23,6 +24,7 @@ from agent_mfem.agent import console_ask, parse_intent
 from agent_mfem.agent.diagnoser import refine_diagnosis
 from agent_mfem.agent.dsl_fixer import repair
 from agent_mfem.dsl.geo import build_geo
+from agent_mfem.dsl.sanity import sanity_check
 from agent_mfem.flow.flow import END, Flow
 from agent_mfem.flow.node import FnNode
 
@@ -66,6 +68,59 @@ async def _parse(state: dict[str, Any]) -> dict[str, Any]:
         state["parsed"] = False
         state["parse_error"] = str(e)
         state["trace"].append(f"PARSE → 失败: {e}")
+    return state
+
+
+async def _sanity_check(state: dict[str, Any]) -> dict[str, Any]:
+    """SANITY_CHECK: pre-run quantitative domain checks on a valid DSL.
+
+    This node is advisory for now: it records warnings/suggestions, then always
+    lets the flow continue to RUN.  Hard-stop rules can be added later by giving
+    SanityIssue level="error" and routing on report.ok.
+    """
+    report = sanity_check(state["dsl"])
+    state["sanity"] = report
+    state.setdefault("sanity_history", []).append(report)
+    counts = {
+        "error": sum(i.level == "error" for i in report.issues),
+        "warning": sum(i.level == "warning" for i in report.issues),
+        "suggestion": sum(i.level == "suggestion" for i in report.issues),
+    }
+    if report.issues:
+        state["trace"].append(
+            "SANITY_CHECK → "
+            f"errors={counts['error']} warnings={counts['warning']} suggestions={counts['suggestion']}"
+        )
+    else:
+        state["trace"].append("SANITY_CHECK → ok")
+    return state
+
+
+async def _sanity_repair(state: dict[str, Any]) -> dict[str, Any]:
+    """SANITY_REPAIR: ask the LLM for a targeted pre-run DSL improvement."""
+    state["sanity_attempts"] = state.get("sanity_attempts", 0) + 1
+    dg = _sanity_diagnosis(state["sanity"])
+    state["sanity_diagnosis"] = dg
+    res = await repair(state["llm"], state["dsl"], dg)
+    state["sanity_repair"] = res
+    state["trace"].append(
+        f"SANITY_REPAIR #{state['sanity_attempts']} → {res.changes}"
+        if res.dsl else f"SANITY_REPAIR #{state['sanity_attempts']} → 失败: {res.error}"
+    )
+    return state
+
+
+async def _sanity_confirm(state: dict[str, Any]) -> dict[str, Any]:
+    """SANITY_CONFIRM: let the user accept or skip an advisory sanity patch."""
+    ask = state.get("ask_sanity_confirm") or state.get("ask_confirm") or (
+        lambda changes, rationale: True
+    )
+    res = state["sanity_repair"]
+    confirmed = bool(ask(res.changes, res.rationale))
+    state["sanity_confirmed"] = confirmed
+    if confirmed and res.dsl is not None:
+        state["dsl"] = res.dsl
+    state["trace"].append(f"SANITY_CONFIRM → {confirmed}")
     return state
 
 
@@ -146,6 +201,12 @@ def _halt_reason(state: dict[str, Any]) -> str:
     dg = state.get("diagnosis")
     if state.get("parsed") is False:
         return f"parse_failed: {state.get('parse_error')}"
+    if _sanity_has_errors(state):
+        if state.get("sanity_confirmed") is False:
+            return "sanity_error_rejected_patch"
+        if state.get("sanity_repair") and state["sanity_repair"].dsl is None:
+            return f"sanity_repair_failed: {state['sanity_repair'].error}"
+        return "sanity_check_failed"
     if state.get("repair") and state["repair"].dsl is None and state.get("confirmed") is None:
         return f"repair_failed: {state['repair'].error}"
     if state.get("confirmed") is False:
@@ -166,6 +227,34 @@ def _halt_reason(state: dict[str, Any]) -> str:
 
 def _parsed(s: dict) -> bool:
     return bool(s.get("parsed"))
+
+
+def _sanity_actionable_issues(s: dict) -> list:
+    report = s.get("sanity")
+    if report is None:
+        return []
+    return [i for i in report.issues if i.level in ("warning", "error")]
+
+
+def _needs_sanity_review(s: dict) -> bool:
+    return (
+        s.get("llm") is not None
+        and bool(_sanity_actionable_issues(s))
+        and s.get("sanity_attempts", 0) < s.get("max_sanity_attempts", 1)
+    )
+
+
+def _sanity_has_errors(s: dict) -> bool:
+    report = s.get("sanity")
+    return report is not None and any(i.level == "error" for i in report.issues)
+
+
+def _sanity_repaired(s: dict) -> bool:
+    return s["sanity_repair"].dsl is not None
+
+
+def _sanity_confirmed(s: dict) -> bool:
+    return bool(s.get("sanity_confirmed"))
 
 
 def _ran_ok(s: dict) -> bool:
@@ -192,27 +281,67 @@ def _confirmed(s: dict) -> bool:
 # --- graph ------------------------------------------------------------------
 
 
-def build_flow(with_parse: bool = False) -> Flow:
+def _sanity_diagnosis(report: Any) -> diag_mod.Diagnosis:
+    issues = [i for i in report.issues if i.level in ("warning", "error")]
+    payload = [i.as_dict() for i in issues]
+    suspects: list[str] = []
+    for issue in issues:
+        suggestion = issue.suggestion or {}
+        field = suggestion.get("field") or issue.field
+        if field not in suspects:
+            suspects.append(field)
+    codes = ",".join(i.code for i in issues) or "sanity_issue"
+    return diag_mod.Diagnosis(
+        phase="sanity",
+        category="A",
+        klass=codes,
+        evidence=(
+            "SANITY_CHECK 在运行前发现 warning/error。请优先采用 issue.suggestion "
+            "里的建议字段和值;不要改变用户物理意图(例如不要为了过检查而改热源 sigma)。\n"
+            + json.dumps(payload, ensure_ascii=False, indent=2)
+        ),
+        suspect_fields=suspects,
+        root_cause="运行前定量 sanity check 发现 DSL 的数值设置可能不可靠。",
+    )
+
+
+def build_flow(with_parse: bool = False, *, enable_sanity: bool = True) -> Flow:
     """The closed-loop graph (FLOW.md §3.5.5, basic version).
 
     with_parse=True prepends a PARSE node (NL intent → DSL) so the flow runs the
     full NL→DSL→Run→Diagnose→Repair chain; otherwise it starts from state["dsl"].
+    enable_sanity=False bypasses the pre-run SANITY_CHECK branch for ablation.
     """
     f = Flow()
     nodes = [
         ("run", _run), ("phys_check", _phys_check), ("diagnose", _diagnose),
         ("repair", _repair), ("confirm", _confirm), ("done", _done), ("halt", _halt),
     ]
+    if enable_sanity:
+        nodes = [
+            ("sanity_check", _sanity_check), ("sanity_repair", _sanity_repair),
+            ("sanity_confirm", _sanity_confirm),
+        ] + nodes
     if with_parse:
         nodes = [("parse", _parse)] + nodes
     for name, fn in nodes:
         f.add(FnNode(name, fn))
     if with_parse:
         f.set_entry("parse")
-        f.add_edge("parse", "run", _parsed)
+        f.add_edge("parse", "sanity_check" if enable_sanity else "run", _parsed)
         f.add_edge("parse", "halt")  # parse failed
     else:
-        f.set_entry("run")
+        f.set_entry("sanity_check" if enable_sanity else "run")
+    if enable_sanity:
+        f.add_edge("sanity_check", "sanity_repair", _needs_sanity_review)
+        f.add_edge("sanity_check", "halt", _sanity_has_errors)
+        f.add_edge("sanity_check", "run")
+        f.add_edge("sanity_repair", "sanity_confirm", _sanity_repaired)
+        f.add_edge("sanity_repair", "halt", _sanity_has_errors)
+        f.add_edge("sanity_repair", "run")
+        f.add_edge("sanity_confirm", "sanity_check", _sanity_confirmed)
+        f.add_edge("sanity_confirm", "halt", _sanity_has_errors)
+        f.add_edge("sanity_confirm", "run")
     f.add_edge("run", "phys_check", _ran_ok)
     f.add_edge("run", "diagnose")  # compile/run failure
     f.add_edge("phys_check", "done", _phys_ok)
@@ -221,7 +350,7 @@ def build_flow(with_parse: bool = False) -> Flow:
     f.add_edge("diagnose", "halt")  # category B/C or budget exhausted
     f.add_edge("repair", "confirm", _repaired)
     f.add_edge("repair", "halt")
-    f.add_edge("confirm", "run", _confirmed)
+    f.add_edge("confirm", "sanity_check" if enable_sanity else "run", _confirmed)
     f.add_edge("confirm", "halt")
     f.add_edge("done", END)
     f.add_edge("halt", END)
@@ -234,10 +363,13 @@ async def run_repair_loop(
     workdir: Any,
     *,
     ask_confirm: Any = None,
+    ask_sanity_confirm: Any = None,
     max_attempts: int = 5,
     name: str = "probe",
     timeout: float = 120,
     llm_diagnose: bool = False,
+    enable_sanity: bool = True,
+    max_sanity_attempts: int = 1,
 ) -> dict[str, Any]:
     """Drive the closed loop from a built DSL until DONE or HALT.
 
@@ -246,11 +378,14 @@ async def run_repair_loop(
     """
     state = {
         "dsl": dsl, "llm": llm, "workdir": workdir, "ask_confirm": ask_confirm,
+        "ask_sanity_confirm": ask_sanity_confirm,
         "max_attempts": max_attempts, "name": name, "timeout": timeout,
         "llm_diagnose": llm_diagnose,
+        "enable_sanity": enable_sanity,
+        "max_sanity_attempts": max_sanity_attempts,
         "attempts": 0, "trace": [], "dsl_history": [],
     }
-    return await build_flow().run(state)
+    return await build_flow(enable_sanity=enable_sanity).run(state)
 
 
 async def run_from_intent(
@@ -260,17 +395,23 @@ async def run_from_intent(
     *,
     ask_user: Any = None,
     ask_confirm: Any = None,
+    ask_sanity_confirm: Any = None,
     max_attempts: int = 5,
     name: str = "probe",
     timeout: float = 120,
     llm_diagnose: bool = False,
+    enable_sanity: bool = True,
+    max_sanity_attempts: int = 1,
 ) -> dict[str, Any]:
     """Full chain: NL intent → DSL → closed loop, until DONE or HALT."""
     state = {
         "intent": intent, "llm": llm, "workdir": workdir,
         "ask_user": ask_user, "ask_confirm": ask_confirm,
+        "ask_sanity_confirm": ask_sanity_confirm,
         "max_attempts": max_attempts, "name": name, "timeout": timeout,
         "llm_diagnose": llm_diagnose,
+        "enable_sanity": enable_sanity,
+        "max_sanity_attempts": max_sanity_attempts,
         "attempts": 0, "trace": [], "dsl_history": [],
     }
-    return await build_flow(with_parse=True).run(state)
+    return await build_flow(with_parse=True, enable_sanity=enable_sanity).run(state)
