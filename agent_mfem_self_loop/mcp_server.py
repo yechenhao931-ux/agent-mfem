@@ -1,7 +1,7 @@
-"""MCP stdio server exposing the Codex-like local tools.
+"""MCP stdio server exposing Agent-MFEM Self-Loop local tools.
 
 Run:
-    python3 -m codex_like_agent.mcp_server
+    python3 -m agent_mfem_self_loop.mcp_server
 """
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ from mcp.server.fastmcp import FastMCP
 from mcp.server.fastmcp.exceptions import ToolError
 
 from agent_mfem.tools import Tool
-from codex_like_agent.tools import (
+from agent_mfem_self_loop.tools import (
     AppendFileArgs,
     AppendFileTool,
     BashArgs,
@@ -32,9 +32,10 @@ from codex_like_agent.tools import (
 )
 
 mcp = FastMCP(
-    "codex-like-agent",
+    "agent-mfem-self-loop",
     instructions=(
-        "Codex-like coding tools. Paths are resolved relative to CODEX_AGENT_WORKSPACE "
+        "Agent-MFEM Self-Loop coding tools. Paths are resolved relative to "
+        "AGENT_MFEM_SELF_LOOP_WORKSPACE "
         "and must stay inside that workspace."
     ),
 )

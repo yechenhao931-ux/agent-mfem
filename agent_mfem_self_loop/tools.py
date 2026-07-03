@@ -1,4 +1,4 @@
-"""Codex-like local tools exposed through the existing Tool abstraction."""
+"""Agent-MFEM Self-Loop local tools exposed through the existing Tool abstraction."""
 
 from __future__ import annotations
 
@@ -16,8 +16,8 @@ from pydantic import BaseModel, Field
 from agent_mfem.tools import Tool
 
 
-DEFAULT_WORKSPACE_ENV = "CODEX_AGENT_WORKSPACE"
-ALLOW_DANGEROUS_ENV = "CODEX_AGENT_ALLOW_DANGEROUS"
+DEFAULT_WORKSPACE_ENV = "AGENT_MFEM_SELF_LOOP_WORKSPACE"
+ALLOW_DANGEROUS_ENV = "AGENT_MFEM_SELF_LOOP_ALLOW_DANGEROUS"
 DEFAULT_MAX_OUTPUT_CHARS = 12000
 
 

@@ -1,19 +1,19 @@
-"""Codex-like self-loop agent built on the project LLM/logging primitives."""
+"""Agent-MFEM Self-Loop built on the project LLM/logging primitives."""
 
 from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Protocol
 
 from agent_mfem.llm import LLMClient, Message, system, tool_response, user
-from agent_mfem.tools import Tool
+from agent_mfem.tools import Tool, ToolResult
 
 if TYPE_CHECKING:
     from agent_mfem.observability import RunLogger
 
 
-DEFAULT_SYSTEM_PROMPT = """你是一个类似 Codex 的自循环编码 Agent,运行在本地代码仓库中。
+DEFAULT_SYSTEM_PROMPT = """你是 Agent-MFEM 的自循环版 Agent,运行在本地代码仓库中。
 
 你可以通过工具读取文件、搜索文本、创建/编辑文件、运行 Bash 命令,也可能通过 MCP 获得同名工具。
 
@@ -46,8 +46,21 @@ class AgentResult:
     trace: AgentTrace
 
 
-class CodexLikeAgent:
-    """A native tool-calling loop with Codex-style coding instructions."""
+class AgentObserver(Protocol):
+    """Receives visible loop events for console UIs or experiment harnesses."""
+
+    def on_llm_response(self, iteration: int, message: Message) -> None:
+        ...
+
+    def on_tool_call(self, name: str, arguments: dict[str, Any]) -> None:
+        ...
+
+    def on_tool_result(self, name: str, result: ToolResult) -> None:
+        ...
+
+
+class AgentMfemSelfLoop:
+    """A native tool-calling loop for the Agent-MFEM self-loop baseline."""
 
     def __init__(
         self,
@@ -57,6 +70,7 @@ class CodexLikeAgent:
         system_prompt: str = DEFAULT_SYSTEM_PROMPT,
         max_iters: int = 30,
         logger: "RunLogger | None" = None,
+        observer: AgentObserver | None = None,
     ) -> None:
         self.llm = llm.bind_tools(tools)
         if logger is not None:
@@ -65,6 +79,7 @@ class CodexLikeAgent:
         self.system_prompt = system_prompt
         self.max_iters = max_iters
         self.logger = logger
+        self.observer = observer
 
     async def run(self, task: str) -> AgentResult:
         trace = AgentTrace()
@@ -74,6 +89,8 @@ class CodexLikeAgent:
             trace.iterations += 1
             ai_msg = await self.llm.invoke(history)
             history.append(ai_msg)
+            if self.observer is not None:
+                self.observer.on_llm_response(trace.iterations, ai_msg)
 
             if not ai_msg.tool_calls:
                 trace.messages = history
@@ -83,12 +100,17 @@ class CodexLikeAgent:
                 trace.tool_calls += 1
                 if self.logger is not None:
                     self.logger.log_tool_call(tc.name, tc.arguments)
+                if self.observer is not None:
+                    self.observer.on_tool_call(tc.name, tc.arguments)
 
                 tool = self.tools_by_name.get(tc.name)
                 if tool is None:
                     err = f"unknown tool: {tc.name}"
+                    result = ToolResult(name=tc.name, ok=False, error=err)
                     if self.logger is not None:
                         self.logger.log_tool_result(tc.name, ok=False, error=err)
+                    if self.observer is not None:
+                        self.observer.on_tool_result(tc.name, result)
                     history.append(
                         tool_response(
                             _serialize({"error": err}),
@@ -106,6 +128,8 @@ class CodexLikeAgent:
                         value=result.value if result.ok else None,
                         error=result.error if not result.ok else None,
                     )
+                if self.observer is not None:
+                    self.observer.on_tool_result(tc.name, result)
                 history.append(
                     tool_response(
                         _serialize(result.value if result.ok else {"error": result.error}),

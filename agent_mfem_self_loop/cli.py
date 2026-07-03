@@ -1,4 +1,4 @@
-"""Command-line runner for the Codex-like self-loop agent."""
+"""Command-line runner for Agent-MFEM Self-Loop."""
 
 from __future__ import annotations
 
@@ -12,13 +12,14 @@ from pathlib import Path
 from agent_mfem.llm import LLMClient
 from agent_mfem.observability import RunLogger
 from agent_mfem.tools.mcp_client import MCPStdioToolClient
-from codex_like_agent.agent import DEFAULT_SYSTEM_PROMPT, CodexLikeAgent
-from codex_like_agent.tools import ALLOW_DANGEROUS_ENV, build_builtin_tools
+from agent_mfem_self_loop.agent import DEFAULT_SYSTEM_PROMPT, AgentMfemSelfLoop
+from agent_mfem_self_loop.console import ConsoleStepReporter
+from agent_mfem_self_loop.tools import ALLOW_DANGEROUS_ENV, build_builtin_tools
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Run a Codex-like self-loop coding agent using agent-mfem LLM/logging."
+        description="Run Agent-MFEM Self-Loop using agent-mfem LLM/logging."
     )
     parser.add_argument("task", nargs="*", help="Task text. If omitted, stdin is used.")
     parser.add_argument("--task-file", help="Read task text from a file.")
@@ -27,6 +28,17 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--model", default=None, help="Override ECNU_MODEL/OPENAI_MODEL.")
     parser.add_argument("--temperature", type=float, default=0.1, help="LLM temperature.")
     parser.add_argument("--log", default=None, help="Log base path. Writes .jsonl and .log.")
+    parser.add_argument(
+        "--no-steps",
+        action="store_true",
+        help="Do not print live LLM/tool transcript to the console.",
+    )
+    parser.add_argument(
+        "--step-max-chars",
+        type=int,
+        default=6000,
+        help="Maximum characters printed for each visible LLM/tool block.",
+    )
     parser.add_argument("--use-mcp", action="store_true", help="Load tools through an MCP stdio server.")
     parser.add_argument(
         "--mcp-command",
@@ -41,7 +53,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--system-prompt-file",
-        help="Replace the default Codex-like system prompt with this file.",
+        help="Replace the default Agent-MFEM Self-Loop system prompt with this file.",
     )
     parser.add_argument(
         "--dangerous",
@@ -61,17 +73,22 @@ async def async_main(argv: list[str] | None = None) -> int:
     if args.dangerous:
         os.environ[ALLOW_DANGEROUS_ENV] = "1"
 
-    log_path = Path(args.log) if args.log else Path("logs") / f"codex_like_{time.strftime('%Y%m%d_%H%M%S')}"
+    log_path = (
+        Path(args.log)
+        if args.log
+        else Path("logs") / f"agent_mfem_self_loop_{time.strftime('%Y%m%d_%H%M%S')}"
+    )
     llm = LLMClient(model=args.model, temperature=args.temperature)
 
     print(f"workspace: {workspace}")
     print(f"log: {log_path.with_suffix('.log')}")
+    observer = None if args.no_steps else ConsoleStepReporter(max_chars=args.step_max_chars)
 
     with RunLogger(log_path) as log:
         if args.use_mcp:
-            mcp_args = args.mcp_arg or ["-m", "codex_like_agent.mcp_server"]
+            mcp_args = args.mcp_arg or ["-m", "agent_mfem_self_loop.mcp_server"]
             env = os.environ.copy()
-            env["CODEX_AGENT_WORKSPACE"] = str(workspace)
+            env["AGENT_MFEM_SELF_LOOP_WORKSPACE"] = str(workspace)
             async with MCPStdioToolClient(
                 args.mcp_command,
                 mcp_args,
@@ -79,23 +96,25 @@ async def async_main(argv: list[str] | None = None) -> int:
                 env=env,
             ) as mcp_client:
                 print("tools:", ", ".join(tool.name for tool in mcp_client.tools))
-                agent = CodexLikeAgent(
+                agent = AgentMfemSelfLoop(
                     llm,
                     mcp_client.tools,
                     system_prompt=system_prompt,
                     max_iters=args.max_iters,
                     logger=log,
+                    observer=observer,
                 )
                 result = await agent.run(task)
         else:
             tools = build_builtin_tools(workspace)
             print("tools:", ", ".join(tool.name for tool in tools))
-            agent = CodexLikeAgent(
+            agent = AgentMfemSelfLoop(
                 llm,
                 tools,
                 system_prompt=system_prompt,
                 max_iters=args.max_iters,
                 logger=log,
+                observer=observer,
             )
             result = await agent.run(task)
 
