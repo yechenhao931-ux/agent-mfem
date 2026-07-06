@@ -31,8 +31,23 @@ LLM 不直接生成 MFEM C++ 代码,而是**辅助填写一份热仿真专用 DS
 | 代码生成方式 | **DSL + 固定模板渲染** | 避免 LLM 写错 MFEM API,把"自由度"收束到论文可控范围 |
 | 修复粒度 | **逐字段修复 DSL**,不重写整个 C++ | 粒度细、可解释、可追踪 |
 | 规划方式 | **静态 Flow + 条件边** | 可控、可复现、可写实验表 |
-| MFEM API 知识 | **写死在模板里**,不做 RAG | 论文聚焦点在 DSL + Agent 闭环,而非检索 |
-| 评测 | **暂不做** | 后续再补 benchmark |
+| MFEM API 知识 | **版本锁定在确定性模板中,RAG 不生成 API 代码** | 合法 DSL 必须稳定渲染,不能让检索文本破坏编译可靠性 |
+| 领域决策知识 | **状态机按阶段调用 RAG** | 为问题模板、材料/边界范式、数值选型与失败恢复提供带来源的证据 |
+| 评测 | **离线检索 + 端到端消融分层评测** | 区分“检索是否命中”和“命中知识是否改善 Agent” |
+
+### 1.4 RAG 的职责边界
+
+RAG 不是 MFEM 代码生成器,而是 **LLM 决策前的只读证据服务**。其输出只能进入
+`PARSE`、`SANITY_REPAIR`、`DIAGNOSE(LLM)`、`REPAIR` 的提示上下文,不能直接修改 DSL,
+更不能绕过 schema、`suspect_fields` 白名单或 `CONFIRM`。确定性节点
+`VALIDATE/RENDER/MESH/COMPILE/RUN/PHYS_CHECK` 不调用 RAG。
+
+- **模板是执行真源**:MFEM 4.8 API、弱形式与积分器组合继续固化在 `dsl/render.py`;一份合法
+  DSL 若编译失败仍判 C 类框架 bug,不允许 LLM 用检索结果把 DSL 改畸形去迁就代码生成器。
+- **知识库是决策证据**:收录典型热问题模板、材料热物性及适用条件、边界条件范式、网格/时间步/
+  求解器经验、失败特征与修复卡、能力边界。材料参数只能作为带单位和来源的候选值,须经用户确认。
+- **状态机决定何时检索**:LLM 不自由选择“要不要搜”;Flow 根据当前阶段、规则诊断和合法后继构造
+  查询,使检索可复现、可消融、可统计。
 
 ---
 
@@ -234,6 +249,7 @@ DSL Schema 必须显式声明:
 
 | 节点(状态) | 机制实现(落点) | 用 LLM | 用 Tools | 现状 |
 | --- | --- | --- | --- | --- |
+| `RAG_PARSE` | `knowledge/` 阶段查询 + 混合检索 | 否 | 否(由 Flow 强制调度) | 🟡 检索骨架已就位,待接 Flow |
 | `PARSE` | `agent/intent_parser.py`(`_FillSession`) | 是 | `set_fields`·`set_boundary`·`add_region`·`use_geo_file`·`ask_user`·`finalize` | ✅ |
 | `ASK_USER` | `console_ask`(可插拔 `ask_user`) | — | — | ✅ |
 | `VALIDATE` | `dsl/schema.py`(pydantic)+ `dsl/tiling.py` | 否 | — | ✅ |
@@ -242,6 +258,7 @@ DSL Schema 必须显式声明:
 | `COMPILE` | `runner.compile_cpp` | 否 | — | ✅ |
 | `RUN` | `runner.run_binary` + `parse_diag`(消费内嵌 DIAG-JSON) | 否 | — | ✅ |
 | `PHYS_CHECK` | `diagnose.phys_check`(收敛 / 有限 / 最大值原理界) | 否 | — | ✅ |
+| `RAG_SANITY` / `RAG_FAILURE` | `knowledge/` 元数据过滤 + BM25/dense/RRF | 否 | 否(由 Flow 强制调度) | 🟡 检索骨架已就位,待接 Flow |
 | `DIAGNOSE` | `diagnose.diagnose`(规则基线)+ `agent/diagnoser.refine_diagnosis`(可选 LLM 增强) | 规则 + 可选 LLM¹ | `refine_diagnosis`(可选) | ✅(规则基线 + 可选 LLM 层) |
 | `REPAIR` | `agent/dsl_fixer.py`(`repair`/`apply_patch`) | 是 | `patch_dsl`(点路径修改,限 `suspect_fields` 白名单) | ✅ |
 | `CONFIRM` | `ask_user` 交互 | — | — | 机制已有 |
@@ -284,6 +301,81 @@ DSL Schema 必须显式声明:
 
 **后续硬化(非阻塞)**:`CONFIRM` 接真用户交互(demo 已用 `read_line` 控制台确认);防震荡(同错签名连续两次即停,现仅预算计数);如需更细的失败定位,可把 `run` 拆成 RENDER/MESH/COMPILE/RUN 独立节点。
 
+### 3.6 S1 领域知识库与阶段化 RAG
+
+#### 3.6.1 技术选型
+
+第一版采用**本地混合检索**,不引入独立向量数据库:
+
+1. **知识表示**:`knowledge_base/cards/*.json` 中一条 JSON 对应一张语义完整的知识卡,不按固定
+   token 长度盲切。卡片显式记录 `kind/stages/applicability/dsl_fields/guidance/
+   contraindications/verification/source`。
+2. **关键词召回**:SQLite FTS5 `trigram` tokenizer + BM25。它能保留 `not_converged`、
+   `physics.boundary`、MFEM 类名等精确错误特征,对中英文混合语料也可做子串匹配。
+3. **语义召回**:Sentence Transformers + `BAAI/bge-small-zh-v1.5` 生成归一化向量;
+   语料规模预计远小于 1 万张卡,直接精确余弦扫描即可,暂不使用 FAISS/Qdrant/Chroma。
+4. **融合**:关键词排名与稠密排名用 Reciprocal Rank Fusion (RRF) 合并;先按
+   `stage/problem_type/dim/mesh_backend/error_class` 过滤,再取 Top-K。后续只有在语料和延迟
+   数据证明有必要时才加入 CrossEncoder reranker。
+5. **持久化**:卡片和来源清单进 Git;可重建的 SQLite/向量索引写入 `.rag_store/`,不进 Git。
+
+选择这套方案的原因是:语料小、中文和 MFEM 精确标识符并存,需要同时保留词法命中和语义召回;
+本地索引无服务依赖,便于复现实验、记录每一路分数并做“仅 BM25 / 仅 dense / hybrid”消融。
+
+#### 3.6.2 在强流程中的调用点
+
+```
+用户 intent
+    → RAG_PARSE → PARSE(LLM) → VALIDATE → SANITY_CHECK
+                                           ├─ ok → RUN → PHYS_CHECK → DONE
+                                           └─ issue → RAG_SANITY
+                                                     → SANITY_REPAIR(LLM)
+                                                     → CONFIRM → SANITY_CHECK
+
+RUN/PHYS_CHECK 失败
+    → DIAGNOSE_RULE
+    → RAG_FAILURE
+    → DIAGNOSE_LLM(可选)
+    → REPAIR(LLM)
+    → CONFIRM → SANITY_CHECK
+```
+
+| 检索节点 | 触发条件 | 查询由哪些确定性字段组成 | 结果消费者 |
+| --- | --- | --- | --- |
+| `RAG_PARSE` | 进入 `PARSE` 前;用户补充导致问题类型变化时可重查 | intent、problem type、dim、source type、missing fields | `intent_parser` |
+| `RAG_SANITY` | `SANITY_CHECK` 产生 warning/error | issue code、metric、threshold、DSL 字段和当前值 | `SANITY_REPAIR` |
+| `RAG_FAILURE` | 规则诊断非空 | phase、A/B/C、klass、错误签名、backend、suspect_fields、历史尝试 | `DIAGNOSE_LLM` 与 `REPAIR` |
+
+`RAG_FAILURE` 是首要落地点:规则层先把自由文本错误压缩成稳定的 `klass + suspect_fields`,
+检索再只返回相关失败卡,最后仍由 `apply_patch` 白名单、`from_dict` 重校验和用户 `CONFIRM`
+控制修改。B 类能力缺口和 C 类框架 bug 可检索解释/开发建议,但不进入 DSL 自动修复。
+
+#### 3.6.3 检索产物与可观测性
+
+每次检索写入 `state["retrieval_history"]`,至少记录:
+
+```python
+{
+    "purpose": "parse|sanity|failure",
+    "query": str,
+    "filters": dict,
+    "hits": [{"card_id": str, "score": float, "source": str}],
+    "index_version": str,
+    "latency_ms": float,
+    "consumed_by": "PARSE|SANITY_REPAIR|DIAGNOSE_LLM|REPAIR",
+}
+```
+
+提示上下文只携带少量 Top-K 卡片,每张以稳定的 `[KB:<card_id>]` 标识并附来源。论文评测同时报告
+离线检索 `Recall@K/MRR` 和端到端指标(诊断分类准确率、首次修复成功率、修复轮数、无效 patch
+占比、额外时延)。
+
+#### 3.6.4 与 S4 工具预取的关系
+
+RAG 是低风险、只读、可取消的首选预取工具。`DIAGNOSE_RULE` 完成后,运行时可一边让 LLM
+细化诊断,一边按规则 `klass` 投机预取修复卡;若最终诊断签名一致就提交,否则丢弃并重查。
+预取命中判据为 `(phase, klass, suspect_fields, DSL fingerprint)` 一致,命中/丢弃均进入 trace。
+
 ---
 
 ## 4. State Schema (Flow 节点间流动的账本)
@@ -313,6 +405,10 @@ state = {
              "class": "syntax|api|cfl|bc|solver|...",
              "evidence": str,
              "suspect_fields": list[str]},     # dsl 字段路径
+
+    # S1 知识检索
+    "retrieval_context": dict[str, str],       # purpose → 注入 LLM 的带来源上下文
+    "retrieval_history": list[dict],           # query/filter/hit/score/latency/index version
 
     # 预算与控制
     "attempts": {"total": int, "compile": int, "cfl": int, "bc": int, "solver": int},
@@ -373,14 +469,18 @@ field_map = {
 | `agent_mfem/agent/react.py` | `intent_parser` / `dsl_fixer` / `runtime_diag` 的内部实现 |
 | `agent_mfem/llm/` | ECNU LLM 客户端 |
 | `agent_mfem/tools/` | 编译/运行/解析 等探针的承载层 |
+| `agent_mfem/knowledge/` | S1 知识卡模型、SQLite 索引、混合检索与上下文组装 |
+| `knowledge_base/cards/` | 可审计、可版本化的领域知识卡 |
 | `pipeline_demo.py` | 当前仅覆盖"编译错误→重写 C++"的 baseline,新架构上线后可作为对照实验 |
 
-需要新增:
-1. `dsl/schema.py` — DSL 字段定义 + 校验规则 + 默认值
-2. `dsl/template.py` — Jinja2(或类似) 渲染器,**同时产出 `field_map`**
-3. `dsl/locator.py` — 编译错误行号 / 运行错误类别 → `suspect_fields` 的映射
-4. `agent/dsl_fixer.py` — 只能改受疑字段的修复 Agent (system_prompt + 字段白名单)
-5. `tools/run_mfem.py` — 执行 MFEM 可执行文件,捕获 NaN / 解析求解器日志
+S1 当前准备状态:
+1. `knowledge/models.py` — 知识卡、阶段查询、检索命中与 trace 契约。
+2. `knowledge/store.py` — SQLite FTS5/BM25 与可选稠密向量、RRF 融合。
+3. `knowledge/service.py` — 检索服务与带 `[KB:id]` 来源上下文组装。
+4. `scripts/build_knowledge_index.py` — 从 `knowledge_base/cards/` 重建 `.rag_store/` 索引。
+5. `scripts/evaluate_knowledge_retrieval.py` — 在 `knowledge_base/eval/` 上计算 Recall@K/MRR。
+6. 下一步只需在 `flow/pipeline.py` 加 `RAG_PARSE/RAG_SANITY/RAG_FAILURE` 薄节点,并让对应
+   LLM prompt 接收 `retrieval_context`;不把知识库做成 LLM 可自由调用的通用 Tool。
 
 ---
 
@@ -426,3 +526,8 @@ field_map = {
 - 2026-06-24:**修复稳态渲染器既有悬垂指针 bug**(瞬态验证时发现):稳态 Neumann/Robin 把 `Array<int> mk` 和 `ConstantCoefficient` 声明在逐面 `{}` 块内,但 `Assemble()` 在块外——积分器存的是指针,Assemble 时已析构=UB,**多对流面时给出错误结果**(如内嵌块稳态曾报 T_max=127℃,实为 191℃)。修法:按瞬态写法把 marker/系数提到函数作用域(`_render_steady` 加"边界 marker+系数"段)。验证:① builtin 对流+源 稳态 1.2845 == 瞬态 1.2845(差 0);② 内嵌块稳态修复后 [58,191] == 瞬态 [58,191];③ 4 个纯导热例子逐字节零回归、仅 2 个含对流例子变化(=修复)。旧日志里内嵌块"T∈[21,127]℃"为修复前的错误值,正确值 T∈[58,191](瞬态)/稳态 T_max=191。
 - 2026-06-25:**高斯体热源(静态/移动)**。先短暂探索过"掩模受热=扫描狭缝面热流"(reading B),但用户回退、改做更通用的**高斯体热源**(W/m³,`physics.source`,经 `DomainLFIntegrator` 进 RHS)。选型要点同前:热源按**是否随时间变**分而非按形状——静态高斯 = 一个固定 `f(x)`,**装配一次,稳态+瞬态都能用**;移动高斯 `center(t)=center+velocity·t` 时变 → 仅瞬态、每步重装配。schema:`Source` 由单 `{value}` 升级为判别联合 **`ConstantSource | GaussianSource`**(`type` 鉴别,与 BC 同款),`Physics.source` 加 `@field_validator(mode="before")` 把旧 `{value:…}` 注入 `type=constant`=**完全向后兼容**;`GaussianSource{amplitude,center,sigma,velocity?}`;`_check_source` 校验 center/velocity 长度==dim、移动⇒必瞬态、高斯仅 builtin(多材料 gmsh 用分区常数源,拒绝叠加)。render:抽共享 `_source_coef_lines`(constant→`ConstantCoefficient`;gaussian→发一段高斯的 `FunctionCoefficient` lambda,**仅移动时带 `double t` 时变签名**,`exp` 故 `#include <cmath>`),稳态/瞬态共用;移动时瞬态循环里建 `LinearForm bsrc`(域积分版)每步 `f_coef.SetTime(n·dt)`→`bsrc.Assemble()`→`geff=g+bsrc`→`r.Add(dt,geff)`。**改动全在 `if moving`/`if gaussian` 守卫内 ⇒ 8 个旧例子 old-vs-new 逐字节全等**(git-stash 验证)。intent_parser 加 `set_gaussian_source`(给 velocity 即自动转瞬态)+ 系统提示"高斯/移动热源"段 + finalize 的"无源"假设修正(高斯不再误报)。新例 `gaussian_source_steady_2d`(定温 20 壁 + 中心热点,T∈[20,52.6]℃ 干净局部峰)、`gaussian_source_moving_2d`(绝热、热点 0.08m/s 扫过,T∈[20,27.4]℃ 带尾迹,前方仍 20)。验证:静态/稳态、静态/瞬态(装配一次)、移动/瞬态、3D 移动(T∈[20,198])全编译运行收敛有界有限;负例 移动+稳态/center 长度错/高斯+regions 均拒;真 ECNU LLM 的 NL 测试 `scripts/nl_test_gaussian.py`(激光热点扫过)通过。**范围外**:高斯叠多材料(需 `SumCoefficient`)、各向异性 σ、面热流版(掩模 reading B 留待需要时再做)。
 - 2026-06-26:**移动高斯热源支持自定义路径**(折线/扫描/拐弯)。把"custom path"落为**分段线性路点**(最标准的结构化任意轨迹表示;不做参数曲线/表达式 codegen=避免任意 C++ 注入)。schema:`GaussianSource` 加 `path: list[Waypoint]`(`Waypoint{t, point}`),`center` 改为可选——位置三选一**互斥**:① center(静态)② center+velocity(匀速直线)③ path(路点折线);`_check_source` 校验 path 与 center/velocity 互斥、≥2 路点、t 严格递增、各 point 长度==dim、path⇒必瞬态。render:`_is_moving` 对 path 也返 True(故**自动复用**已有的移动机制 bsrc/geff/`SetTime`+每步重装配,时间循环零改);新增 `_gaussian_path_lines` 发一段时变 `FunctionCoefficient`——内联 `ts[N]`/`cs[dim][N]` 常量数组,运行时**分段线性插值** `xc(t)`(端点外 clamp,`while` 找区间段),`exp` 故 `#include <cmath>`。intent_parser:`set_gaussian_source` 加 `path`(复用 `schema.Waypoint`)、`center` 改可选、handler 三模式分派 + 系统提示"自定义路径"条。新例 `gaussian_source_path_2d`(L 形:[0.02,0.02]→[0.08,0.02]→[0.08,0.08],T∈[20,25.7]℃ 带 L 尾迹)。验证:render+compile+run 收敛有界、路点数组与插值 C++ 正确;负例 path+center/单路点/t 非增/path 维度错/path+稳态 全拒;静态高斯回归 ACCEPT、8 旧例 + 2 高斯例渲染零回归;intent_parser 直驱(无 LLM)path→finalize 出 `GaussianSource.path`;真 ECNU LLM 的 NL 测试 `scripts/nl_test_gaussian_path.py`(激光按折线扫过)通过(正确出 3 路点、center/velocity=null)。**顺带修 bug**:`diagnose._has_source` 原写死 `source.value`,GaussianSource 无 `.value` → AttributeError(用户实测命中),改 `isinstance(GaussianSource)→amplitude else value`。
+- 2026-07-06:**S1 RAG 技术路线确定**。MFEM API 与弱形式继续由版本锁定模板持有,RAG 不生成
+  代码;知识检索由状态机在 LLM 决策前强制调度。第一版采用结构化 JSON 知识卡 +
+  SQLite FTS5 trigram/BM25 + `BAAI/bge-small-zh-v1.5` 稠密向量 + RRF,小语料精确余弦扫描,
+  不引入独立向量数据库。首要接入链为
+  `DIAGNOSE_RULE → RAG_FAILURE → DIAGNOSE_LLM/REPAIR`,随后补 `RAG_PARSE` 与 `RAG_SANITY`。

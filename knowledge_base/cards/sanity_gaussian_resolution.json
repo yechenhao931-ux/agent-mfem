@@ -1,0 +1,33 @@
+{
+  "id": "sanity.mesh.gaussian_resolution",
+  "kind": "mesh_time_rule",
+  "title": "高斯体热源的网格分辨率检查",
+  "stages": ["sanity", "repair"],
+  "applicability": {
+    "source_type": ["gaussian"],
+    "problem_type": ["steady_heat", "transient_heat"]
+  },
+  "content": "高斯热源应由网格解析。当前 SANITY_CHECK 使用最粗方向的 sigma/max(cell_size) 作为 cells_per_sigma；小于 3 给 warning，3 到 5 给 suggestion，目标为每个方向至少约 5 个单元覆盖一个 sigma。",
+  "tags": ["gaussian_underresolved", "Gaussian", "sigma", "mesh", "resolution", "高斯热源", "网格分辨率"],
+  "dsl_fields": [
+    "physics.source.sigma",
+    "domain.mesh.resolution"
+  ],
+  "guidance": [
+    "优先细化 domain.mesh.resolution，不为通过检查而篡改用户给定的 sigma",
+    "按每个轴的 domain.size 与 sigma 分别计算所需 resolution"
+  ],
+  "contraindications": [
+    "sigma 表示物理热源宽度，除非用户更正，不应把它当成纯数值参数修改"
+  ],
+  "verification": [
+    "重新运行 SANITY_CHECK 后 warning 消失",
+    "网格加密前后热点峰值变化进入可接受范围"
+  ],
+  "source": {
+    "title": "agent-mfem Gaussian source sanity check",
+    "locator": "agent_mfem/dsl/sanity.py",
+    "section": "check_gaussian_source_resolution",
+    "version": "repository-2026-07-06"
+  }
+}

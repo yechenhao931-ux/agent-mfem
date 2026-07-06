@@ -1,0 +1,26 @@
+[
+  {
+    "id": "q_solver_not_converged",
+    "stage": "repair",
+    "query": "CG 迭代达到 max_iter 但没有收敛应该修改哪些 DSL 字段",
+    "relevant_card_ids": ["failure.solver.not_converged"]
+  },
+  {
+    "id": "q_gaussian_mesh",
+    "stage": "sanity",
+    "query": "高斯热源被网格抹平，sigma 和分辨率如何检查",
+    "relevant_card_ids": ["sanity.mesh.gaussian_resolution"]
+  },
+  {
+    "id": "q_compile_category",
+    "stage": "diagnose",
+    "query": "合法 DSL 渲染出的 C++ 编译失败属于 A B C 哪一类",
+    "relevant_card_ids": ["failure.framework.compile_after_validation"]
+  },
+  {
+    "id": "q_steady_all_neumann",
+    "stage": "parse",
+    "query": "稳态模型所有边界都是绝热为什么矩阵奇异",
+    "relevant_card_ids": ["boundary.steady.well_posedness"]
+  }
+]

@@ -1,0 +1,30 @@
+{
+  "id": "capability.template.api_boundary",
+  "kind": "capability",
+  "title": "RAG 不参与 MFEM API 代码生成",
+  "stages": ["parse", "diagnose", "repair", "developer"],
+  "applicability": {
+    "backend": ["MFEM 4.8"]
+  },
+  "content": "MFEM API、弱形式、积分器装配和 ParaView 输出由版本锁定的 dsl/render.py 持有。RAG 仅提供 DSL 决策和失败恢复证据，任何检索结果都不能直接生成或修改 C++。",
+  "tags": ["MFEM API", "deterministic renderer", "DSL", "RAG boundary", "能力边界"],
+  "dsl_fields": [],
+  "guidance": [
+    "新增 MFEM 能力时先扩展 schema、renderer 和回归示例，再增加相应知识卡",
+    "检索上下文必须经过 schema、白名单和 CONFIRM 护栏"
+  ],
+  "contraindications": [
+    "不要把官方文档片段直接拼成可执行 C++",
+    "不要允许 LLM 绕过 renderer 调用任意 MFEM API"
+  ],
+  "verification": [
+    "RAG 开关不改变合法 DSL 的渲染输出",
+    "关闭 RAG 时确定性执行链仍可运行"
+  ],
+  "source": {
+    "title": "FLOW RAG responsibility boundary",
+    "locator": "毕业论文/FLOW.md",
+    "section": "1.4",
+    "version": "repository-2026-07-06"
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "id": "boundary.steady.well_posedness",
+  "kind": "boundary_pattern",
+  "title": "稳态热传导边界适定性",
+  "stages": ["parse", "sanity"],
+  "applicability": {
+    "problem_type": ["steady_heat"]
+  },
+  "content": "当前稳态热 DSL 要求至少存在一个 Dirichlet 固定温度边界或 convection 对流边界。若所有边界均为 Neumann/绝热，离散系统缺少温度基准并会产生奇异性；瞬态问题有初始温度，不套用这条稳态约束。",
+  "tags": ["Dirichlet", "Neumann", "Robin", "convection", "singular", "适定性", "纯绝热"],
+  "dsl_fields": ["physics.boundary"],
+  "guidance": [
+    "用户只描述绝热边界时，应追问温度基准或对流散热条件",
+    "省略的面按绝热处理，不能把省略误解成已有温度约束"
+  ],
+  "contraindications": [
+    "不要凭空编造固定温度或对流系数",
+    "不要把该约束错误应用到已有初始温度的瞬态问题"
+  ],
+  "verification": [
+    "HeatDSL.from_dict 适定性校验通过",
+    "边界类型和数值经用户确认"
+  ],
+  "source": {
+    "title": "Thermal DSL v1",
+    "locator": "毕业论文/DSL.md",
+    "section": "3.2 boundary",
+    "version": "repository-2026-07-06"
+  }
+}

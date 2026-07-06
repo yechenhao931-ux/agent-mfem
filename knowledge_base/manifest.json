@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "index_version": "2026-07-06-seed-v1",
+  "representation": "one semantic JSON knowledge card per file",
+  "lexical_retrieval": {
+    "engine": "SQLite FTS5",
+    "tokenizer": "trigram",
+    "ranking": "BM25"
+  },
+  "dense_retrieval": {
+    "library": "sentence-transformers",
+    "model": "BAAI/bge-small-zh-v1.5",
+    "similarity": "exact cosine"
+  },
+  "fusion": "reciprocal rank fusion",
+  "generated_index": ".rag_store/knowledge.sqlite3"
+}

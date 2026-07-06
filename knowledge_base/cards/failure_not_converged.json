@@ -1,0 +1,37 @@
+{
+  "id": "failure.solver.not_converged",
+  "kind": "failure_recovery",
+  "title": "线性求解器未收敛的定向修复",
+  "stages": ["diagnose", "repair"],
+  "applicability": {
+    "problem_type": ["steady_heat", "transient_heat"],
+    "error_class": ["not_converged"]
+  },
+  "content": "DIAG-JSON 显示 converged=false 或迭代达到 max_iter 时，先保持材料、热源和边界物理意图不变，将问题限定在线性求解器配置。当前规则层把 solver.type、preconditioner、tol、max_iter 列为受疑字段。",
+  "tags": ["not_converged", "CG", "GMRES", "max_iter", "residual", "求解器", "不收敛"],
+  "dsl_fields": [
+    "numerics.solver.type",
+    "numerics.solver.preconditioner",
+    "numerics.solver.tol",
+    "numerics.solver.max_iter"
+  ],
+  "guidance": [
+    "检查 iterations、final_residual 与 max_iter 的关系",
+    "若残差仍下降但撞到上限，可在白名单内增大 max_iter",
+    "若残差停滞，再考虑切换受支持的 solver 或 preconditioner"
+  ],
+  "contraindications": [
+    "没有温度越界或物理证据时不要修改材料、热源或边界条件",
+    "不要绕过 schema 或扩大 Diagnosis.suspect_fields"
+  ],
+  "verification": [
+    "下一次 DIAG-JSON 的 converged=true",
+    "PHYS_CHECK 通过且温度场有限"
+  ],
+  "source": {
+    "title": "agent-mfem deterministic diagnosis rules",
+    "locator": "agent_mfem/diagnose.py",
+    "section": "_suspect/not_converged",
+    "version": "repository-2026-07-06"
+  }
+}

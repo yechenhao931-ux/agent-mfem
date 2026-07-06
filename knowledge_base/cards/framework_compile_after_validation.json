@@ -1,0 +1,31 @@
+{
+  "id": "failure.framework.compile_after_validation",
+  "kind": "failure_recovery",
+  "title": "合法 DSL 渲染后编译失败应判框架错误",
+  "stages": ["diagnose", "developer"],
+  "applicability": {
+    "phase": ["compile"],
+    "category": ["C"]
+  },
+  "content": "DSL 已通过 schema 校验且由确定性 renderer 生成 C++ 时，编译失败优先说明 render 模板或 MFEM 版本适配存在缺陷，而不是用户物理 DSL 错误。field_map 只用于定位模板中受影响的代码段。",
+  "tags": ["compile_error", "category_C", "render_bug", "field_map", "MFEM API", "编译失败"],
+  "dsl_fields": [],
+  "guidance": [
+    "通过编译错误行号和 field_map 定位 renderer 代码段",
+    "记录 MFEM 版本、编译命令和完整 compile_log 后交给开发者"
+  ],
+  "contraindications": [
+    "不要进入 DSL REPAIR",
+    "不要修改物理参数去迁就错误代码生成"
+  ],
+  "verification": [
+    "修复 renderer 后原 DSL 不变即可编译",
+    "相关 DSL 示例加入 renderer 回归测试"
+  ],
+  "source": {
+    "title": "FLOW error classification",
+    "locator": "毕业论文/FLOW.md",
+    "section": "3.5.3",
+    "version": "repository-2026-07-06"
+  }
+}
