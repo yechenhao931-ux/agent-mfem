@@ -17,4 +17,4 @@ tmp/
 *.html
 workspace/
 out/
-
+**/agent_mfem.egg-info
