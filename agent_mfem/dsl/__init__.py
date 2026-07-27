@@ -20,6 +20,7 @@ __all__ = [
     "SanityIssue",
     "SanityReport",
     "sanity_check",
+    "check_mesh_anisotropy",
     "check_gaussian_source_resolution",
 ]
 
@@ -27,6 +28,7 @@ _SANITY_EXPORTS = {
     "SanityIssue",
     "SanityReport",
     "sanity_check",
+    "check_mesh_anisotropy",
     "check_gaussian_source_resolution",
 }
 

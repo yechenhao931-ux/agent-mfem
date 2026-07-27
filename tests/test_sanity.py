@@ -1,0 +1,213 @@
+from __future__ import annotations
+
+import unittest
+
+from agent_mfem.dsl.sanity import sanity_check
+from agent_mfem.dsl.schema import HeatDSL
+
+
+def _steady_dsl(
+    *,
+    resolution: list[int],
+    solver: dict | None = None,
+) -> HeatDSL:
+    data = {
+        "problem": {"type": "steady_heat"},
+        "domain": {
+            "dim": 2,
+            "shape": "rectangle",
+            "size": [1.0, 1.0],
+            "mesh": {
+                "element": "quad",
+                "resolution": resolution,
+            },
+        },
+        "physics": {
+            "material": {"conductivity": 10.0},
+            "boundary": {
+                "left": {"type": "dirichlet", "temperature": 100.0},
+                "right": {"type": "dirichlet", "temperature": 0.0},
+            },
+        },
+        "numerics": {
+            "solver": solver or {},
+        },
+    }
+    return HeatDSL.from_dict(data)
+
+
+def _by_code(report, code):
+    for issue in report.issues:
+        if issue.code == code:
+            return issue
+    raise AssertionError(f"no issue with code {code!r}; got {[i.code for i in report.issues]}")
+
+
+def _single_material_dsl(material: dict) -> HeatDSL:
+    return HeatDSL.from_dict(
+        {
+            "problem": {"type": "steady_heat"},
+            "domain": {
+                "dim": 2,
+                "shape": "rectangle",
+                "size": [1.0, 1.0],
+                "mesh": {"element": "quad", "resolution": [16, 16]},
+            },
+            "physics": {
+                "material": material,
+                "boundary": {
+                    "left": {"type": "dirichlet", "temperature": 100.0},
+                    "right": {"type": "dirichlet", "temperature": 0.0},
+                },
+            },
+            "numerics": {"solver": {}},
+        }
+    )
+
+
+def _two_region_dsl(steel_conductivity: float) -> HeatDSL:
+    return HeatDSL.from_dict(
+        {
+            "problem": {"type": "steady_heat"},
+            "domain": {
+                "dim": 2,
+                "shape": "rectangle",
+                "size": [0.1, 0.1],
+                "mesh": {
+                    "element": "quad",
+                    "resolution": [20, 20],
+                    "backend": "gmsh",
+                    "geometry": "generate",
+                },
+            },
+            "physics": {
+                "regions": [
+                    {"name": "steel", "box": [0.0, 0.0, 0.1, 0.05], "conductivity": steel_conductivity},
+                    {"name": "copper", "box": [0.0, 0.05, 0.1, 0.1], "conductivity": 400.0},
+                ],
+                "boundary": {
+                    "bottom": {"type": "dirichlet", "temperature": 100.0},
+                    "top": {"type": "dirichlet", "temperature": 0.0},
+                },
+            },
+            "numerics": {"solver": {}},
+        }
+    )
+
+
+def _transient_material_dsl(material: dict) -> HeatDSL:
+    return HeatDSL.from_dict(
+        {
+            "problem": {"type": "transient_heat"},
+            "domain": {
+                "dim": 2,
+                "shape": "rectangle",
+                "size": [1.0, 1.0],
+                "mesh": {"element": "quad", "resolution": [16, 16]},
+            },
+            "physics": {
+                "material": material,
+                "initial_temperature": 20.0,
+                "boundary": {"left": {"type": "dirichlet", "temperature": 100.0}},
+            },
+            "numerics": {"solver": {}, "time": {"t_end": 1.0, "dt": 0.1}},
+        }
+    )
+
+
+class MaterialRangeTest(unittest.TestCase):
+    def test_typical_material_has_no_issue(self) -> None:
+        # steel-like conductivity, well inside the plausible band
+        report = sanity_check(_single_material_dsl({"conductivity": 50.0}))
+
+        self.assertNotIn("material_out_of_range", {i.code for i in report.issues})
+
+    def test_conductivity_unit_error_warns_without_autofix(self) -> None:
+        # 50000 W/(m·K) is ~100x above any real solid → a unit slip
+        report = sanity_check(_single_material_dsl({"conductivity": 50000.0}))
+
+        issue = _by_code(report, "material_out_of_range")
+        self.assertEqual(issue.level, "warning")
+        self.assertEqual(issue.field, "physics.material.conductivity")
+        self.assertEqual(issue.value["property"], "conductivity")
+        self.assertEqual(issue.value["direction"], "above")
+        self.assertIsNone(issue.suggestion)  # R1 flags; it does not guess the correct value
+
+    def test_mildly_high_conductivity_is_suggestion(self) -> None:
+        # 1500 is 3x above 500 — outside the band but within 10x → don't disturb repair loop
+        report = sanity_check(_single_material_dsl({"conductivity": 1500.0}))
+
+        self.assertEqual(_by_code(report, "material_out_of_range").level, "suggestion")
+
+    def test_below_range_conductivity_warns(self) -> None:
+        # 0.0005 is 20x below the 0.01 floor → warning, flagged as below
+        report = sanity_check(_single_material_dsl({"conductivity": 0.0005}))
+
+        issue = _by_code(report, "material_out_of_range")
+        self.assertEqual(issue.level, "warning")
+        self.assertEqual(issue.value["direction"], "below")
+
+    def test_region_material_flags_with_region_path(self) -> None:
+        report = sanity_check(_two_region_dsl(steel_conductivity=50000.0))
+
+        issue = _by_code(report, "material_out_of_range")
+        self.assertEqual(issue.field, "physics.regions.0.conductivity")
+        self.assertIn("steel", issue.message)
+
+    def test_transient_density_out_of_range_warns(self) -> None:
+        # k, cp in range; density 5e6 kg/m^3 is ~200x too high
+        report = sanity_check(
+            _transient_material_dsl(
+                {"conductivity": 50.0, "density": 5e6, "specific_heat": 500.0}
+            )
+        )
+
+        flagged = {
+            i.value["property"] for i in report.issues if i.code == "material_out_of_range"
+        }
+        self.assertEqual(flagged, {"density"})
+
+
+class SanityCheckTest(unittest.TestCase):
+    def test_balanced_mesh_has_no_anisotropy_issue(self) -> None:
+        report = sanity_check(_steady_dsl(resolution=[20, 20]))
+
+        self.assertNotIn("mesh_anisotropy_high", {issue.code for issue in report.issues})
+
+    def test_anisotropic_mesh_suggests_resolution_increase(self) -> None:
+        report = sanity_check(_steady_dsl(resolution=[100, 5]))
+
+        issues = {issue.code: issue for issue in report.issues}
+        issue = issues["mesh_anisotropy_high"]
+        self.assertEqual(issue.level, "warning")
+        self.assertEqual(issue.field, "domain.mesh.resolution")
+        self.assertEqual(issue.suggestion["field"], "domain.mesh.resolution")
+        self.assertEqual(issue.suggestion["value"], [100, 20])
+        self.assertEqual(issue.value["coarsest_axes"], ["y"])
+        self.assertEqual(issue.value["finest_axes"], ["x"])
+
+    def test_anisotropic_mesh_warns_about_weak_solver_setup(self) -> None:
+        report = sanity_check(
+            _steady_dsl(
+                resolution=[100, 5],
+                solver={
+                    "type": "cg",
+                    "preconditioner": "none",
+                    "tol": 1e-8,
+                    "max_iter": 20,
+                },
+            )
+        )
+
+        issues = {issue.code: issue for issue in report.issues}
+        issue = issues["anisotropic_mesh_solver_risk"]
+        self.assertEqual(issue.level, "warning")
+        self.assertEqual(issue.field, "numerics.solver")
+        self.assertEqual(issue.suggestion["field"], "numerics.solver")
+        self.assertEqual(issue.suggestion["value"]["type"], "cg")
+        self.assertEqual(issue.suggestion["value"]["preconditioner"], "jacobi")
+        self.assertEqual(issue.suggestion["value"]["max_iter"], 1000)
+
+
+if __name__ == "__main__":
+    unittest.main()

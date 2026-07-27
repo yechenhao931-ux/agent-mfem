@@ -193,7 +193,38 @@
 | `warning` | 如果有 LLM 且未超过 `max_sanity_attempts`，进入 `SANITY_REPAIR`；否则继续 `RUN` |
 | `error` | 当前没有已实现的 error 条目；若未来出现 error，会进入 halt 或要求修复确认 |
 
-### 2.2 当前已支持检查: 高斯热源网格分辨率
+### 2.2 当前已支持检查
+
+#### 网格各向异性
+
+实现函数: `check_mesh_anisotropy(dsl)`
+
+适用条件:
+
+- 2D/3D 均适用
+- builtin/gmsh 都按 `domain.mesh.resolution` 估计每轴 cell size
+- 这里的“各向异性”指网格尺度拉伸，不是材料导热张量各向异性；当前 DSL 的 `conductivity` 仍是标量
+
+核心指标:
+
+```text
+aspect_ratio = max(cell_size_i) / min(cell_size_i)
+```
+
+| code | level | 触发条件 | 受疑字段 | 建议修改字段 | 当前建议 |
+| --- | --- | --- | --- | --- | --- |
+| `mesh_anisotropy_high` | `suggestion` / `warning` | `aspect_ratio > 5` 给 suggestion，`>= 10` 给 warning | `domain.mesh.resolution` | `domain.mesh.resolution` | 加密粗网格方向，使目标 aspect ratio 不超过 5 |
+| `anisotropic_mesh_solver_risk` | `warning` | `aspect_ratio >= 8` 且 solver 无预条件或 `max_iter < 1000` | `numerics.solver` | `numerics.solver` | 建议 `preconditioner=jacobi`，并把 `max_iter` 提高到至少 1000 |
+
+resolution 建议采用“只加密粗方向、不自动降低细方向”的保守策略:
+
+```text
+h_min = min(cell_size_i)
+h_max_allowed = target_aspect * h_min
+resolution_i >= ceil(size_i / h_max_allowed)
+```
+
+#### 高斯热源网格分辨率
 
 实现函数: `check_gaussian_source_resolution(dsl)`
 
@@ -220,7 +251,67 @@ cells_per_sigma = sigma / max(cell_size_i)
 
 - 修复建议优先改 `domain.mesh.resolution`
 - 不应为了通过检查而擅自修改用户给定的物理宽度 `physics.source.sigma`
-- 当前 `SANITY_CHECK` 没有材料参数区间、时间步误差、边界完整性、能量守恒等更多检查
+
+#### 材料参数量程 (R1)
+
+实现函数: `check_material_range(dsl)`
+
+定位: 这是**单位错误探针**，不是物理硬界。`schema.py` 已保证材料参数为正，本检查补上它管不到的
+**量级错误**——例如把导热系数 50 W/(m·K) 误填成 50000（米/毫米、W/mW 之类单位滑移）。
+
+适用条件:
+
+- 稳态/瞬态均适用
+- 单材料查 `physics.material`；多材料逐个查 `physics.regions[i]`
+- 仅在字段存在时检查（`density`/`specific_heat` 稳态可缺省）
+
+典型固体量程（可调参数，非硬界）:
+
+| 属性 | 典型区间 | 单位 | 参考端点 |
+| --- | --- | --- | --- |
+| `conductivity` | `[0.01, 500]` | W/(m·K) | 气凝胶 ~0.02 … 银 ~430 |
+| `density` | `[1, 25000]` | kg/m³ | 轻质泡沫 … 锇 ~22600 |
+| `specific_heat` | `[100, 5000]` | J/(kg·K) | 重金属 ~130 … 轻质固体 |
+
+两档严重度（`_MATERIAL_EXTREME_FACTOR = 10`）:
+
+| code | level | 触发条件 | 受疑字段 | 建议修改字段 | 设计要点 |
+| --- | --- | --- | --- | --- | --- |
+| `material_out_of_range` | `suggestion` | 超出区间但在 10× 以内 | 该属性路径 | 无（不代填） | 可能是异材料而非错误，不打扰修复循环 |
+| `material_out_of_range` | `warning` | 超出区间且 > 10× | 该属性路径 | 无（不代填） | 几乎必为单位错，交修复循环重标定 |
+
+关键设计判断:
+
+- **只标记、不代填**: `suggestion=None`。正确的材料值是用户领域知识，系统无法臆测；
+  自动把 50000 截到 500 是物理错误而非修复。issue 只报出典型区间与偏离倍数，
+  由用户或 LLM 修复器据此重标定单位。
+- 受疑字段即该属性点路径（如 `physics.material.conductivity`、`physics.regions.0.conductivity`），
+  进入 `SANITY_REPAIR` 白名单时按前缀匹配放行。
+
+可复现用例(通过 `demo/flow_demo.py`):
+
+```bash
+# 1) 造一个单位错 DSL: 把 steady_heat_2d 的 k=50 误填成 50000
+python -c "import json;d=json.load(open('examples/steady_heat_2d.json'));\
+d['physics']['material']['conductivity']=50000.0;\
+json.dump(d,open('/tmp/bad_k.json','w'))"
+
+# 2) 只跑 VALIDATE + SANITY_CHECK 看 R1 触发(不需 LLM/MFEM)
+python demo/flow_demo.py --sanity-only /tmp/bad_k.json
+#   → ⚠ warning  material_out_of_range  [physics.material.conductivity]
+#     Conductivity is 50000 W/(m·K), about 100x above the typical solid range ...
+
+# 3) 走完整闭环(需 .env 里的 LLM 凭据 + MFEM): 检测 → 修复 → 重跑 → DONE
+#    用已 committed 的坏样例(见 demo/faulty/README.md), 比 /tmp 更可复现
+python demo/flow_demo.py --yes demo/faulty/L1_material_unit_error.json
+#   轨迹: SANITY_CHECK(warnings=1) → SANITY_REPAIR(conductivity=50.0) → SANITY_CHECK(ok) → RUN → DONE ✅
+# NL 版(同一个单位错写进自然语言, PARSE 忠实产出 k=50000 后被 SANITY 捕获):
+python demo/flow_demo.py --yes "二维0.1米见方钢板，导热系数50000 W/(m·K)，左边100摄氏度，右边0摄氏度，上下两边绝热，求稳态温度分布"
+```
+
+自动化单测: `tests/test_sanity.py::MaterialRangeTest`（正常无告警、单位错 warning 且不代填、
+轻微超范围 suggestion、低于下界 warning、region 路径定位、瞬态 density），运行
+`python -m unittest tests.test_sanity`。
 
 ### 2.3 SANITY_REPAIR 机制
 
@@ -407,7 +498,7 @@ solver 四字段指:
 | --- | --- |
 | DSL | 稳态/瞬态、2D/3D、单材料、多材料、常数/高斯热源、Dirichlet/Neumann/Convection、builtin/gmsh |
 | 硬校验 | 类型、值域、维度、后端、region tiling、边界适定性、瞬态必填、高斯热源约束 |
-| SANITY_CHECK | 高斯热源网格分辨率检查，带自动 resolution 建议 |
+| SANITY_CHECK | 网格各向异性检查、弱 solver 风险检查、高斯热源网格分辨率检查、材料参数量程检查 (R1)，带自动 resolution/solver 建议 |
 | PHYS_CHECK | 收敛、非有限值、无源导热最大值原理、温度爆炸 |
 | DIAGNOSE | compile error、timeout、crash、not_converged、nan、out_of_bounds |
 | REPAIR | 白名单路径补丁、schema 重校验、用户确认、修复后重新进入 sanity/run |
@@ -416,9 +507,8 @@ solver 四字段指:
 
 | 模块 | 缺口 |
 | --- | --- |
-| SANITY_CHECK | 缺少材料参数典型范围、Biot/Fourier 数、时间步精度、网格质量、Peclet/稳定性类检查 |
+| SANITY_CHECK | 缺少 Biot/Fourier 数、时间步精度、region 小块分辨率、移动热源步长等检查（材料参数量程 R1 已补） |
 | DIAGNOSE | crash 目前较粗，只映射到边界和 solver，尚未细分 gmsh 读网格失败、attribute 不匹配、内存/文件缺失等 |
 | PHYS_CHECK | 尚未做能量守恒、边界通量平衡、热源功率积分、瞬态单调性/稳态极限等热仿真专用检查 |
 | REPAIR | 当前修复依赖 LLM；规则侧没有直接 deterministic patch 策略 |
 | RAG | 知识库检索骨架已有，但尚未完全接入 `RAG_PARSE/RAG_SANITY/RAG_FAILURE` 节点 |
-

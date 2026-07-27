@@ -20,6 +20,28 @@ from agent_mfem.dsl.schema import GaussianSource, HeatDSL
 Severity = Literal["error", "warning", "suggestion"]
 
 
+# Typical property ranges for common solids.  These are heuristic unit-error
+# tripwires, not hard physical limits: schema.py already rejects non-positive
+# values, so these catch the *magnitude* mistakes it cannot (e.g. entering
+# 50000 W/(m·K) instead of 50 — a metre/millimetre or W/mW unit slip).
+_MATERIAL_RANGES: dict[str, tuple[float, float]] = {
+    "conductivity": (0.01, 500.0),  # W/(m·K): aerogel ~0.02 … silver ~430
+    "density": (1.0, 25000.0),  # kg/m^3: light foams … osmium ~22600
+    "specific_heat": (100.0, 5000.0),  # J/(kg·K): heavy metals ~130 … light solids
+}
+_MATERIAL_UNITS: dict[str, str] = {
+    "conductivity": "W/(m·K)",
+    "density": "kg/m^3",
+    "specific_heat": "J/(kg·K)",
+}
+_MATERIAL_LABELS: dict[str, str] = {
+    "conductivity": "conductivity",
+    "density": "density",
+    "specific_heat": "specific heat",
+}
+_MATERIAL_EXTREME_FACTOR = 10.0  # >10x outside the typical band ⇒ almost surely a unit error
+
+
 @dataclass(frozen=True)
 class SanityIssue:
     """One quantitative domain warning/suggestion tied back to a DSL field."""
@@ -70,7 +92,104 @@ class SanityReport:
 
 def sanity_check(dsl: HeatDSL) -> SanityReport:
     """Run all currently implemented quantitative DSL sanity checks."""
-    return SanityReport(issues=check_gaussian_source_resolution(dsl))
+    issues: list[SanityIssue] = []
+    issues.extend(check_mesh_anisotropy(dsl))
+    issues.extend(check_gaussian_source_resolution(dsl))
+    issues.extend(check_material_range(dsl))
+    return SanityReport(issues=issues)
+
+
+def check_mesh_anisotropy(
+    dsl: HeatDSL,
+    *,
+    preferred_aspect: float = 5.0,
+    warning_aspect: float = 10.0,
+    solver_risk_aspect: float = 8.0,
+    target_aspect: float = 5.0,
+    min_solver_iterations: int = 1000,
+) -> list[SanityIssue]:
+    """Check whether per-axis cell sizes are strongly stretched.
+
+    This is a mesh-quality check, not a material-anisotropy check: the current
+    DSL has scalar conductivity, so the risk comes from stretched Cartesian/gmsh
+    density hints.  Uniform refinement preserves the aspect ratio, so the metric
+    uses the base per-axis cell sizes implied by ``mesh.resolution``.
+    """
+    cell_sizes = _cell_sizes(dsl)
+    h_min = min(cell_sizes)
+    h_max = max(cell_sizes)
+    aspect = h_max / h_min
+    if aspect <= preferred_aspect:
+        return []
+
+    value = _anisotropy_value(dsl, cell_sizes, aspect)
+    suggested_resolution = _suggest_anisotropic_resolution(dsl, target_aspect)
+    level: Severity = "warning" if aspect >= warning_aspect else "suggestion"
+
+    issues = [
+        SanityIssue(
+            level=level,
+            code="mesh_anisotropy_high",
+            field="domain.mesh.resolution",
+            message=(
+                "Mesh cell sizes are strongly anisotropic; stretched cells can "
+                "increase discretization error and make the linear system harder to solve."
+            ),
+            metric="max(cell_size) / min(cell_size)",
+            value=value,
+            threshold=f"<= {preferred_aspect:g} preferred; warning >= {warning_aspect:g}",
+            suggestion={
+                "field": "domain.mesh.resolution",
+                "value": suggested_resolution,
+                "reason": (
+                    f"increase resolution along coarse axes to target aspect <= {target_aspect:g} "
+                    "without coarsening existing axes"
+                ),
+            },
+        )
+    ]
+
+    solver = dsl.numerics.solver
+    solver_needs_help = (
+        aspect >= solver_risk_aspect
+        and (solver.preconditioner == "none" or solver.max_iter < min_solver_iterations)
+    )
+    if solver_needs_help:
+        suggested_solver = solver.model_dump()
+        if solver.preconditioner == "none":
+            suggested_solver["preconditioner"] = "jacobi"
+        if solver.max_iter < min_solver_iterations:
+            suggested_solver["max_iter"] = min_solver_iterations
+        issues.append(
+            SanityIssue(
+                level="warning",
+                code="anisotropic_mesh_solver_risk",
+                field="numerics.solver",
+                message=(
+                    "The mesh is highly stretched while the linear solver setup is weak; "
+                    "the solve may stall or hit the iteration limit."
+                ),
+                metric="mesh aspect ratio + solver configuration",
+                value={
+                    **value,
+                    "solver": solver.model_dump(),
+                },
+                threshold=(
+                    f"aspect < {solver_risk_aspect:g}, or use a preconditioner and "
+                    f"max_iter >= {min_solver_iterations}"
+                ),
+                suggestion={
+                    "field": "numerics.solver",
+                    "value": suggested_solver,
+                    "reason": (
+                        "use Jacobi preconditioning and a sufficient iteration budget before "
+                        "changing the Krylov method"
+                    ),
+                },
+            )
+        )
+
+    return issues
 
 
 def check_gaussian_source_resolution(
@@ -156,9 +275,118 @@ def check_gaussian_source_resolution(
     return issues
 
 
+def check_material_range(
+    dsl: HeatDSL, *, extreme_factor: float = _MATERIAL_EXTREME_FACTOR
+) -> list[SanityIssue]:
+    """Flag material properties that fall outside typical solid ranges.
+
+    This is a *unit-error* tripwire, not a physical bound.  ``schema.py`` already
+    guarantees the values are positive; this catches the magnitude mistakes it
+    cannot — e.g. a conductivity of 50000 W/(m·K) (100x above any real solid,
+    almost certainly a unit slip).  We deliberately do **not** propose a replacement
+    value: the correct property is the user's domain knowledge, not derivable here.
+
+    Severity is two-tier: mildly outside the band → ``suggestion`` (possibly an
+    exotic-but-valid material, don't disturb the repair loop); more than
+    ``extreme_factor`` outside → ``warning`` (rescale-a-unit-error territory).
+    """
+    issues: list[SanityIssue] = []
+    for prefix, tag, mat in _materials(dsl):
+        for prop, (lo, hi) in _MATERIAL_RANGES.items():
+            value = getattr(mat, prop, None)
+            if value is None or lo <= value <= hi:
+                continue  # absent (optional for steady) or within the plausible band
+
+            if value > hi:
+                factor, direction = value / hi, "above"
+            else:
+                factor, direction = lo / value, "below"
+            level: Severity = "warning" if factor > extreme_factor else "suggestion"
+
+            unit = _MATERIAL_UNITS[prop]
+            label = _MATERIAL_LABELS[prop]
+            issues.append(
+                SanityIssue(
+                    level=level,
+                    code="material_out_of_range",
+                    field=f"{prefix}.{prop}",
+                    message=(
+                        f"{label.capitalize()}{tag} is {value:g} {unit}, about {factor:.0f}x "
+                        f"{direction} the typical solid range {lo:g}–{hi:g} {unit}; "
+                        "check for a unit error."
+                    ),
+                    metric=f"{prop} vs typical solid range",
+                    value={
+                        "property": prop,
+                        "value": value,
+                        "unit": unit,
+                        "typical_range": [lo, hi],
+                        "factor_outside": round(factor, 3),
+                        "direction": direction,
+                    },
+                    threshold=(
+                        f"{lo:g}–{hi:g} {unit} for typical solids; "
+                        f"warning if > {extreme_factor:g}x outside"
+                    ),
+                )
+            )
+    return issues
+
+
+def _materials(dsl: HeatDSL) -> list[tuple[str, str, Any]]:
+    """(field_prefix, message_tag, material_obj) for every material in the DSL.
+
+    Multi-material problems carry properties per region; single-material problems
+    carry one ``physics.material``.
+    """
+    if dsl.physics.regions:
+        return [
+            (f"physics.regions.{i}", f" (region '{r.name}')", r)
+            for i, r in enumerate(dsl.physics.regions)
+        ]
+    return [("physics.material", "", dsl.physics.material)]
+
+
 def _cell_sizes(dsl: HeatDSL) -> list[float]:
     dom = dsl.domain
     return [dom.size[i] / dom.mesh.resolution[i] for i in range(dom.dim)]
+
+
+def _axis_names(dim: int) -> list[str]:
+    return ["x", "y", "z"][:dim]
+
+
+def _extreme_axes(cell_sizes: list[float], target: float) -> list[str]:
+    names = _axis_names(len(cell_sizes))
+    tol = max(1e-12, abs(target) * 1e-9)
+    return [name for name, h in zip(names, cell_sizes) if abs(h - target) <= tol]
+
+
+def _anisotropy_value(
+    dsl: HeatDSL, cell_sizes: list[float], aspect: float
+) -> dict[str, Any]:
+    h_min = min(cell_sizes)
+    h_max = max(cell_sizes)
+    return {
+        "aspect_ratio": round(aspect, 6),
+        "cell_sizes": [round(h, 12) for h in cell_sizes],
+        "resolution": list(dsl.domain.mesh.resolution),
+        "coarsest_axes": _extreme_axes(cell_sizes, h_max),
+        "finest_axes": _extreme_axes(cell_sizes, h_min),
+    }
+
+
+def _suggest_anisotropic_resolution(dsl: HeatDSL, target_aspect: float) -> list[int]:
+    dom = dsl.domain
+    current = dom.mesh.resolution
+    cell_sizes = _cell_sizes(dsl)
+    h_min = min(cell_sizes)
+    h_max_allowed = target_aspect * h_min
+    suggested: list[int] = []
+    for i in range(dom.dim):
+        need = ceil(dom.size[i] / h_max_allowed)
+        suggested.append(max(current[i], int(need)))
+    return suggested
 
 
 def _suggest_resolution(dsl: HeatDSL, cells_per_sigma: float) -> list[int]:

@@ -1,25 +1,33 @@
-"""闭环 Flow demo: DSL → (RUN → DIAGNOSE → REPAIR → CONFIRM)* → DONE/HALT。
+"""闭环 Flow demo: NL / DSL → SANITY_CHECK → (RUN → DIAGNOSE → REPAIR → CONFIRM)* → DONE/HALT。
 
-跑一份 DSL,失败时由 Agent 诊断 + 提修复,终端让你确认,通过后重跑,直到收敛或触发 HALT。
+给一份自然语言需求或 DSL,跑运行前数值检查 + 编译运行 + 失败自愈闭环;终端可确认修改,
+直到收敛或触发 HALT。
 
 Run:
-    # 自然语言需求: NL → DSL → 闭环 (全链)
+    # 自然语言需求: NL → DSL → 闭环(全链, 需 LLM)
     python demo/flow_demo.py "二维 0.1m 见方钢板,左 200℃ 右 0℃,其余绝热"
-    # 消融:关闭运行前 SANITY_CHECK
-    python demo/flow_demo.py --no-sanity "二维 0.1m 见方钢板,左 200℃ 右 0℃,其余绝热"
     # 给一份现成 DSL: 直接进闭环
     python demo/flow_demo.py examples/steady_heat_multimat_2d.json
+    # 只做 VALIDATE + SANITY_CHECK 并打印报告(仅 DSL 输入, 不需 LLM/MFEM) —— 验证 L1 规则最省事
+    python demo/flow_demo.py --sanity-only examples/steady_heat_multimat_2d.json
+    # 消融: 关闭运行前 SANITY_CHECK
+    python demo/flow_demo.py --no-sanity examples/steady_heat_2d.json
+    # 非交互(自动采纳修复), 便于脚本复现
+    python demo/flow_demo.py --yes examples/steady_heat_2d.json
     # 不给参数: 用 steady_heat_2d 注入 max_iter=2 演示「不收敛→自愈」
     python demo/flow_demo.py
 
-需要 .env 里的 ECNU 凭据(PARSE/REPAIR 节点调 LLM);需要本机 MFEM(RUN 节点编译运行)。
+环境: NL 解析(PARSE)与修复(REPAIR)需 .env 里的 ECNU 凭据; RUN 需本机 MFEM
+(自动探测 ~/Desktop/mfem-4.8 与本仓库上级目录的 mfem-4.8, 或用 MFEM_DIR 指定)。
 """
 
 from __future__ import annotations
 
+import argparse
 import asyncio
 import json
 import logging
+import os
 import sys
 import time
 from pathlib import Path
@@ -30,17 +38,73 @@ if str(ROOT) not in sys.path:
 
 from agent_mfem.agent.console_input import read_line
 from agent_mfem.dsl import HeatDSL
+from agent_mfem.dsl.sanity import sanity_check
 from agent_mfem.flow.pipeline import run_from_intent, run_repair_loop
 from agent_mfem.llm import LLMClient
 from agent_mfem.observability import RunLogger
+
+
+# ---------------------------------------------------------------------------
+# CLI
+# ---------------------------------------------------------------------------
+
+
+def _parse_args() -> argparse.Namespace:
+    p = argparse.ArgumentParser(
+        prog="flow_demo.py",
+        description=(
+            "MFEM 热仿真强流程 Agent 闭环 demo: "
+            "NL/DSL → SANITY_CHECK → RUN → DIAGNOSE → REPAIR → DONE/HALT"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=(
+            "示例:\n"
+            '  python demo/flow_demo.py "二维0.1m钢板,左200℃右0℃,其余绝热"\n'
+            "  python demo/flow_demo.py examples/steady_heat_multimat_2d.json\n"
+            "  python demo/flow_demo.py --sanity-only examples/steady_heat_2d.json\n"
+            "  python demo/flow_demo.py            # 内置自愈演示\n"
+        ),
+    )
+    p.add_argument(
+        "input",
+        nargs="*",
+        help="自然语言需求(多词请加引号), 或 DSL JSON 文件路径; 省略 = 内置自愈演示",
+    )
+    p.add_argument("--no-sanity", action="store_true", help="关闭运行前 SANITY_CHECK(消融)")
+    p.add_argument(
+        "--sanity-only",
+        action="store_true",
+        help="只做 VALIDATE + SANITY_CHECK 并打印报告后退出(仅限 DSL 输入, 不需 LLM/MFEM)",
+    )
+    p.add_argument(
+        "-y", "--yes", action="store_true", help="自动采纳 Agent 修复建议(非交互, 便于脚本复现)"
+    )
+    p.add_argument(
+        "--max-attempts", type=int, default=5, metavar="N", help="修复循环预算(默认 5)"
+    )
+    p.add_argument("-q", "--quiet", action="store_true", help="降低日志噪音(只显示 WARNING+)")
+    return p.parse_args()
+
+
+def _resolve_input(tokens: list[str]) -> tuple[str, object]:
+    """把位置参数解析为 (mode, value): ('intent', text) | ('dsl', Path) | ('demo', None)。"""
+    arg = " ".join(tokens).strip()
+    if not arg:
+        return "demo", None
+    if Path(arg).is_file():
+        return "dsl", Path(arg)
+    return "intent", arg
+
+
+# ---------------------------------------------------------------------------
+# environment
+# ---------------------------------------------------------------------------
 
 
 def _load_env() -> None:
     env = ROOT / ".env"
     if not env.exists():
         return
-    import os
-
     for line in env.read_text().splitlines():
         line = line.strip()
         if line and not line.startswith("#") and "=" in line:
@@ -48,14 +112,81 @@ def _load_env() -> None:
             os.environ.setdefault(k.strip(), v.strip().strip("'\""))
 
 
-def _setup_logging() -> None:
+def _detect_llm() -> str | None:
+    """已配置的 LLM 模型名, 或 None。"""
+    if os.environ.get("ECNU_API_KEY"):
+        return os.environ.get("ECNU_MODEL") or "ecnu"
+    if os.environ.get("OPENAI_API_KEY"):
+        return os.environ.get("OPENAI_MODEL") or "openai"
+    return None
+
+
+def _detect_mfem() -> str | None:
+    """定位 MFEM(供 RUN 编译), 找到就写回 MFEM_DIR 让 runner 复用。"""
+    configured = os.environ.get("MFEM_DIR")
+    candidates = [Path(configured)] if configured else []
+    candidates += [Path.home() / "Desktop" / "mfem-4.8", ROOT.parent / "mfem-4.8"]
+    for cand in candidates:
+        if (cand / "build" / "libmfem.a").exists():
+            os.environ["MFEM_DIR"] = str(cand)
+            return str(cand)
+    return None
+
+
+def _setup_logging(quiet: bool) -> None:
     logging.basicConfig(
-        level=logging.INFO,
+        level=logging.WARNING if quiet else logging.INFO,
         format="%(asctime)s %(levelname)s [%(name)s] %(message)s",
         datefmt="%H:%M:%S",
         stream=sys.stdout,
     )
     logging.getLogger("httpx").setLevel(logging.WARNING)
+
+
+# ---------------------------------------------------------------------------
+# output rendering
+# ---------------------------------------------------------------------------
+
+_RULE = "─" * 66
+_LEVEL_MARK = {"error": "✖ error   ", "warning": "⚠ warning ", "suggestion": "○ suggest "}
+
+
+def _print_header(mode: str, value: object, args: argparse.Namespace, llm: str | None, mfem: str | None) -> None:
+    label = {"intent": "自然语言需求", "dsl": "DSL 文件", "demo": "内置自愈演示"}[mode]
+    shown = value if mode != "demo" else "steady_heat_2d + 注入 max_iter=2"
+    print("═" * 66)
+    print("  agent-mfem 强流程 Agent — 闭环 demo")
+    print(_RULE)
+    print(f"  输入模式 : {label}")
+    print(f"  输入     : {shown}")
+    print(
+        f"  选项     : sanity={'off' if args.no_sanity else 'on'}  "
+        f"confirm={'auto' if args.yes else '交互'}  max_attempts={args.max_attempts}"
+    )
+    print(
+        f"  环境     : LLM={llm or '未配置(NL/修复不可用)'}  "
+        f"MFEM={mfem or '未找到(RUN 不可用)'}"
+    )
+    print("═" * 66)
+
+
+def _print_sanity(report) -> None:
+    print(f"\n{_RULE}\nSANITY_CHECK (运行前数值合理性)")
+    if report is None:
+        print("  (已跳过 / 未执行)")
+        return
+    if not report.issues:
+        print("  无 issue ✓")
+        return
+    for i in report.issues:
+        print(f"  {_LEVEL_MARK.get(i.level, i.level)} {i.code}  [{i.field}]")
+        print(f"      {i.message}")
+
+
+def _print_trace(trace: list) -> None:
+    print(f"\n{_RULE}\n闭环轨迹")
+    for i, t in enumerate(trace, 1):
+        print(f"  {i:2}. {t}")
 
 
 def _console_confirm(changes: list, rationale: str) -> bool:
@@ -67,6 +198,15 @@ def _console_confirm(changes: list, rationale: str) -> bool:
     return read_line("  采纳? [Y/n] ").strip().lower() in ("", "y", "yes")
 
 
+def _auto_confirm(changes: list, rationale: str) -> bool:
+    """--yes: 自动采纳并打印, 便于脚本复现。"""
+    print("\n  ── 自动采纳 Agent 修改 ──")
+    for path, value in changes:
+        print(f"    {path} = {value}")
+    print(f"  理由: {rationale}")
+    return True
+
+
 def _make_viewer(dsl, workdir: Path, *, title: str) -> None:
     """DISPLAY: 把最后一次成功仿真的 ParaView 输出渲染成一个独立 HTML 网页。"""
     result_dir = workdir / dsl.output.name  # 仿真把 ParaView 集合写到 <workdir>/<output.name>/
@@ -75,57 +215,73 @@ def _make_viewer(dsl, workdir: Path, *, title: str) -> None:
         from display.paraview_to_html import generate_html
 
         generate_html(result_dir, html, title=title or dsl.output.name)
-        print(f"可视化网页 → {html.relative_to(ROOT)}  (用浏览器打开)")
+        print(f"  可视化   → {html.relative_to(ROOT)}  (用浏览器打开)")
     except Exception as e:  # noqa: BLE001 — 仿真已成功, 出图失败不该让 demo 崩
-        print(f"可视化网页生成失败: {e}")
+        print(f"  可视化   → 生成失败: {e}")
+
+
+# ---------------------------------------------------------------------------
+# main
+# ---------------------------------------------------------------------------
+
+
+def _load_demo_dsl() -> HeatDSL:
+    d = json.loads((ROOT / "examples" / "steady_heat_2d.json").read_text())
+    d["numerics"].setdefault("solver", {})["max_iter"] = 2  # 故意不收敛, 演示自愈
+    return HeatDSL.from_dict(d)
 
 
 async def main() -> None:
+    args = _parse_args()
     _load_env()
-    _setup_logging()
+    _setup_logging(args.quiet)
+    mode, value = _resolve_input(args.input)
 
-    enable_sanity = "--no-sanity" not in sys.argv[1:]
-    args = [a for a in sys.argv[1:] if a != "--no-sanity"]
-    arg = " ".join(args).strip()
-    from_intent = bool(arg) and not Path(arg).is_file()  # 文本=NL需求, 路径=现成DSL
+    # --sanity-only: 轻量路径, 只验证 L1/结构检查, 不碰 LLM / MFEM。
+    if args.sanity_only:
+        if mode != "dsl":
+            print("--sanity-only 仅支持 DSL JSON 输入(自然语言需要 LLM 解析)。", file=sys.stderr)
+            raise SystemExit(2)
+        dsl = HeatDSL.from_dict(json.loads(Path(value).read_text()))
+        print(f"输入 DSL : {value}")
+        _print_sanity(sanity_check(dsl))
+        return
 
+    llm_model = _detect_llm()
+    mfem_path = _detect_mfem()
+    _print_header(mode, value, args, llm_model, mfem_path)
+
+    confirm = _auto_confirm if args.yes else _console_confirm
     workdir = ROOT / "workspace" / "flow_out"
     base = ROOT / "logs" / f"flow_{time.strftime('%Y%m%d_%H%M%S')}"
     with RunLogger(path=base) as runlog:
         llm = LLMClient(logger=runlog)
-        if from_intent:
-            print(f"（NL → DSL → 闭环）需求: {arg}")
-            state = await run_from_intent(
-                arg, llm, workdir, ask_confirm=_console_confirm,
-                max_attempts=5, name="flow", llm_diagnose=True,
-                enable_sanity=enable_sanity,
-            )
+        common = dict(
+            ask_confirm=confirm, max_attempts=args.max_attempts, name="flow",
+            llm_diagnose=True, enable_sanity=not args.no_sanity,
+        )
+        if mode == "intent":
+            state = await run_from_intent(str(value), llm, workdir, **common)
         else:
-            if arg:
-                dsl = HeatDSL.from_dict(json.loads(Path(arg).read_text()))
-            else:
-                d = json.loads((ROOT / "examples" / "steady_heat_2d.json").read_text())
-                d["numerics"].setdefault("solver", {})["max_iter"] = 2  # 故意不收敛
-                dsl = HeatDSL.from_dict(d)
-                print("（未给输入：用 steady_heat_2d 注入 max_iter=2 演示自愈）")
-            state = await run_repair_loop(
-                dsl, llm, workdir, ask_confirm=_console_confirm,
-                max_attempts=5, name="flow", llm_diagnose=True,
-                enable_sanity=enable_sanity,
-            )
+            dsl = HeatDSL.from_dict(json.loads(Path(value).read_text())) if mode == "dsl" else _load_demo_dsl()
+            state = await run_repair_loop(dsl, llm, workdir, **common)
 
-    print("\n=== 闭环轨迹 ===")
-    for i, t in enumerate(state["trace"], 1):
-        print(f"{i:2}. {t}")
+    # ---- 结果 ----
+    _print_sanity(state.get("sanity"))
+    _print_trace(state["trace"])
 
     status = state["status"]
-    print(f"\n状态: {status}" + (f"  ({state.get('halt_reason')})" if status == "halt" else ""))
+    print(f"\n{_RULE}")
     if status == "done":
+        print("最终状态 : DONE ✅")
         out = workdir / "healed.json"
         out.write_text(json.dumps(state["dsl"].normalized(), indent=2, ensure_ascii=False))
-        print(f"最终 DSL → {out.relative_to(ROOT)}  | 产物(cpp/msh)在 {workdir.relative_to(ROOT)}/")
-        _make_viewer(state["dsl"], workdir, title=arg)
-    print(f"LLM 往返日志 → {runlog.log_path.relative_to(ROOT)}")
+        print(f"  最终 DSL → {out.relative_to(ROOT)}")
+        print(f"  产物     → {workdir.relative_to(ROOT)}/  (cpp / msh)")
+        _make_viewer(state["dsl"], workdir, title=str(value) if mode == "intent" else "")
+    else:
+        print(f"最终状态 : HALT ⛔ ({state.get('halt_reason')})")
+    print(f"  LLM 日志 → {runlog.log_path.relative_to(ROOT)}")
 
 
 if __name__ == "__main__":
