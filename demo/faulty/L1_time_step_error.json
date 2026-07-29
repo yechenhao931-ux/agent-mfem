@@ -1,0 +1,23 @@
+{
+  "problem": { "type": "transient_heat" },
+  "domain": {
+    "dim": 2,
+    "shape": "rectangle",
+    "size": [0.1, 0.1],
+    "mesh": { "element": "quad", "resolution": [25, 25] }
+  },
+  "physics": {
+    "material": { "conductivity": 400.0, "density": 8960.0, "specific_heat": 385.0 },
+    "initial_temperature": 20.0,
+    "boundary": {
+      "left":  { "type": "dirichlet", "temperature": 500.0 },
+      "right": { "type": "dirichlet", "temperature": 20.0 }
+    }
+  },
+  "numerics": {
+    "fem": { "order": 1 },
+    "solver": { "type": "cg", "preconditioner": "jacobi", "tol": 1e-8, "max_iter": 1000 },
+    "time": { "t_end": 100.0, "dt": 50.0 }
+  },
+  "output": { "name": "faulty_timestep_2d" }
+}

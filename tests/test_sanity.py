@@ -115,6 +115,35 @@ def _transient_material_dsl(material: dict) -> HeatDSL:
     )
 
 
+def _transient_time_dsl(
+    *,
+    dt: float,
+    t_end: float,
+    resolution: list[int] | None = None,
+    material: dict | None = None,
+    problem_type: str = "transient_heat",
+) -> HeatDSL:
+    # copper plate, 0.1 m square: alpha = 400/(8960*385) ≈ 1.16e-4 m^2/s
+    return HeatDSL.from_dict(
+        {
+            "problem": {"type": problem_type},
+            "domain": {
+                "dim": 2,
+                "shape": "rectangle",
+                "size": [0.1, 0.1],
+                "mesh": {"element": "quad", "resolution": resolution or [25, 25]},
+            },
+            "physics": {
+                "material": material
+                or {"conductivity": 400.0, "density": 8960.0, "specific_heat": 385.0},
+                "initial_temperature": 20.0,
+                "boundary": {"left": {"type": "dirichlet", "temperature": 500.0}},
+            },
+            "numerics": {"solver": {}, "time": {"t_end": t_end, "dt": dt}},
+        }
+    )
+
+
 class MaterialRangeTest(unittest.TestCase):
     def test_typical_material_has_no_issue(self) -> None:
         # steel-like conductivity, well inside the plausible band
@@ -166,6 +195,60 @@ class MaterialRangeTest(unittest.TestCase):
             i.value["property"] for i in report.issues if i.code == "material_out_of_range"
         }
         self.assertEqual(flagged, {"density"})
+
+
+class TransientTimeStepTest(unittest.TestCase):
+    def test_well_resolved_transient_has_no_issue(self) -> None:
+        # copper, dt=1s → Fo≈7.2 (<25), 100 steps → neither gauge trips
+        report = sanity_check(_transient_time_dsl(dt=1.0, t_end=100.0))
+
+        codes = {i.code for i in report.issues}
+        self.assertNotIn("time_step_underresolved", codes)
+        self.assertNotIn("time_steps_excessive", codes)
+
+    def test_large_dt_warns_underresolved(self) -> None:
+        # dt=50s → Fo≈362 (>200): transient smeared though backward_euler is stable
+        report = sanity_check(_transient_time_dsl(dt=50.0, t_end=100.0))
+
+        issue = _by_code(report, "time_step_underresolved")
+        self.assertEqual(issue.level, "warning")
+        self.assertEqual(issue.field, "numerics.time.dt")
+        self.assertGreater(issue.value["fourier_number"], 200.0)
+        # unlike the material check, R2 proposes a concrete, smaller dt (target Fo → dt)
+        self.assertEqual(issue.suggestion["field"], "numerics.time.dt")
+        self.assertLess(issue.suggestion["value"], 50.0)
+
+    def test_moderately_large_dt_is_suggestion(self) -> None:
+        # dt=10s → Fo≈72 (25<Fo<200): coarse, but acceptable if only the steady limit matters
+        report = sanity_check(_transient_time_dsl(dt=10.0, t_end=100.0))
+
+        self.assertEqual(_by_code(report, "time_step_underresolved").level, "suggestion")
+
+    def test_tiny_dt_warns_excessive_steps(self) -> None:
+        # dt=1e-4s over t_end=100s → 1e6 steps: Fo≪1 (no accuracy issue), pure cost
+        report = sanity_check(_transient_time_dsl(dt=1e-4, t_end=100.0))
+
+        issue = _by_code(report, "time_steps_excessive")
+        self.assertEqual(issue.level, "warning")
+        self.assertEqual(issue.value["n_steps"], 1_000_000)
+        self.assertNotIn("time_step_underresolved", {i.code for i in report.issues})
+
+    def test_suggested_dt_targets_fourier_number(self) -> None:
+        # dt_target = Fo_target·h²/α = 10·(0.004)²/α_copper ≈ 1.38 s
+        report = sanity_check(_transient_time_dsl(dt=50.0, t_end=100.0))
+
+        issue = _by_code(report, "time_step_underresolved")
+        alpha = 400.0 / (8960.0 * 385.0)
+        expected = 10.0 * (0.004**2) / alpha
+        self.assertAlmostEqual(issue.suggestion["value"], expected, places=6)
+
+    def test_steady_problem_has_no_time_step_issue(self) -> None:
+        # guard: even with a time block present, a steady problem is skipped
+        report = sanity_check(
+            _transient_time_dsl(dt=50.0, t_end=100.0, problem_type="steady_heat")
+        )
+
+        self.assertNotIn("time_step_underresolved", {i.code for i in report.issues})
 
 
 class SanityCheckTest(unittest.TestCase):

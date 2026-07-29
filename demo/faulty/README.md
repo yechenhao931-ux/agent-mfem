@@ -51,3 +51,51 @@ python demo/flow_demo.py --yes \
 
 判定"修正成功"：轨迹出现 `SANITY_REPAIR` 且随后 `SANITY_CHECK → ok`，最终 `DONE`；
 `workspace/flow_out/healed.json` 里 `conductivity` 已在量程内。
+
+---
+
+## L1 · R2 时间步精度（Fourier 数）
+
+**错在哪**：瞬态铜板把时间步长设成 `dt=50s`，比合理值大约 100×（本想 `0.5s`）。
+网格 Fourier 数 `Fo = α·dt/h² = 362`（α=k/ρc 热扩散率），远超警告阈值 200——
+后向欧拉虽**无条件稳定**（不会数值爆炸），但一步扩散跨越约 √Fo≈19 个网格，
+瞬态过程被完全抹平（末态稳态解不受影响）。SANITY_CHECK 的 `time_step_underresolved` 应报 `warning`。
+
+**预期修正**：R2 能反解出建议步长 `dt = Fo_target·h²/α ≈ 1.38s`（目标 Fo≈10），
+SANITY_REPAIR 直接采纳该值（比 R1 更确定——R1 只标记不代填），复检通过后 RUN 收敛 → DONE。
+
+### DSL JSON 样例
+
+文件：[`L1_time_step_error.json`](L1_time_step_error.json)（0.1m 铜板瞬态，`dt=50`，左 500℃ / 右 20℃）
+
+```bash
+# 只看检测（不需 LLM/MFEM）
+python demo/flow_demo.py --sanity-only demo/faulty/L1_time_step_error.json
+# 完整闭环：检测 → 修复 → 重跑 → DONE（需 .env + MFEM）
+python demo/flow_demo.py --yes demo/faulty/L1_time_step_error.json
+```
+
+### NL 样例
+
+把同一个时间步错误写进自然语言（PARSE 会忠实产出 `dt=50`，随后被 SANITY 捕获）：
+
+```bash
+python demo/flow_demo.py --yes \
+  "二维0.1米见方铜板，导热系数400 W/(m·K)，密度8960 kg/m³，比热容385 J/(kg·K)，左边固定500摄氏度，右边固定20摄氏度，上下两边绝热，初始温度20摄氏度，做瞬态热仿真，总时长100秒，时间步长50秒"
+```
+
+### 预期闭环轨迹（DSL 完整闭环）
+
+```
+1. SANITY_CHECK → errors=0 warnings=1 suggestions=0   # time_step_underresolved 被检出
+2. SANITY_REPAIR #1 → [('numerics.time.dt', 1.3798400000000002)]   # 反解 Fo≈10 的建议步长
+3. SANITY_CONFIRM → True
+4. SANITY_CHECK → ok                                  # 复检通过
+5. RUN → phase=done converged=True
+6. PHYS_CHECK → ok=True []
+7. DONE ✅
+```
+
+判定"修正成功"：轨迹出现 `SANITY_REPAIR` 且随后 `SANITY_CHECK → ok`，最终 `DONE`；
+`workspace/flow_out/healed.json` 里 `dt` 已使 Fo≤25（LLM 采纳的具体值随网格而变——
+NL 里若选了更细网格，dt 会更小，如 ≈0.84，同样收敛）。

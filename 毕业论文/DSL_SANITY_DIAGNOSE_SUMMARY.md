@@ -313,6 +313,65 @@ python demo/flow_demo.py --yes "二维0.1米见方钢板，导热系数50000 W/(
 轻微超范围 suggestion、低于下界 warning、region 路径定位、瞬态 density），运行
 `python -m unittest tests.test_sanity`。
 
+#### 瞬态时间步精度 (R2)
+
+实现函数: `check_transient_time_step(dsl)`
+
+定位: 生成的 C++ 用**后向欧拉（隐式）**，它**无条件稳定**——dt 再大也不会数值爆炸。
+所以 R2 **不是** CFL/稳定性检查，而是隐式格式照样会犯、且不报错的两件事:
+**时间精度**（dt 过大 → 瞬态过程被抹平，末态稳态解仍对）与**成本**（dt 过小 → 步数爆炸）。
+
+适用条件:
+
+- 仅瞬态（`problem.type == "transient_heat"` 且存在 `numerics.time`），稳态直接跳过
+- 多材料取扩散最快的块 `α_max = max(k/(ρc))`，网格取最小 `h_min`——最保守（Fo 最大）的角
+- 单材料查 `physics.material`，多材料遍历 `physics.regions`
+
+两个核心指标:
+
+```text
+Fo = α·dt / h_min²          # 网格 Fourier 数：一步跨越几个"网格扩散时间"
+n_steps = t_end / dt         # 总步数（成本）
+```
+
+物理直觉: 一步热扩散长度 = √(α·dt) = √Fo · h，即每步热锋面推进 √Fo 个网格。
+Fo≈1 逐格追踪（时间分辨良好）；Fo≈362 时每步跨约 19 个网格，瞬态被完全抹平。
+
+| code | level | 触发条件 | 受疑字段 | 建议修改字段 | 当前建议 |
+| --- | --- | --- | --- | --- | --- |
+| `time_step_underresolved` | `suggestion` | `Fo > 25`（且 ≤ 200） | `numerics.time.dt` | `numerics.time.dt` | 反解 `dt = Fo_target·h²/α`（目标 Fo≈10） |
+| `time_step_underresolved` | `warning` | `Fo > 200` | `numerics.time.dt` | `numerics.time.dt` | 同上；reason 里附带采纳后的步数 |
+| `time_steps_excessive` | `suggestion` | `n_steps > 5e4`（且 ≤ 5e5） | `numerics.time.dt` | `numerics.time.dt` | 提示 dt 过小/t_end 过长，增大 dt 或缩短 t_end |
+| `time_steps_excessive` | `warning` | `n_steps > 5e5` | `numerics.time.dt` | `numerics.time.dt` | 同上 |
+
+关键设计判断:
+
+- **与 R1 相反，R2 能给出建议值**: 正确 dt 可由目标 Fo 反解 `dt = Fo_target·h²/α`，
+  所以 issue 带 `suggestion.value`；SANITY_REPAIR 直接采纳（比 R1 的"只标记不代填"更确定）。
+- **张力一并报出**: 为精度调小 dt 会推高 n_steps，建议 reason 里同时给出采纳后的步数，
+  让用户看到"精度 ↔ 成本"的权衡，而非闷头改。
+- **可泛化到显式格式**: 同一个 Fo，若将来加入显式欧拉就从"精度软指标"变成"硬稳定界"
+  （显式要求 Fo ≤ 1/2）；R2 的 metric 天然向显式泛化。
+
+可复现用例(通过 `demo/flow_demo.py`):
+
+```bash
+# 只跑 VALIDATE + SANITY_CHECK 看 R2 触发(不需 LLM/MFEM)
+python demo/flow_demo.py --sanity-only demo/faulty/L1_time_step_error.json
+#   → ⚠ warning  time_step_underresolved  [numerics.time.dt]
+#     Time step is large for this mesh: cell Fourier number Fo = α·dt/h² = 362.4 ...
+
+# 完整闭环(需 .env + MFEM): 检测 → 修复 → 重跑 → DONE
+python demo/flow_demo.py --yes demo/faulty/L1_time_step_error.json
+#   轨迹: SANITY_CHECK(warnings=1) → SANITY_REPAIR(dt≈1.38, Fo→10) → SANITY_CHECK(ok) → RUN → DONE ✅
+# NL 版(同一个时间步错误写进自然语言, PARSE 忠实产出 dt=50 后被 SANITY 捕获):
+python demo/flow_demo.py --yes "二维0.1米见方铜板，导热系数400 W/(m·K)，密度8960 kg/m³，比热容385 J/(kg·K)，左边固定500摄氏度，右边固定20摄氏度，上下两边绝热，初始温度20摄氏度，做瞬态热仿真，总时长100秒，时间步长50秒"
+```
+
+自动化单测: `tests/test_sanity.py::TransientTimeStepTest`（良分辨无告警、dt 过大 warning 且带建议 dt、
+中等 dt suggestion、dt 过小步数爆炸 warning、建议 dt 命中目标 Fo、稳态跳过），运行
+`python -m unittest tests.test_sanity`。
+
 ### 2.3 SANITY_REPAIR 机制
 
 当存在 `warning/error` 且允许 LLM 参与时，Flow 会把 sanity issue 包装为一个 `Diagnosis`:
@@ -498,7 +557,7 @@ solver 四字段指:
 | --- | --- |
 | DSL | 稳态/瞬态、2D/3D、单材料、多材料、常数/高斯热源、Dirichlet/Neumann/Convection、builtin/gmsh |
 | 硬校验 | 类型、值域、维度、后端、region tiling、边界适定性、瞬态必填、高斯热源约束 |
-| SANITY_CHECK | 网格各向异性检查、弱 solver 风险检查、高斯热源网格分辨率检查、材料参数量程检查 (R1)，带自动 resolution/solver 建议 |
+| SANITY_CHECK | 网格各向异性检查、弱 solver 风险检查、高斯热源网格分辨率检查、材料参数量程检查 (R1)、瞬态时间步精度/Fourier 数检查 (R2)，带自动 resolution/solver/dt 建议 |
 | PHYS_CHECK | 收敛、非有限值、无源导热最大值原理、温度爆炸 |
 | DIAGNOSE | compile error、timeout、crash、not_converged、nan、out_of_bounds |
 | REPAIR | 白名单路径补丁、schema 重校验、用户确认、修复后重新进入 sanity/run |
@@ -507,7 +566,7 @@ solver 四字段指:
 
 | 模块 | 缺口 |
 | --- | --- |
-| SANITY_CHECK | 缺少 Biot/Fourier 数、时间步精度、region 小块分辨率、移动热源步长等检查（材料参数量程 R1 已补） |
+| SANITY_CHECK | 缺少 Biot 数、region 小块分辨率、移动热源步长等检查（材料参数量程 R1、时间步精度/Fourier 数 R2 已补） |
 | DIAGNOSE | crash 目前较粗，只映射到边界和 solver，尚未细分 gmsh 读网格失败、attribute 不匹配、内存/文件缺失等 |
 | PHYS_CHECK | 尚未做能量守恒、边界通量平衡、热源功率积分、瞬态单调性/稳态极限等热仿真专用检查 |
 | REPAIR | 当前修复依赖 LLM；规则侧没有直接 deterministic patch 策略 |

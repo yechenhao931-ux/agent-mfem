@@ -42,6 +42,18 @@ _MATERIAL_LABELS: dict[str, str] = {
 _MATERIAL_EXTREME_FACTOR = 10.0  # >10x outside the typical band ⇒ almost surely a unit error
 
 
+# backward_euler (the only integrator) is unconditionally *stable*, so the cell
+# Fourier number Fo = α·dt/h² is not a CFL/stability bound here — it is a temporal
+# ACCURACY gauge (Fo≫1 ⇒ each step diffuses across many cells ⇒ the transient path
+# is smeared, though the final steady state is unaffected). A second, independent
+# gauge catches the opposite mistake: t_end/dt steps blowing up the runtime.
+_FO_SUGGEST = 25.0  # Fo above this: transient getting coarse in time
+_FO_WARN = 200.0  # Fo above this: transient essentially unresolved (~14 cells/step)
+_FO_TARGET = 10.0  # target Fo when proposing a corrected dt
+_NSTEPS_SUGGEST = 50_000  # long run
+_NSTEPS_WARN = 500_000  # very long run; dt is likely far too small
+
+
 @dataclass(frozen=True)
 class SanityIssue:
     """One quantitative domain warning/suggestion tied back to a DSL field."""
@@ -96,6 +108,7 @@ def sanity_check(dsl: HeatDSL) -> SanityReport:
     issues.extend(check_mesh_anisotropy(dsl))
     issues.extend(check_gaussian_source_resolution(dsl))
     issues.extend(check_material_range(dsl))
+    issues.extend(check_transient_time_step(dsl))
     return SanityReport(issues=issues)
 
 
@@ -331,6 +344,117 @@ def check_material_range(
                 )
             )
     return issues
+
+
+def check_transient_time_step(
+    dsl: HeatDSL,
+    *,
+    fo_suggest: float = _FO_SUGGEST,
+    fo_warn: float = _FO_WARN,
+    fo_target: float = _FO_TARGET,
+    nsteps_suggest: int = _NSTEPS_SUGGEST,
+    nsteps_warn: int = _NSTEPS_WARN,
+) -> list[SanityIssue]:
+    """Check the transient time step for temporal accuracy and for cost.
+
+    backward_euler is unconditionally *stable*, so this is **not** a CFL/stability
+    bound; it catches the two mistakes an implicit scheme still makes silently:
+
+    * ``dt`` too large — the cell Fourier number ``Fo = α·dt/h²`` ≫ 1, so each step
+      diffuses heat across many cells and the transient path is smeared (the final
+      steady state stays correct — only the time history is wrong);
+    * ``dt`` too small — ``t_end/dt`` steps explode and the run is needlessly slow.
+
+    ``α = k/(ρc)`` is taken at its largest over all materials and ``h`` at the
+    smallest cell — the worst (largest-Fo) corner — so the accuracy gauge is
+    conservative. Unlike the material check, a concrete ``dt`` can be proposed
+    (target Fo → dt); the proposal also reports the resulting step count, since
+    shrinking dt for accuracy trades against cost.
+    """
+    if dsl.problem.type != "transient_heat" or dsl.numerics.time is None:
+        return []
+    alpha = _max_thermal_diffusivity(dsl)
+    if alpha is None:
+        return []  # ρc unavailable; schema guarantees it for transient, but stay defensive
+
+    dt = dsl.numerics.time.dt
+    t_end = dsl.numerics.time.t_end
+    h_min = min(_cell_sizes(dsl))
+    fo = alpha * dt / (h_min * h_min)
+    n_steps = ceil(t_end / dt)
+
+    issues: list[SanityIssue] = []
+
+    if fo > fo_suggest:
+        dt_target = fo_target * h_min * h_min / alpha
+        issues.append(
+            SanityIssue(
+                level="warning" if fo > fo_warn else "suggestion",
+                code="time_step_underresolved",
+                field="numerics.time.dt",
+                message=(
+                    f"Time step is large for this mesh: cell Fourier number "
+                    f"Fo = α·dt/h² = {fo:.1f} (α={alpha:.3g} m²/s, dt={dt:g} s, "
+                    f"h_min={h_min:g} m). backward_euler stays stable, but the transient "
+                    "is under-resolved in time (the final steady state is unaffected)."
+                ),
+                metric="Fo = alpha * dt / h_min^2",
+                value={
+                    "fourier_number": round(fo, 6),
+                    "alpha": alpha,
+                    "dt": dt,
+                    "h_min": h_min,
+                    "n_steps": n_steps,
+                },
+                threshold=f"Fo <= {fo_suggest:g} preferred; warning if > {fo_warn:g}",
+                suggestion={
+                    "field": "numerics.time.dt",
+                    "value": dt_target,
+                    "reason": (
+                        f"target Fo ~ {fo_target:g} (about {ceil(t_end / dt_target)} steps "
+                        f"over t_end={t_end:g} s) for a time-accurate transient"
+                    ),
+                },
+            )
+        )
+
+    if n_steps > nsteps_suggest:
+        issues.append(
+            SanityIssue(
+                level="warning" if n_steps > nsteps_warn else "suggestion",
+                code="time_steps_excessive",
+                field="numerics.time.dt",
+                message=(
+                    f"t_end/dt = {n_steps} time steps (t_end={t_end:g} s, dt={dt:g} s); "
+                    "the run may be very slow. If the transient is over-resolved (Fo≪1), "
+                    "a larger dt or shorter t_end would cut the cost."
+                ),
+                metric="n_steps = t_end / dt",
+                value={
+                    "n_steps": n_steps,
+                    "t_end": t_end,
+                    "dt": dt,
+                    "fourier_number": round(fo, 6),
+                },
+                threshold=f"<= {nsteps_suggest} preferred; warning if > {nsteps_warn}",
+            )
+        )
+
+    return issues
+
+
+def _max_thermal_diffusivity(dsl: HeatDSL) -> float | None:
+    """Largest thermal diffusivity α = k/(ρc) over all materials, or None if ρc is
+    unavailable. The max pairs with the smallest cell to give the worst-case
+    (largest) Fourier number."""
+    alphas = []
+    for _prefix, _tag, mat in _materials(dsl):
+        k = getattr(mat, "conductivity", None)
+        rho = getattr(mat, "density", None)
+        c = getattr(mat, "specific_heat", None)
+        if k and rho and c:
+            alphas.append(k / (rho * c))
+    return max(alphas) if alphas else None
 
 
 def _materials(dsl: HeatDSL) -> list[tuple[str, str, Any]]:
