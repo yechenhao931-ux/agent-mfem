@@ -60,6 +60,12 @@ class RenderGeometry:
     original_triangle_count: int
 
 
+# Cap total embedded scalar values (points × frames) so the standalone HTML stays a
+# reasonable size; larger cases are evenly decimated in time rather than dropped wholesale.
+_VALUE_BUDGET = 2_000_000
+_MIN_PLAYBACK_FRAMES = 2
+
+
 def generate_html(
     input_path: str | Path,
     output_path: str | Path,
@@ -78,13 +84,18 @@ def generate_html(
     input_path = Path(input_path).expanduser().resolve()
     output_path = Path(output_path).expanduser().resolve()
     frames = discover_frames(input_path)
-    selected_frames = _select_frames(frames, stride=stride, max_frames=max_frames)
-    if not selected_frames:
+    if not frames:
         raise ViewerError("No frames selected for HTML export.")
 
-    first_frame = read_frame(selected_frames[0])
+    # Build geometry from the first frame up front: its point count sets how many frames we
+    # can afford to embed, so frame selection adapts to the finite-element data size.
+    first_frame = read_frame(frames[0])
     field_name = choose_field(first_frame, field)
     base_geometry = _build_render_geometry(first_frame, max_triangles=max_triangles)
+    effective_max_frames = _resolve_max_frames(max_frames, base_geometry, len(frames))
+    selected_frames = _select_frames(frames, stride=stride, max_frames=effective_max_frames)
+    if not selected_frames:
+        raise ViewerError("No frames selected for HTML export.")
 
     frame_payloads: list[dict[str, object]] = []
     global_min = math.inf
@@ -161,6 +172,22 @@ def _select_frames(frames: Sequence[FrameRef], *, stride: int, max_frames: int |
         picked = sorted({int(round(i)) for i in indices})
         selected = [selected[i] for i in picked]
     return selected
+
+
+def _resolve_max_frames(
+    max_frames: int | None, geometry: RenderGeometry, total_frames: int
+) -> int | None:
+    """Effective frame cap for HTML export.
+
+    An explicit ``max_frames`` wins; otherwise keep as many real frames as fit the embed
+    budget (points × frames ≤ ``_VALUE_BUDGET``), evenly decimating only when the
+    finite-element data is large. Small cases keep every saved frame.
+    """
+    if max_frames is not None and max_frames > 0:
+        return max_frames
+    points = max(int(geometry.points.shape[0]), 1)
+    affordable = _VALUE_BUDGET // points
+    return max(_MIN_PLAYBACK_FRAMES, min(total_frames, affordable))
 
 
 def _build_render_geometry(frame: MeshFrame, *, max_triangles: int | None = None) -> RenderGeometry:

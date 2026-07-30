@@ -40,6 +40,27 @@ from agent_mfem.dsl.schema import (
     HeatDSL,
 )
 
+
+# Auto frame budget: when output.save_every is None, aim for ~this many saved frames
+# regardless of step count (few steps → every step; many steps → coarser interval).
+_TARGET_SAVE_FRAMES = 200
+
+
+def _effective_save_every(dsl: HeatDSL) -> int:
+    """Steps between saved ParaView frames for a transient run.
+
+    An explicit ``output.save_every`` is honored; ``None`` auto-picks an interval so about
+    ``_TARGET_SAVE_FRAMES`` real frames are written — the viewer decimates from there.
+    """
+    configured = dsl.output.save_every
+    if configured is not None:
+        return configured
+    time = dsl.numerics.time
+    if time is None:  # not a transient run; unused, but stay defensive
+        return 1
+    nsteps = int(time.t_end / time.dt + 0.5)
+    return max(1, round(nsteps / _TARGET_SAVE_FRAMES))
+
 _ELEMENT = {
     "quad": "Element::QUADRILATERAL",
     "tri": "Element::TRIANGLE",
@@ -728,7 +749,7 @@ def _render_transient(dsl: HeatDSL) -> RenderResult:
         "   // ---------- Time stepping (Backward Euler) ----------",
         "   const int nsteps = (int)(t_final / dt + 0.5);",
     )
-    b.add(f"   const int save_every = {dsl.output.save_every};", field="output.save_every")
+    b.add(f"   const int save_every = {_effective_save_every(dsl)};", field="output.save_every")
     b.add(
         "   Vector r(w.Size()), Mw(w.Size());",
         "   bool all_converged = true;",

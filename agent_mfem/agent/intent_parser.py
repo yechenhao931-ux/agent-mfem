@@ -105,7 +105,7 @@ class SetTransientArgs(BaseModel):
     t_end: float = Field(..., gt=0, description="总模拟时长(秒)")
     dt: float = Field(..., gt=0, description="时间步长(秒)。后向欧拉无条件稳定,可取较大步")
     initial_temperature: float = Field(..., description="初始时刻整体温度 T0 (℃)")
-    save_every: int | None = Field(None, ge=1, description="每多少步存一帧 ParaView,默认 10")
+    save_every: int | None = Field(None, ge=1, description="每多少步存一帧 ParaView;不填=自动(按 t_end/dt 定,尽量多存真实帧)")
 
 
 class SetGaussianSourceArgs(BaseModel):

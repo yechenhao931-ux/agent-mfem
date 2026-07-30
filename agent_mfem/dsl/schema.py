@@ -290,8 +290,11 @@ class Output(BaseModel):
         description="ParaView collection name. Writes <name>/<name>.pvd + ASCII .vtu, "
         "openable directly in ParaView.",
     )
-    save_every: int = Field(
-        10, ge=1, description="transient: save a ParaView frame every N time steps (final step always saved)."
+    save_every: int | None = Field(
+        None,
+        ge=1,
+        description="transient: save a ParaView frame every N time steps (final step always "
+        "saved). None = auto: pick N from t_end/dt so a bounded number of frames is written.",
     )
 
 
