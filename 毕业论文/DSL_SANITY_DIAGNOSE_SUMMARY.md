@@ -372,6 +372,56 @@ python demo/flow_demo.py --yes "二维0.1米见方铜板，导热系数400 W/(m�
 中等 dt suggestion、dt 过小步数爆炸 warning、建议 dt 命中目标 Fo、稳态跳过），运行
 `python -m unittest tests.test_sanity`。
 
+#### 移动热源步长 (R3)
+
+实现函数: `check_moving_source_step(dsl)`
+
+定位: 移动高斯热源（`velocity` 或 `path`）每步在中心处沉积一个宽度 σ 的热斑。若中心
+一步移动 ≫ σ，相邻热斑不再重叠,扫描轨迹会**断成一串珠子**(bead/alias)而非连续尾迹。
+这是移动源的**时间分辨率**检查,与已有的高斯**空间分辨率**检查(cells_per_sigma)互补。
+
+适用条件:
+
+- 仅瞬态且热源为移动高斯源(`velocity` 非零,或给了 `path`);静态高斯源/常数源跳过
+- 速度取法: `velocity` 为常数速率;`path` 取最快段 `max(段长/段时长)`(beading 最严重处最保守)
+
+核心指标:
+
+```text
+displacement_per_step = speed · dt
+ratio = displacement_per_step / σ      # 每步移动几个 σ
+```
+
+物理直觉: 热斑显著范围约 ±2σ。ratio≤1 相邻热斑强重叠(平滑);ratio≈3 中心相距 3σ、仅尾部相接(起珠)。
+
+| code | level | 触发条件 | 受疑字段 | 建议修改字段 | 当前建议 |
+| --- | --- | --- | --- | --- | --- |
+| `moving_source_understepped` | `suggestion` | `1σ < ratio ≤ 3σ` /步 | `numerics.time.dt` | `numerics.time.dt` | 反解 `dt = 0.5σ/speed`(每步 ~0.5σ) |
+| `moving_source_understepped` | `warning` | `ratio > 3σ` /步 | `numerics.time.dt` | `numerics.time.dt` | 同上;reason 附采纳后的步数 |
+
+关键设计判断:
+
+- **修 dt 不修 σ**: σ 是用户的物理光斑宽,不能为过检查而改(与 R1 同源)。issue 带 `suggestion.value=dt`,SANITY_REPAIR 直接采纳(与 R2 一样是确定性建议)。
+- **与 R2 正交**: R2(Fourier 数)管扩散时间精度,R3 管移动源的空间步长;两者都作用于 `dt`,取更严者为准。移动源问题两条都可能触发。
+- **与空间高斯检查互补**: `gaussian_underresolved` 管"σ 是否被网格解析"(空间),R3 管"σ 尺度的运动是否被 dt 解析"(时间)。NL 里网格默认偏粗时两者会一起被修(resolution + dt)。
+
+可复现用例(通过 `demo/flow_demo.py`):
+
+```bash
+# 只跑 SANITY_CHECK 看 R3 触发(不需 LLM/MFEM)
+python demo/flow_demo.py --sanity-only demo/faulty/L1_moving_source_step_error.json
+#   → ⚠ warning  moving_source_understepped  [numerics.time.dt]
+#     Moving heat source jumps 0.02 m per step ≈ 4.0σ ...
+
+# 完整闭环(需 .env + MFEM): 检测 → 修复 → 重跑 → DONE
+python demo/flow_demo.py --yes demo/faulty/L1_moving_source_step_error.json
+#   轨迹: SANITY_CHECK(warnings=1) → SANITY_REPAIR(dt=0.125, 0.5σ/步) → SANITY_CHECK(ok) → RUN → DONE ✅
+```
+
+自动化单测: `tests/test_sanity.py::MovingSourceStepTest`(细步无告警、快源大步 warning 且带建议 dt、
+中等 suggestion、静态源跳过、path 取最快段、建议 dt 命中 0.5σ/步),运行
+`python -m unittest tests.test_sanity`。
+
 ### 2.3 SANITY_REPAIR 机制
 
 当存在 `warning/error` 且允许 LLM 参与时，Flow 会把 sanity issue 包装为一个 `Diagnosis`:
@@ -557,7 +607,7 @@ solver 四字段指:
 | --- | --- |
 | DSL | 稳态/瞬态、2D/3D、单材料、多材料、常数/高斯热源、Dirichlet/Neumann/Convection、builtin/gmsh |
 | 硬校验 | 类型、值域、维度、后端、region tiling、边界适定性、瞬态必填、高斯热源约束 |
-| SANITY_CHECK | 网格各向异性检查、弱 solver 风险检查、高斯热源网格分辨率检查、材料参数量程检查 (R1)、瞬态时间步精度/Fourier 数检查 (R2)，带自动 resolution/solver/dt 建议 |
+| SANITY_CHECK | 网格各向异性检查、弱 solver 风险检查、高斯热源网格分辨率检查、材料参数量程检查 (R1)、瞬态时间步精度/Fourier 数检查 (R2)、移动热源步长检查 (R3)，带自动 resolution/solver/dt 建议 |
 | PHYS_CHECK | 收敛、非有限值、无源导热最大值原理、温度爆炸 |
 | DIAGNOSE | compile error、timeout、crash、not_converged、nan、out_of_bounds |
 | REPAIR | 白名单路径补丁、schema 重校验、用户确认、修复后重新进入 sanity/run |
@@ -566,7 +616,7 @@ solver 四字段指:
 
 | 模块 | 缺口 |
 | --- | --- |
-| SANITY_CHECK | 缺少 Biot 数、region 小块分辨率、移动热源步长等检查（材料参数量程 R1、时间步精度/Fourier 数 R2 已补） |
+| SANITY_CHECK | 缺少 Biot 数、region 小块分辨率等检查（材料参数量程 R1、时间步精度/Fourier 数 R2、移动热源步长 R3 已补） |
 | DIAGNOSE | crash 目前较粗，只映射到边界和 solver，尚未细分 gmsh 读网格失败、attribute 不匹配、内存/文件缺失等 |
 | PHYS_CHECK | 尚未做能量守恒、边界通量平衡、热源功率积分、瞬态单调性/稳态极限等热仿真专用检查 |
 | REPAIR | 当前修复依赖 LLM；规则侧没有直接 deterministic patch 策略 |

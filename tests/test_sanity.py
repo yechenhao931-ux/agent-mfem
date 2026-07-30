@@ -251,6 +251,93 @@ class TransientTimeStepTest(unittest.TestCase):
         self.assertNotIn("time_step_underresolved", {i.code for i in report.issues})
 
 
+def _moving_gaussian_dsl(
+    *,
+    dt: float,
+    t_end: float = 4.0,
+    velocity: list[float] | None = None,
+    path: list[dict] | None = None,
+    sigma: float = 0.005,
+) -> HeatDSL:
+    # steel plate, mesh fine enough (100x100 → 5 cells/sigma) that only the *moving*
+    # check can trip — not the spatial gaussian or Fourier checks
+    source: dict = {"type": "gaussian", "amplitude": 1e8, "sigma": sigma}
+    if path is not None:
+        source["path"] = path
+    else:
+        source["center"] = [0.01, 0.05]
+        if velocity is not None:
+            source["velocity"] = velocity
+    return HeatDSL.from_dict(
+        {
+            "problem": {"type": "transient_heat"},
+            "domain": {
+                "dim": 2,
+                "shape": "rectangle",
+                "size": [0.1, 0.1],
+                "mesh": {"element": "quad", "resolution": [100, 100]},
+            },
+            "physics": {
+                "material": {"conductivity": 50.0, "density": 7850.0, "specific_heat": 490.0},
+                "source": source,
+                "initial_temperature": 20.0,
+            },
+            "numerics": {"solver": {}, "time": {"t_end": t_end, "dt": dt}},
+        }
+    )
+
+
+class MovingSourceStepTest(unittest.TestCase):
+    def test_fine_step_has_no_issue(self) -> None:
+        # v=0.02 m/s, dt=0.1s → 0.002 m/step = 0.4σ → smooth, no issue
+        report = sanity_check(_moving_gaussian_dsl(dt=0.1, velocity=[0.02, 0.0]))
+
+        self.assertNotIn("moving_source_understepped", {i.code for i in report.issues})
+
+    def test_fast_source_big_step_warns(self) -> None:
+        # v=0.02 m/s, dt=1s → 0.02 m/step = 4σ (>3): trail beads/aliases
+        report = sanity_check(_moving_gaussian_dsl(dt=1.0, velocity=[0.02, 0.0]))
+
+        issue = _by_code(report, "moving_source_understepped")
+        self.assertEqual(issue.level, "warning")
+        self.assertEqual(issue.field, "numerics.time.dt")
+        self.assertGreater(issue.value["ratio_sigma"], 3.0)
+        self.assertLess(issue.suggestion["value"], 1.0)  # proposes a smaller dt
+
+    def test_moderate_step_is_suggestion(self) -> None:
+        # dt=0.5s → 0.01 m/step = 2σ (1<ratio<=3) → suggestion
+        report = sanity_check(_moving_gaussian_dsl(dt=0.5, velocity=[0.02, 0.0]))
+
+        self.assertEqual(_by_code(report, "moving_source_understepped").level, "suggestion")
+
+    def test_static_gaussian_has_no_issue(self) -> None:
+        # a fixed hotspot (no velocity) has nothing to resolve in time
+        report = sanity_check(_moving_gaussian_dsl(dt=1.0, velocity=None))
+
+        self.assertNotIn("moving_source_understepped", {i.code for i in report.issues})
+
+    def test_path_uses_fastest_segment(self) -> None:
+        # path 0.08 m over 2 s → 0.04 m/s; dt=0.5s → 0.02 m/step = 4σ → warning
+        report = sanity_check(
+            _moving_gaussian_dsl(
+                dt=0.5,
+                t_end=2.0,
+                path=[{"t": 0.0, "point": [0.01, 0.05]}, {"t": 2.0, "point": [0.09, 0.05]}],
+            )
+        )
+
+        issue = _by_code(report, "moving_source_understepped")
+        self.assertEqual(issue.level, "warning")
+        self.assertAlmostEqual(issue.value["speed"], 0.04, places=6)
+
+    def test_suggested_dt_targets_half_sigma_per_step(self) -> None:
+        # dt_target = 0.5σ / speed = 0.5*0.005/0.02 = 0.125 s
+        report = sanity_check(_moving_gaussian_dsl(dt=1.0, velocity=[0.02, 0.0]))
+
+        issue = _by_code(report, "moving_source_understepped")
+        self.assertAlmostEqual(issue.suggestion["value"], 0.5 * 0.005 / 0.02, places=6)
+
+
 class SanityCheckTest(unittest.TestCase):
     def test_balanced_mesh_has_no_anisotropy_issue(self) -> None:
         report = sanity_check(_steady_dsl(resolution=[20, 20]))

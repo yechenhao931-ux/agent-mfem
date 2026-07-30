@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 import sys
 from dataclasses import dataclass, field
-from math import ceil
+from math import ceil, sqrt
 from pathlib import Path
 from typing import Any, Literal
 
@@ -52,6 +52,14 @@ _FO_WARN = 200.0  # Fo above this: transient essentially unresolved (~14 cells/s
 _FO_TARGET = 10.0  # target Fo when proposing a corrected dt
 _NSTEPS_SUGGEST = 50_000  # long run
 _NSTEPS_WARN = 500_000  # very long run; dt is likely far too small
+
+
+# A moving gaussian hotspot deposits a blob of width σ each step. If its center travels
+# ≫ σ per step the deposits stop overlapping and the trail beads/aliases (gaps between
+# blobs) instead of sweeping smoothly. Metric: displacement per step over σ.
+_MOVE_RATIO_SUGGEST = 1.0  # ≤ 1σ per step: smooth trail
+_MOVE_RATIO_WARN = 3.0  # > 3σ per step: deposits beaded / path aliased
+_MOVE_RATIO_TARGET = 0.5  # target σ-fraction per step when proposing a corrected dt
 
 
 @dataclass(frozen=True)
@@ -109,6 +117,7 @@ def sanity_check(dsl: HeatDSL) -> SanityReport:
     issues.extend(check_gaussian_source_resolution(dsl))
     issues.extend(check_material_range(dsl))
     issues.extend(check_transient_time_step(dsl))
+    issues.extend(check_moving_source_step(dsl))
     return SanityReport(issues=issues)
 
 
@@ -441,6 +450,93 @@ def check_transient_time_step(
         )
 
     return issues
+
+
+def check_moving_source_step(
+    dsl: HeatDSL,
+    *,
+    ratio_suggest: float = _MOVE_RATIO_SUGGEST,
+    ratio_warn: float = _MOVE_RATIO_WARN,
+    ratio_target: float = _MOVE_RATIO_TARGET,
+) -> list[SanityIssue]:
+    """Check that a moving gaussian source does not jump too far per time step.
+
+    A hotspot given a ``velocity`` (or a ``path``) deposits a gaussian of width σ each
+    step. If its center moves ≫ σ per step, consecutive deposits no longer overlap and
+    the heat trail beads / aliases instead of sweeping continuously. The metric is the
+    per-step displacement in units of σ; the worst (fastest) path segment is used, so a
+    varying-speed path is judged where beading is worst.
+
+    Transient + moving gaussian only. Like the time-step check, a concrete ``dt`` can be
+    proposed (target σ-fraction per step → dt); the fix is to shrink dt, not σ (σ is the
+    user's physical width).
+    """
+    if dsl.problem.type != "transient_heat" or dsl.numerics.time is None:
+        return []
+    src = dsl.physics.source
+    if not isinstance(src, GaussianSource):
+        return []
+    speed = _max_source_speed(src)
+    if speed is None or speed <= 0.0:
+        return []  # static hotspot: nothing to resolve in time
+
+    dt = dsl.numerics.time.dt
+    t_end = dsl.numerics.time.t_end
+    sigma = src.sigma
+    displacement = speed * dt
+    ratio = displacement / sigma
+    if ratio <= ratio_suggest:
+        return []
+
+    dt_target = ratio_target * sigma / speed
+    return [
+        SanityIssue(
+            level="warning" if ratio > ratio_warn else "suggestion",
+            code="moving_source_understepped",
+            field="numerics.time.dt",
+            message=(
+                f"Moving heat source jumps {displacement:g} m per step ≈ {ratio:.1f}σ "
+                f"(σ={sigma:g} m, speed={speed:g} m/s, dt={dt:g} s); the hotspot trail is "
+                "under-resolved in time and will bead / alias instead of sweeping smoothly."
+            ),
+            metric="speed * dt / sigma",
+            value={
+                "displacement_per_step": displacement,
+                "sigma": sigma,
+                "speed": speed,
+                "dt": dt,
+                "ratio_sigma": round(ratio, 6),
+            },
+            threshold=f"<= {ratio_suggest:g}σ/step preferred; warning if > {ratio_warn:g}σ",
+            suggestion={
+                "field": "numerics.time.dt",
+                "value": dt_target,
+                "reason": (
+                    f"target ~{ratio_target:g}σ per step (about {ceil(t_end / dt_target)} steps "
+                    f"over t_end={t_end:g} s) for a smooth hotspot trail"
+                ),
+            },
+        )
+    ]
+
+
+def _max_source_speed(src: GaussianSource) -> float | None:
+    """Peak center speed (m/s) of a moving gaussian source, or None if it is static.
+
+    ``velocity`` is constant; a ``path`` is piecewise-linear, so the fastest segment
+    (max ``segment length / segment duration``) is returned.
+    """
+    if src.velocity is not None and any(v != 0.0 for v in src.velocity):
+        return sqrt(sum(v * v for v in src.velocity))
+    if src.path is not None:
+        speeds = []
+        for a, b in zip(src.path, src.path[1:]):
+            span = b.t - a.t
+            if span > 0.0:
+                dist = sqrt(sum((bi - ai) ** 2 for ai, bi in zip(a.point, b.point)))
+                speeds.append(dist / span)
+        return max(speeds) if speeds else None
+    return None
 
 
 def _max_thermal_diffusivity(dsl: HeatDSL) -> float | None:

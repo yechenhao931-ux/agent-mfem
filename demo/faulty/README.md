@@ -99,3 +99,51 @@ python demo/flow_demo.py --yes \
 判定"修正成功"：轨迹出现 `SANITY_REPAIR` 且随后 `SANITY_CHECK → ok`，最终 `DONE`；
 `workspace/flow_out/healed.json` 里 `dt` 已使 Fo≤25（LLM 采纳的具体值随网格而变——
 NL 里若选了更细网格，dt 会更小，如 ≈0.84，同样收敛）。
+
+---
+
+## L1 · R3 移动热源步长（每步位移 vs σ）
+
+**错在哪**：光斑半径 σ=0.005m 的高斯热源以 0.02 m/s 扫过钢板，时间步却设成 `dt=1s`——
+每步位移 `0.02×1=0.02m ≈ 4σ`，远超警告阈值 3σ。移动热点一步跳过 4 个光斑宽，
+沉积的热斑互不重叠，扫描轨迹会断成**一串珠子**（bead/alias），而非连续尾迹。
+SANITY_CHECK 的 `moving_source_understepped` 应报 `warning`。
+
+**预期修正**：R3 反解出建议步长 `dt = 0.5σ/speed = 0.5×0.005/0.02 = 0.125s`（每步 ~0.5σ），
+SANITY_REPAIR 直接采纳，复检通过后 RUN 收敛 → DONE。修 `dt` 不修 σ（σ 是用户的物理光斑宽）。
+
+### DSL JSON 样例
+
+文件：[`L1_moving_source_step_error.json`](L1_moving_source_step_error.json)（0.1m 钢板，移动高斯源 v=0.02、σ=0.005、`dt=1`，网格 100×100 已够解析 σ，故只触发 R3）
+
+```bash
+# 只看检测（不需 LLM/MFEM）
+python demo/flow_demo.py --sanity-only demo/faulty/L1_moving_source_step_error.json
+# 完整闭环：检测 → 修复 → 重跑 → DONE（需 .env + MFEM）
+python demo/flow_demo.py --yes demo/faulty/L1_moving_source_step_error.json
+```
+
+### NL 样例
+
+把同一个移动步长错误写进自然语言（PARSE 产出移动高斯源 + `dt=1`，随后被 SANITY 捕获）：
+
+```bash
+python demo/flow_demo.py --yes \
+  "二维0.1米见方钢板，导热系数50 W/(m·K)，密度7850 kg/m³，比热490 J/(kg·K)，一个高斯热源（光斑半径0.005米，峰值1e8 W/m³）从坐标(0.01,0.05)以0.02米每秒沿x正方向移动，初始温度20摄氏度，做瞬态热仿真，总时长4秒，时间步长1秒"
+```
+
+### 预期闭环轨迹（DSL 完整闭环）
+
+```
+1. SANITY_CHECK → errors=0 warnings=1 suggestions=0   # moving_source_understepped 被检出
+2. SANITY_REPAIR #1 → [('numerics.time.dt', 0.125)]   # 反解 0.5σ/步 的建议步长
+3. SANITY_CONFIRM → True
+4. SANITY_CHECK → ok                                  # 复检通过
+5. RUN → phase=done converged=True
+6. PHYS_CHECK → ok=True []
+7. DONE ✅
+```
+
+判定"修正成功"：轨迹出现 `SANITY_REPAIR` 且随后 `SANITY_CHECK → ok`，最终 `DONE`。
+注：NL 版里 LLM 常默认较粗网格（32×32），会**额外**触发已有的高斯空间分辨率检查
+（`gaussian_underresolved`），于是一次修复同时把 `resolution` 和 `dt` 都补上——空间与时间分辨率一起解决。
