@@ -147,3 +147,87 @@ python demo/flow_demo.py --yes \
 判定"修正成功"：轨迹出现 `SANITY_REPAIR` 且随后 `SANITY_CHECK → ok`，最终 `DONE`。
 注：NL 版里 LLM 常默认较粗网格（32×32），会**额外**触发已有的高斯空间分辨率检查
 （`gaussian_underresolved`），于是一次修复同时把 `resolution` 和 `dt` 都补上——空间与时间分辨率一起解决。
+
+---
+
+## L1 · R4 内嵌小块分辨率（每块跨几个网格）
+
+**错在哪**：0.1m 方板正中嵌一个 0.01m 见方的铜芯片（多材料 gmsh 后端），网格却只用 10×10——
+单元尺寸 0.01m，芯片每边只跨 `0.01/0.01 = 1` 个网格，低于警告阈值 2。这么粗的网格几乎
+"吃"不下这个小块：形状被网格量化、内部温度场与材料反差都不可信。
+SANITY_CHECK 的 `region_underresolved` 应报 `warning`。
+
+**预期修正**：R4 反解出建议分辨率——让最小内嵌块每轴至少跨 4 个网格：
+`res = ceil(0.1×4/0.01) = 40 → [40,40]`。SANITY_REPAIR 直接采纳，复检通过后 RUN（gmsh 重新划网格）收敛 → DONE。修网格不修 box（box 是用户的物理几何）。
+
+### DSL JSON 样例
+
+文件：[`L1_region_resolution_error.json`](L1_region_resolution_error.json)（0.1m 方板，基体 + 0.01m 铜芯片内嵌，`resolution=[10,10]`，gmsh 后端）
+
+```bash
+# 只看检测（不需 LLM/MFEM/gmsh）
+python demo/flow_demo.py --sanity-only demo/faulty/L1_region_resolution_error.json
+# 完整闭环：检测 → 修复 → gmsh 重划 → 重跑 → DONE（需 .env + MFEM + gmsh）
+python demo/flow_demo.py --yes demo/faulty/L1_region_resolution_error.json
+```
+
+### NL 样例
+
+把同一个"小块 + 粗网格"错误写进自然语言（PARSE 产出内嵌区域 + 粗网格，随后被 SANITY 捕获）：
+
+```bash
+python demo/flow_demo.py --yes \
+  "二维0.1×0.1米方板，基体材料导热系数1 W/(m·K)，正中央嵌一个0.01米见方的铜块（导热系数400，x和y都从0.045到0.055米），网格用较粗的10×10，左边固定100摄氏度，右边固定0摄氏度，上下绝热，求稳态温度分布"
+```
+
+### 预期闭环轨迹（DSL 完整闭环）
+
+```
+1. SANITY_CHECK → errors=0 warnings=1 suggestions=0   # region_underresolved 被检出
+2. SANITY_REPAIR #1 → [('domain.mesh.resolution', [40, 40])]   # 每块≥4网格的建议分辨率
+3. SANITY_CONFIRM → True
+4. SANITY_CHECK → ok                                  # 复检通过
+5. RUN → phase=done converged=True                    # gmsh 重划网格后重跑
+6. PHYS_CHECK → ok=True []
+7. DONE ✅
+```
+
+判定"修正成功"：轨迹出现 `SANITY_REPAIR` 且随后 `SANITY_CHECK → ok`，最终 `DONE`；
+`workspace/flow_out/healed.json` 里 `resolution` 已让最小内嵌块每轴 ≥4 网格。
+注：R4 需 gmsh 后端（多材料）；若本机无 gmsh，`--sanity-only` 仍可验证检测。
+
+---
+
+## 3D / 路径复杂样例（同一套规则，复杂几何 / 时变）
+
+前面 R1–R4 用最小 2D 样例演示单条规则；下面是 **3D 与移动路径**的复杂样例，同样"检测 → 修复 → 重跑 → DONE"，
+并借助自适应存帧产出连贯的 3D 动画 / 温度场。均实测跑到 DONE；NL 也实测能解析成对应 3D DSL 并触发规则。
+
+| 文件 | 触发规则 | 场景 | 自愈 |
+| --- | --- | --- | --- |
+| [`L1_3d_path_scan.json`](L1_3d_path_scan.json) | R3 | 3D 钢板，高斯激光沿 U 形路径扫描，`dt=1s`（每步 3.5σ，轨迹起珠） | `dt→0.14s`，22 帧连续扫描 |
+| [`L1_3d_inclusions.json`](L1_3d_inclusions.json) | R4 | 3D 立方体基体内嵌两个 0.02m 铜芯片，粗网格 `[8,8,8]`（每块 1.6 网格） | gmsh 重划 `[20,20,20]` |
+| [`L1_3d_moving_timestep.json`](L1_3d_moving_timestep.json) | R2 | 3D 铜板，又宽又慢的移动热点（σ=0.03、v=0.001），`dt=25s`（Fo=261） | `dt→0.96s`，53 帧 |
+
+R2 这条特意把热点设成**又宽又慢**，让每步位移仅 0.83σ（R3 不触发），孤立出 Fourier 数问题——
+说明 R2（扩散时间精度）与 R3（移动步长）虽同作用于 `dt`，判据彼此独立。
+
+```bash
+# JSON 完整闭环（3D 需时更久，几十秒~几分钟）
+python demo/flow_demo.py --yes demo/faulty/L1_3d_path_scan.json
+python demo/flow_demo.py --yes demo/faulty/L1_3d_inclusions.json
+python demo/flow_demo.py --yes demo/faulty/L1_3d_moving_timestep.json
+```
+
+对应 NL（实测解析为 3D DSL 并触发规则）：
+
+```bash
+# R3 · 3D U 形路径激光扫描
+python demo/flow_demo.py --yes "三维0.1×0.1×0.03米钢板（导热系数50 W/(m·K)，密度7850，比热490），初始温度20摄氏度，一束高斯激光（光斑σ=0.017米，峰值1e8 W/m³）在上表面z=0.027米处沿U形路径扫描：t=0在(0.02,0.02)、t=1到(0.08,0.02)、t=2到(0.08,0.08)、t=3到(0.02,0.08)，做瞬态热仿真，总时长3秒，时间步长1秒"
+
+# R4 · 3D 内嵌铜芯片
+python demo/flow_demo.py --yes "三维0.1米立方体，基体导热系数1 W/(m·K)，内嵌两个0.02米见方的铜芯片（导热系数400），一个占x/y/z从0.02到0.04米、另一个从0.06到0.08米，网格用较粗的8×8×8，左面固定100摄氏度、右面固定0摄氏度，其余绝热，求稳态温度分布"
+
+# R2 · 3D 又宽又慢的移动热点（孤立 Fourier 数问题）
+python demo/flow_demo.py --yes "三维0.1×0.1×0.02米铜板（导热系数400 W/(m·K)，密度8960 kg/m³，比热385 J/(kg·K)），初始温度20摄氏度，一个又宽又慢的高斯热点（σ=0.03米，峰值2e6 W/m³）从坐标(0.03,0.05,0.01)以0.001米每秒沿x方向缓慢移动，做瞬态热仿真，总时长50秒，时间步长25秒"
+```

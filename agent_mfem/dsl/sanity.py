@@ -62,6 +62,12 @@ _MOVE_RATIO_WARN = 3.0  # > 3σ per step: deposits beaded / path aliased
 _MOVE_RATIO_TARGET = 0.5  # target σ-fraction per step when proposing a corrected dt
 
 
+# A small material inclusion (gmsh region box) needs enough cells across its smallest
+# side, or the mesh barely captures it (geometry + interior field unreliable).
+_REGION_MIN_CELLS = 2.0  # below this many cells across the smallest inclusion side → warning
+_REGION_TARGET_CELLS = 4.0  # aim for this many; suggestion below it
+
+
 @dataclass(frozen=True)
 class SanityIssue:
     """One quantitative domain warning/suggestion tied back to a DSL field."""
@@ -118,6 +124,7 @@ def sanity_check(dsl: HeatDSL) -> SanityReport:
     issues.extend(check_material_range(dsl))
     issues.extend(check_transient_time_step(dsl))
     issues.extend(check_moving_source_step(dsl))
+    issues.extend(check_region_resolution(dsl))
     return SanityReport(issues=issues)
 
 
@@ -537,6 +544,86 @@ def _max_source_speed(src: GaussianSource) -> float | None:
                 speeds.append(dist / span)
         return max(speeds) if speeds else None
     return None
+
+
+def check_region_resolution(
+    dsl: HeatDSL,
+    *,
+    min_cells: float = _REGION_MIN_CELLS,
+    target_cells: float = _REGION_TARGET_CELLS,
+) -> list[SanityIssue]:
+    """Check that small material inclusions are resolved by enough mesh cells.
+
+    Multi-material problems (gmsh backend) place inclusion ``box`` blocks inside a matrix.
+    If the mesh is coarse relative to an inclusion's smallest side, the block is barely
+    meshed and its geometry / interior field are unreliable. Metric: cells across the
+    smallest box side. Only regions with a ``box`` are checked — a box-less background
+    region fills the domain and is always resolved. The fix refines the mesh, never the
+    box (the box is the user's geometry).
+    """
+    regions = dsl.physics.regions
+    if not regions:
+        return []
+    cell_sizes = _cell_sizes(dsl)
+    dim = dsl.domain.dim
+
+    worst_i: int | None = None
+    worst_cells: float | None = None
+    for i, r in enumerate(regions):
+        if r.box is None:
+            continue
+        extents = [abs(r.box[dim + k] - r.box[k]) for k in range(dim)]
+        cells = min(extents[k] / cell_sizes[k] for k in range(dim))
+        if worst_cells is None or cells < worst_cells:
+            worst_cells, worst_i = cells, i
+
+    if worst_cells is None or worst_cells >= target_cells:
+        return []
+
+    worst = regions[worst_i]
+    return [
+        SanityIssue(
+            level="warning" if worst_cells < min_cells else "suggestion",
+            code="region_underresolved",
+            field=f"physics.regions.{worst_i}.box",
+            message=(
+                f"Inclusion '{worst.name}' spans only {worst_cells:.1f} cells across its "
+                "smallest side; the mesh barely resolves it, so its shape and interior "
+                "field are unreliable. Refine the mesh (do not enlarge the block)."
+            ),
+            metric="min(box_extent_i / cell_size_i) over inclusion axes",
+            value={
+                "region": worst.name,
+                "cells_across": round(worst_cells, 6),
+                "cell_sizes": [round(h, 12) for h in cell_sizes],
+                "resolution": list(dsl.domain.mesh.resolution),
+            },
+            threshold=f">= {target_cells:g} cells preferred; warning if < {min_cells:g}",
+            suggestion={
+                "field": "domain.mesh.resolution",
+                "value": _suggest_region_resolution(dsl, target_cells),
+                "reason": (
+                    f"use at least {target_cells:g} cells across the smallest inclusion "
+                    "on every axis"
+                ),
+            },
+        )
+    ]
+
+
+def _suggest_region_resolution(dsl: HeatDSL, target_cells: float) -> list[int]:
+    dom = dsl.domain
+    dim = dom.dim
+    suggested = list(dom.mesh.resolution)
+    for r in dsl.physics.regions:
+        if r.box is None:
+            continue
+        for k in range(dim):
+            extent = abs(r.box[dim + k] - r.box[k])
+            if extent > 0:
+                need = ceil(dom.size[k] * target_cells / extent)
+                suggested[k] = max(suggested[k], int(need))
+    return suggested
 
 
 def _max_thermal_diffusivity(dsl: HeatDSL) -> float | None:

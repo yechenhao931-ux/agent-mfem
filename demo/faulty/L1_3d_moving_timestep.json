@@ -1,0 +1,27 @@
+{
+  "problem": { "type": "transient_heat" },
+  "domain": {
+    "dim": 3,
+    "shape": "box",
+    "size": [0.1, 0.1, 0.02],
+    "origin": [0, 0, 0],
+    "mesh": { "element": "hex", "resolution": [20, 20, 6] }
+  },
+  "physics": {
+    "material": { "conductivity": 400.0, "density": 8960.0, "specific_heat": 385.0 },
+    "initial_temperature": 20.0,
+    "source": {
+      "type": "gaussian",
+      "amplitude": 2000000.0,
+      "sigma": 0.03,
+      "center": [0.03, 0.05, 0.01],
+      "velocity": [0.001, 0.0, 0.0]
+    }
+  },
+  "numerics": {
+    "fem": { "order": 1 },
+    "solver": { "type": "cg", "preconditioner": "jacobi", "tol": 1e-8, "max_iter": 1000 },
+    "time": { "t_end": 50.0, "dt": 25.0 }
+  },
+  "output": { "name": "faulty_3d_moving_timestep" }
+}

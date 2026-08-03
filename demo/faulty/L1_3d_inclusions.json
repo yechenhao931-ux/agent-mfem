@@ -1,0 +1,32 @@
+{
+  "problem": { "type": "steady_heat" },
+  "domain": {
+    "dim": 3,
+    "shape": "box",
+    "size": [0.1, 0.1, 0.1],
+    "origin": [0, 0, 0],
+    "mesh": {
+      "element": "hex",
+      "resolution": [8, 8, 8],
+      "backend": "gmsh",
+      "geometry": "generate",
+      "msh_file": "mesh_incl3d.msh"
+    }
+  },
+  "physics": {
+    "regions": [
+      { "name": "matrix", "conductivity": 1.0 },
+      { "name": "chip_a", "box": [0.02, 0.02, 0.02, 0.04, 0.04, 0.04], "conductivity": 400.0 },
+      { "name": "chip_b", "box": [0.06, 0.06, 0.06, 0.08, 0.08, 0.08], "conductivity": 400.0 }
+    ],
+    "boundary": {
+      "left":  { "type": "dirichlet", "temperature": 100.0 },
+      "right": { "type": "dirichlet", "temperature": 0.0 }
+    }
+  },
+  "numerics": {
+    "fem": { "order": 1 },
+    "solver": { "type": "cg", "preconditioner": "jacobi", "tol": 1e-8, "max_iter": 1000 }
+  },
+  "output": { "name": "faulty_3d_inclusions" }
+}

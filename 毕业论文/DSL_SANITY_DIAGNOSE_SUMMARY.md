@@ -422,6 +422,61 @@ python demo/flow_demo.py --yes demo/faulty/L1_moving_source_step_error.json
 中等 suggestion、静态源跳过、path 取最快段、建议 dt 命中 0.5σ/步),运行
 `python -m unittest tests.test_sanity`。
 
+#### 内嵌小块分辨率 (R4)
+
+实现函数: `check_region_resolution(dsl)`
+
+定位: 多材料(gmsh 后端)把内嵌 `box` 小块放进基体。若网格相对小块过粗,块几乎"吃"不进网格——
+形状被量化、内部温度场与材料反差都不可信。这是**分区几何的空间分辨率**检查。
+
+适用条件:
+
+- 仅多材料(`physics.regions` 非空,即 gmsh 后端)
+- 只查带 `box` 的内嵌块;不带 box 的背景基体填满全域,恒被解析,跳过
+- 网格尺寸沿用 `domain.size/resolution`(gmsh 视作密度提示,与各向异性/高斯检查一致)
+
+核心指标:
+
+```text
+cells_across = min over 各轴 ( box_extent_i / cell_size_i )     # 最小块沿最细方向跨几个网格
+```
+
+取所有内嵌块里 `cells_across` 最小的那个(最难解析处)判级。
+
+| code | level | 触发条件 | 受疑字段 | 建议修改字段 | 当前建议 |
+| --- | --- | --- | --- | --- | --- |
+| `region_underresolved` | `suggestion` | `2 ≤ cells_across < 4` | `physics.regions.{i}.box` | `domain.mesh.resolution` | 反解 `res_k = ceil(L_k·4/extent_k)`,每块每轴 ≥4 网格 |
+| `region_underresolved` | `warning` | `cells_across < 2` | `physics.regions.{i}.box` | `domain.mesh.resolution` | 同上 |
+
+建议分辨率取法(只加密、不降低现有):
+
+```text
+res_k = max( 现有 res_k, max over 各内嵌块 ceil(size_k · target_cells / box_extent_k) )
+```
+
+关键设计判断:
+
+- **修网格不修 box**: box 是用户的物理几何,不能为过检查而缩放(与 R1/R3 同源)。issue 的受疑字段是最小块的 `box`,建议字段是 `domain.mesh.resolution`。
+- **只针对小块**: 拼满式大分区(如上下分层各占半域)`cells_across` 很大,不会误报;仅真正的小内嵌块触发。
+- **与高斯空间检查同族**: 都是"特征尺寸 / 网格尺寸"的分辨率判据,建议都落在 `domain.mesh.resolution`。
+
+可复现用例(通过 `demo/flow_demo.py`):
+
+```bash
+# 只跑 SANITY_CHECK 看 R4 触发(不需 LLM/MFEM/gmsh)
+python demo/flow_demo.py --sanity-only demo/faulty/L1_region_resolution_error.json
+#   → ⚠ warning  region_underresolved  [physics.regions.1.box]
+#     Inclusion 'chip' spans only 1.0 cells across its smallest side ...
+
+# 完整闭环(需 .env + MFEM + gmsh): 检测 → 修复 → gmsh 重划 → 重跑 → DONE
+python demo/flow_demo.py --yes demo/faulty/L1_region_resolution_error.json
+#   轨迹: SANITY_CHECK(warnings=1) → SANITY_REPAIR(resolution=[40,40]) → SANITY_CHECK(ok) → RUN → DONE ✅
+```
+
+自动化单测: `tests/test_sanity.py::RegionResolutionTest`(良分辨无告警、1 网格小块 warning、
+中等 suggestion、单材料跳过、拼满式大块不误报、建议分辨率命中 ≥4 网格),运行
+`python -m unittest tests.test_sanity`。
+
 ### 2.3 SANITY_REPAIR 机制
 
 当存在 `warning/error` 且允许 LLM 参与时，Flow 会把 sanity issue 包装为一个 `Diagnosis`:
@@ -607,7 +662,7 @@ solver 四字段指:
 | --- | --- |
 | DSL | 稳态/瞬态、2D/3D、单材料、多材料、常数/高斯热源、Dirichlet/Neumann/Convection、builtin/gmsh |
 | 硬校验 | 类型、值域、维度、后端、region tiling、边界适定性、瞬态必填、高斯热源约束 |
-| SANITY_CHECK | 网格各向异性检查、弱 solver 风险检查、高斯热源网格分辨率检查、材料参数量程检查 (R1)、瞬态时间步精度/Fourier 数检查 (R2)、移动热源步长检查 (R3)，带自动 resolution/solver/dt 建议 |
+| SANITY_CHECK | 网格各向异性检查、弱 solver 风险检查、高斯热源网格分辨率检查、材料参数量程检查 (R1)、瞬态时间步精度/Fourier 数检查 (R2)、移动热源步长检查 (R3)、内嵌小块分辨率检查 (R4)，带自动 resolution/solver/dt 建议 |
 | PHYS_CHECK | 收敛、非有限值、无源导热最大值原理、温度爆炸 |
 | DIAGNOSE | compile error、timeout、crash、not_converged、nan、out_of_bounds |
 | REPAIR | 白名单路径补丁、schema 重校验、用户确认、修复后重新进入 sanity/run |
@@ -616,7 +671,7 @@ solver 四字段指:
 
 | 模块 | 缺口 |
 | --- | --- |
-| SANITY_CHECK | 缺少 Biot 数、region 小块分辨率等检查（材料参数量程 R1、时间步精度/Fourier 数 R2、移动热源步长 R3 已补） |
+| SANITY_CHECK | 缺少 Biot 数（对流边界）等检查（材料参数量程 R1、时间步精度/Fourier 数 R2、移动热源步长 R3、内嵌小块分辨率 R4 已补） |
 | DIAGNOSE | crash 目前较粗，只映射到边界和 solver，尚未细分 gmsh 读网格失败、attribute 不匹配、内存/文件缺失等 |
 | PHYS_CHECK | 尚未做能量守恒、边界通量平衡、热源功率积分、瞬态单调性/稳态极限等热仿真专用检查 |
 | REPAIR | 当前修复依赖 LLM；规则侧没有直接 deterministic patch 策略 |

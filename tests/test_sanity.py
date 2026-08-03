@@ -338,6 +338,86 @@ class MovingSourceStepTest(unittest.TestCase):
         self.assertAlmostEqual(issue.suggestion["value"], 0.5 * 0.005 / 0.02, places=6)
 
 
+def _inclusion_dsl(*, resolution: list[int], box: list[float]) -> HeatDSL:
+    # a single small inclusion 'chip' inside a box-less 'matrix' background (gmsh)
+    return HeatDSL.from_dict(
+        {
+            "problem": {"type": "steady_heat"},
+            "domain": {
+                "dim": 2,
+                "shape": "rectangle",
+                "size": [0.1, 0.1],
+                "mesh": {
+                    "element": "quad",
+                    "resolution": resolution,
+                    "backend": "gmsh",
+                    "geometry": "generate",
+                },
+            },
+            "physics": {
+                "regions": [
+                    {"name": "matrix", "conductivity": 1.0},
+                    {"name": "chip", "box": box, "conductivity": 400.0},
+                ],
+                "boundary": {
+                    "left": {"type": "dirichlet", "temperature": 100.0},
+                    "right": {"type": "dirichlet", "temperature": 0.0},
+                },
+            },
+            "numerics": {"solver": {}},
+        }
+    )
+
+
+# a 0.01 m square inclusion centered in the 0.1 m domain
+_CHIP_BOX = [0.045, 0.045, 0.055, 0.055]
+
+
+class RegionResolutionTest(unittest.TestCase):
+    def test_well_resolved_inclusion_has_no_issue(self) -> None:
+        # res 40 → cell 0.0025 → 0.01/0.0025 = 4 cells across → ok
+        report = sanity_check(_inclusion_dsl(resolution=[40, 40], box=_CHIP_BOX))
+
+        self.assertNotIn("region_underresolved", {i.code for i in report.issues})
+
+    def test_tiny_inclusion_warns(self) -> None:
+        # res 10 → cell 0.01 → 0.01/0.01 = 1 cell across the 0.01 m chip → warning
+        report = sanity_check(_inclusion_dsl(resolution=[10, 10], box=_CHIP_BOX))
+
+        issue = _by_code(report, "region_underresolved")
+        self.assertEqual(issue.level, "warning")
+        self.assertEqual(issue.field, "physics.regions.1.box")
+        self.assertEqual(issue.value["region"], "chip")
+        self.assertLess(issue.value["cells_across"], 2.0)
+        # fix refines the mesh, on both axes
+        self.assertEqual(issue.suggestion["field"], "domain.mesh.resolution")
+        self.assertTrue(all(v > 10 for v in issue.suggestion["value"]))
+
+    def test_moderately_resolved_inclusion_is_suggestion(self) -> None:
+        # res 30 → cell 0.00333 → 0.01/0.00333 = 3 cells across (2<=c<4) → suggestion
+        report = sanity_check(_inclusion_dsl(resolution=[30, 30], box=_CHIP_BOX))
+
+        self.assertEqual(_by_code(report, "region_underresolved").level, "suggestion")
+
+    def test_single_material_has_no_region_issue(self) -> None:
+        report = sanity_check(_single_material_dsl({"conductivity": 50.0}))
+
+        self.assertNotIn("region_underresolved", {i.code for i in report.issues})
+
+    def test_tiled_large_regions_have_no_issue(self) -> None:
+        # steel/copper half-domain blocks are large → many cells across → ok
+        report = sanity_check(_two_region_dsl(steel_conductivity=16.0))
+
+        self.assertNotIn("region_underresolved", {i.code for i in report.issues})
+
+    def test_suggested_resolution_meets_target_cells(self) -> None:
+        # target 4 cells across 0.01 m in a 0.1 m domain → ceil(0.1*4/0.01) = 40
+        report = sanity_check(_inclusion_dsl(resolution=[10, 10], box=_CHIP_BOX))
+
+        suggested = _by_code(report, "region_underresolved").suggestion["value"]
+        self.assertEqual(suggested, [40, 40])
+
+
 class SanityCheckTest(unittest.TestCase):
     def test_balanced_mesh_has_no_anisotropy_issue(self) -> None:
         report = sanity_check(_steady_dsl(resolution=[20, 20]))
