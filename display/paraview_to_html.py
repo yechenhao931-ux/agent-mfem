@@ -5,9 +5,13 @@ from __future__ import annotations
 
 import argparse
 import base64
+import hashlib
 import json
 import math
+import multiprocessing
+import os
 import sys
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Sequence
@@ -74,6 +78,15 @@ _MIN_PLAYBACK_FRAMES = 2
 _QUANT_MAX = 65534
 _QUANT_NAN = 65535
 
+# Reading a frame is pure CPU (XML parse plus ASCII-to-float), so frames are read in parallel
+# processes. A worker peaks at roughly this multiple of the on-disk frame size, because the XML
+# text and the parsed arrays are live at the same time; the pool is sized to stay inside a slice
+# of RAM so large cases do not swap. Below _PARALLEL_MIN_BYTES of input, starting processes costs
+# more than the parse it saves.
+_WORKER_BYTES_PER_INPUT_BYTE = 7
+_WORKER_MEMORY_FRACTION = 0.25
+_PARALLEL_MIN_BYTES = 64 * 1024**2
+
 
 def generate_html(
     input_path: str | Path,
@@ -87,8 +100,13 @@ def generate_html(
     show_edges: bool = False,
     show_axes: bool = True,
     max_triangles: int | None = 300_000,
+    workers: int | None = None,
 ) -> Path:
-    """Read MFEM ParaView output and write a self-contained HTML viewer."""
+    """Read MFEM ParaView output and write a self-contained HTML viewer.
+
+    ``workers`` sets how many processes read frames concurrently; ``None`` picks a count that
+    fits the machine's cores and memory, and ``1`` keeps everything in this process.
+    """
 
     input_path = Path(input_path).expanduser().resolve()
     output_path = Path(output_path).expanduser().resolve()
@@ -112,38 +130,35 @@ def generate_html(
     global_max = -math.inf
     shared_geometry = True
 
-    for ref in selected_frames:
-        is_first = ref == selected_frames[0]
-        frame = first_frame if is_first else read_frame(ref)
-        if is_first or _same_mesh_frame(first_frame, frame):
-            geometry = base_geometry
-            same_geometry = True
-        else:
-            geometry = _build_render_geometry(frame, max_triangles=max_triangles)
-            same_geometry = _same_geometry(base_geometry, geometry)
-        if not same_geometry:
+    work = {
+        "field_name": field_name,
+        "base_geometry": base_geometry,
+        "mesh_fingerprint": _mesh_fingerprint(first_frame),
+        "max_triangles": max_triangles,
+        "precision": precision,
+    }
+    results = _read_frame_values(selected_frames, first_frame, work, workers=workers)
+
+    for ref, result in zip(selected_frames, results):
+        if result.geometry is not None:
             shared_geometry = False
-        values = _point_values_for_geometry(frame, field_name, geometry)
-        finite = values[np.isfinite(values)]
-        frame_min = float(finite.min()) if finite.size else None
-        frame_max = float(finite.max()) if finite.size else None
-        if frame_min is not None:
-            global_min = min(global_min, frame_min)
-        if frame_max is not None:
-            global_max = max(global_max, frame_max)
+        if result.minimum is not None:
+            global_min = min(global_min, result.minimum)
+        if result.maximum is not None:
+            global_max = max(global_max, result.maximum)
 
         item: dict[str, object] = {
             "index": ref.index,
             "time": ref.time,
             "cycle": ref.cycle,
             "path": str(ref.path),
-            "min": _clean_float(frame_min, precision),
-            "max": _clean_float(frame_max, precision),
+            "min": _clean_float(result.minimum, precision),
+            "max": _clean_float(result.maximum, precision),
         }
-        if not same_geometry:
-            item["geometry"] = _geometry_payload(geometry, precision)
+        if result.geometry is not None:
+            item["geometry"] = result.geometry
         frame_payloads.append(item)
-        frame_values.append(values.astype(np.float32, copy=False))
+        frame_values.append(result.values)
 
     if not math.isfinite(global_min) or not math.isfinite(global_max):
         global_min = 0.0
@@ -176,6 +191,117 @@ def generate_html(
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(html, encoding="utf-8")
     return output_path
+
+
+@dataclass
+class _FrameResult:
+    """What one worker returns for one frame."""
+
+    geometry: dict[str, object] | None
+    values: np.ndarray
+    minimum: float | None
+    maximum: float | None
+
+
+def _frame_result(
+    frame: MeshFrame,
+    *,
+    field_name: str,
+    base_geometry: RenderGeometry,
+    mesh_fingerprint: tuple[object, ...],
+    max_triangles: int | None,
+    precision: int,
+) -> _FrameResult:
+    """One frame's render values, plus a geometry payload when its mesh differs from the base."""
+    if _mesh_fingerprint(frame) == mesh_fingerprint:
+        geometry = base_geometry
+        payload = None
+    else:
+        geometry = _build_render_geometry(frame, max_triangles=max_triangles)
+        payload = (
+            None if _same_geometry(base_geometry, geometry) else _geometry_payload(geometry, precision)
+        )
+    values = _point_values_for_geometry(frame, field_name, geometry)
+    # Range comes off the full-precision values; only the payload copy is narrowed to float32.
+    finite = values[np.isfinite(values)]
+    return _FrameResult(
+        geometry=payload,
+        values=values.astype(np.float32, copy=False),
+        minimum=float(finite.min()) if finite.size else None,
+        maximum=float(finite.max()) if finite.size else None,
+    )
+
+
+# Set once per worker process so each frame task ships only its own FrameRef.
+_WORKER_WORK: dict[str, object] = {}
+
+
+def _init_frame_worker(work: dict[str, object]) -> None:
+    _WORKER_WORK.clear()
+    _WORKER_WORK.update(work)
+
+
+def _frame_worker_task(ref: FrameRef) -> _FrameResult:
+    return _frame_result(read_frame(ref), **_WORKER_WORK)  # type: ignore[arg-type]
+
+
+def _read_frame_values(
+    refs: Sequence[FrameRef],
+    first_frame: MeshFrame,
+    work: dict[str, object],
+    *,
+    workers: int | None,
+) -> list[_FrameResult]:
+    """Read every selected frame, in order, using a process pool when it pays off."""
+    resolved = _resolve_workers(workers, len(refs), _frame_bytes(refs[0]))
+    if resolved <= 1:
+        return [
+            _frame_result(first_frame if index == 0 else read_frame(ref), **work)  # type: ignore[arg-type]
+            for index, ref in enumerate(refs)
+        ]
+
+    # The first frame is already parsed for the base geometry, so only the rest is farmed out.
+    head = _frame_result(first_frame, **work)  # type: ignore[arg-type]
+    with ProcessPoolExecutor(
+        max_workers=resolved,
+        mp_context=_pool_context(),
+        initializer=_init_frame_worker,
+        initargs=(work,),
+    ) as pool:
+        tail = list(pool.map(_frame_worker_task, refs[1:], chunksize=1))
+    return [head, *tail]
+
+
+def _pool_context() -> multiprocessing.context.BaseContext:
+    """Prefer fork: it skips re-importing the caller's module in every child."""
+    methods = multiprocessing.get_all_start_methods()
+    return multiprocessing.get_context("fork" if "fork" in methods else "spawn")
+
+
+def _resolve_workers(workers: int | None, frame_count: int, frame_bytes: int) -> int:
+    if workers is not None:
+        return max(1, workers)
+    if frame_count < 2 or frame_bytes * frame_count < _PARALLEL_MIN_BYTES:
+        return 1
+    memory_budget = int(_total_memory() * _WORKER_MEMORY_FRACTION)
+    per_worker = max(frame_bytes * _WORKER_BYTES_PER_INPUT_BYTE, 1)
+    return max(1, min(frame_count - 1, os.cpu_count() or 1, memory_budget // per_worker))
+
+
+def _total_memory() -> int:
+    try:
+        return os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
+    except (AttributeError, ValueError, OSError):
+        return 8 * 1024**3
+
+
+def _frame_bytes(ref: FrameRef) -> int:
+    """On-disk size of one frame, including the pieces a .pvtu collects."""
+    if ref.path.suffix.lower() == ".pvtu":
+        pieces = sum(piece.stat().st_size for piece in ref.path.parent.glob("*.vtu"))
+        if pieces:
+            return pieces
+    return ref.path.stat().st_size
 
 
 def _select_frames(frames: Sequence[FrameRef], *, stride: int, max_frames: int | None) -> list[FrameRef]:
@@ -309,15 +435,19 @@ def _same_geometry(a: RenderGeometry, b: RenderGeometry) -> bool:
     )
 
 
-def _same_mesh_frame(a: MeshFrame, b: MeshFrame) -> bool:
-    return (
-        a.dimension == b.dimension
-        and a.points.shape == b.points.shape
-        and np.array_equal(a.points, b.points)
-        and np.array_equal(a.cells.connectivity, b.cells.connectivity)
-        and np.array_equal(a.cells.offsets, b.cells.offsets)
-        and np.array_equal(a.cells.types, b.cells.types)
-    )
+def _mesh_fingerprint(frame: MeshFrame) -> tuple[object, ...]:
+    """Identify a mesh by digest instead of by array comparison.
+
+    Frames are read in worker processes that never see the reference frame, so mesh identity
+    travels as a hash of the point and cell arrays rather than as the arrays themselves.
+    """
+    digest = hashlib.blake2b(digest_size=16)
+    shapes: list[tuple[int, ...]] = []
+    for array in (frame.points, frame.cells.connectivity, frame.cells.offsets, frame.cells.types):
+        contiguous = np.ascontiguousarray(array)
+        shapes.append(contiguous.shape)
+        digest.update(contiguous.view(np.uint8).reshape(-1).data)
+    return (tuple(shapes), digest.digest())
 
 
 def _geometry_payload(geometry: RenderGeometry, precision: int) -> dict[str, object]:
@@ -425,6 +555,13 @@ def build_arg_parser() -> argparse.ArgumentParser:
         default=300_000,
         help="Maximum triangles embedded in HTML for large meshes. Use 0 to keep the full surface.",
     )
+    parser.add_argument(
+        "--workers",
+        type=int,
+        default=None,
+        help="Processes used to read frames. Defaults to what the machine's cores and memory allow; "
+        "1 reads serially.",
+    )
     return parser
 
 
@@ -445,6 +582,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             show_edges=args.show_edges,
             show_axes=not args.hide_axes,
             max_triangles=args.max_triangles if args.max_triangles > 0 else None,
+            workers=args.workers,
         )
     except ViewerError as exc:
         print(f"error: {exc}", file=sys.stderr)

@@ -214,7 +214,7 @@ def _make_viewer(dsl, workdir: Path, *, title: str) -> None:
     try:
         from display.paraview_to_html import generate_html
 
-        generate_html(result_dir, html, title=title or dsl.output.name)
+        generate_html(result_dir, html, title=title or dsl.output.name, workers = None)
         print(f"  可视化   → {html.relative_to(ROOT)}  (用浏览器打开)")
     except Exception as e:  # noqa: BLE001 — 仿真已成功, 出图失败不该让 demo 崩
         print(f"  可视化   → 生成失败: {e}")

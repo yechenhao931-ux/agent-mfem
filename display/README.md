@@ -19,6 +19,13 @@ python3 display/paraview_to_html.py results/my_case -o result.html
 Then open `result.html` in a browser. The HTML file embeds the mesh and field
 data, so it does not need Python after generation.
 
+Large transient cases are read with several processes at once. The default worker
+count follows the machine's cores and free memory; override it if needed:
+
+```bash
+python3 display/paraview_to_html.py results/my_case -o result.html --workers 4
+```
+
 List frames and fields:
 
 ```bash
