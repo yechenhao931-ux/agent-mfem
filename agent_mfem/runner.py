@@ -81,7 +81,7 @@ def compile_cpp(cpp: Path, *, mfem: Path | None = None) -> tuple[bool, str, Path
     return ok, proc.stderr, (binary if ok else None)
 
 
-def run_binary(binary: Path, *, cwd: Path | None = None, timeout: float = 120) -> dict:
+def run_binary(binary: Path, *, cwd: Path | None = None, timeout: float = 1200) -> dict:
     """Execute a binary with a timeout; capture stdout/stderr/exit. cwd defaults
     to the binary's dir (the generated C++ loads its .msh by relative path)."""
     binary = Path(binary).resolve()  # absolute: cwd may differ from the binary's dir
@@ -112,7 +112,7 @@ def run_binary(binary: Path, *, cwd: Path | None = None, timeout: float = 120) -
 
 
 def compile_and_run(
-    cpp: Path, *, mfem: Path | None = None, cwd: Path | None = None, timeout: float = 120
+    cpp: Path, *, mfem: Path | None = None, cwd: Path | None = None, timeout: float = 1200
 ) -> RunReport:
     """Compile then run a rendered .cpp into a single structured RunReport."""
     ok_c, clog, binary = compile_cpp(cpp, mfem=mfem)
@@ -140,7 +140,7 @@ def probe_dsl(
     workdir: str | Path,
     *,
     name: str = "probe",
-    timeout: float = 120,
+    timeout: float = 1200,
     mfem: Path | None = None,
 ) -> RunReport:
     """RENDER + MESH + COMPILE + RUN a DSL end to end — the flow's runner node.

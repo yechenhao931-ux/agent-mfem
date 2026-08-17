@@ -14,19 +14,24 @@ prepended later as another node).
 
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 from typing import Any
+
+from pydantic import ValidationError
 
 from agent_mfem import diagnose as diag_mod
 from agent_mfem import runner
 from agent_mfem.agent import console_ask, parse_intent
 from agent_mfem.agent.diagnoser import refine_diagnosis
-from agent_mfem.agent.dsl_fixer import repair
+from agent_mfem.agent.dsl_fixer import RepairResult, apply_patch, repair
 from agent_mfem.dsl.geo import build_geo
 from agent_mfem.dsl.sanity import sanity_check
+from agent_mfem.dsl.schema import HeatDSL
 from agent_mfem.flow.flow import END, Flow
 from agent_mfem.flow.node import FnNode
+from agent_mfem.repair import propose_ladder_patch, propose_sanity_patch
 
 
 def _geo_text(dsl: Any, workdir: Any) -> str | None:
@@ -49,6 +54,33 @@ def _geo_text(dsl: Any, workdir: Any) -> str | None:
         return build_geo(dsl)
     except Exception:  # noqa: BLE001 — geo is optional context, never block diagnosis
         return None
+
+
+def _dsl_signature(dsl: Any) -> str:
+    """Stable hash of a DSL state, used to detect repair oscillation."""
+    return hashlib.sha1(
+        json.dumps(dsl.normalized(), sort_keys=True, ensure_ascii=False).encode()
+    ).hexdigest()
+
+
+def _apply_proposal(dsl: Any, prop: Any, whitelist: list[str]) -> RepairResult | None:
+    """Apply a tier D/H proposal through the *same* guards as the LLM path.
+
+    Reuses `apply_patch` (whitelist + atomic apply) and `HeatDSL.from_dict`
+    (schema re-validation), so the cheap deterministic tiers are not the loose
+    ones. Returns None if the proposal does not survive the guards, which is the
+    signal to fall through to the next tier.
+    """
+    patched, problems = apply_patch(dsl.normalized(), prop.changes, whitelist)
+    if problems:
+        return None
+    try:
+        dsl2 = HeatDSL.from_dict(patched)
+    except ValidationError:
+        return None
+    return RepairResult(
+        dsl=dsl2, changes=prop.changes, rationale=prop.rationale, rounds=0
+    )
 
 
 # --- nodes (thin adapters over the mechanism layer) -------------------------
@@ -81,6 +113,14 @@ async def _sanity_check(state: dict[str, Any]) -> dict[str, Any]:
     report = sanity_check(state["dsl"])
     state["sanity"] = report
     state.setdefault("sanity_history", []).append(report)
+    # Oscillation guard: revisiting a DSL state we already checked means the
+    # repair tiers are cycling rather than converging (FLOW.md §3.5.3).
+    sig = _dsl_signature(state["dsl"])
+    seen = state.setdefault("sanity_signatures", [])
+    state["sanity_oscillating"] = sig in seen
+    seen.append(sig)
+    if state["sanity_oscillating"]:
+        state["trace"].append("SANITY_CHECK → 震荡(DSL 状态重复), 停止修复")
     counts = {
         "error": sum(i.level == "error" for i in report.issues),
         "warning": sum(i.level == "warning" for i in report.issues),
@@ -97,15 +137,41 @@ async def _sanity_check(state: dict[str, Any]) -> dict[str, Any]:
 
 
 async def _sanity_repair(state: dict[str, Any]) -> dict[str, Any]:
-    """SANITY_REPAIR: ask the LLM for a targeted pre-run DSL improvement."""
+    """SANITY_REPAIR: adopt the checkers' own corrected values, else ask the LLM.
+
+    Tier D first: every sanity check but R1 already computed the fixed value, so
+    the common case needs no LLM at all. Issues that deliberately withhold a value
+    (`material_out_of_range` — the right property is the user's knowledge) fall
+    through to tier L, and to tier U when no LLM is configured.
+    """
     state["sanity_attempts"] = state.get("sanity_attempts", 0) + 1
     dg = _sanity_diagnosis(state["sanity"])
     state["sanity_diagnosis"] = dg
-    res = await repair(state["llm"], state["dsl"], dg)
+    policy = state.get("repair_policy", "full")
+
+    res: RepairResult | None = None
+    tier = "L"
+    if policy != "llm_only":
+        prop = propose_sanity_patch(state["sanity"])
+        if prop is not None:
+            res = _apply_proposal(state["dsl"], prop, dg.suspect_fields)
+            if res is not None:
+                tier = "D"
+    if res is None:
+        if state.get("llm") is None or policy == "deterministic_only":
+            tier = "U"
+            res = RepairResult(
+                None, [], "", error="无确定性修复可用(需用户提供物理量或启用 LLM)"
+            )
+        else:
+            res = await repair(state["llm"], state["dsl"], dg)
+
     state["sanity_repair"] = res
+    state["sanity_tier"] = tier
     state["trace"].append(
-        f"SANITY_REPAIR #{state['sanity_attempts']} → {res.changes}"
-        if res.dsl else f"SANITY_REPAIR #{state['sanity_attempts']} → 失败: {res.error}"
+        f"SANITY_REPAIR #{state['sanity_attempts']} [{tier}] → {res.changes}"
+        if res.dsl
+        else f"SANITY_REPAIR #{state['sanity_attempts']} [{tier}] → 失败: {res.error}"
     )
     return state
 
@@ -127,7 +193,7 @@ async def _sanity_confirm(state: dict[str, Any]) -> dict[str, Any]:
 async def _run(state: dict[str, Any]) -> dict[str, Any]:
     rep = runner.probe_dsl(
         state["dsl"], state["workdir"],
-        name=state.get("name", "probe"), timeout=state.get("timeout", 120),
+        name=state.get("name", "probe"), timeout=state.get("timeout", 1200),
     )
     state["report"] = rep
     state["trace"].append(f"RUN → phase={rep.phase}"
@@ -164,14 +230,44 @@ async def _diagnose(state: dict[str, Any]) -> dict[str, Any]:
 
 
 async def _repair(state: dict[str, Any]) -> dict[str, Any]:
+    """REPAIR: climb the deterministic escalation ladder, else ask the LLM.
+
+    Solver failures (`not_converged` / `timeout`) have a well-established order of
+    remedies, so tier H handles them without an LLM. Classes that need a physical
+    judgement call (`nan` / `out_of_bounds` / `crash`) have no ladder and fall
+    through to tier L. The consumed-rung map lives in `state` so re-entry advances.
+    """
     state["attempts"] = state.get("attempts", 0) + 1
     state["dsl_history"].append(state["dsl"])
-    res = await repair(state["llm"], state["dsl"], state["diagnosis"])
+    dg = state["diagnosis"]
+    policy = state.get("repair_policy", "full")
+
+    res: RepairResult | None = None
+    tier = "L"
+    if policy != "llm_only":
+        consumed = state.setdefault("ladder", {})
+        prop = propose_ladder_patch(dg.klass, state["dsl"], consumed)
+        if prop is not None:
+            res = _apply_proposal(state["dsl"], prop, dg.suspect_fields)
+            if res is not None:
+                tier = "H"
+                state["ladder_step"] = prop.ladder_step
+    if res is None:
+        if state.get("llm") is None or policy == "deterministic_only":
+            tier = "U"
+            res = RepairResult(None, [], "", error="确定性阶梯已用尽且未配置 LLM")
+        else:
+            res = await repair(state["llm"], state["dsl"], dg)
+
     state["repair"] = res
+    state["repair_tier"] = tier
     if res.dsl is not None:
         state["dsl"] = res.dsl
+    step = f" [{tier}:{state['ladder_step']}]" if tier == "H" else f" [{tier}]"
     state["trace"].append(
-        f"REPAIR #{state['attempts']} → {res.changes}" if res.dsl else f"REPAIR #{state['attempts']} → 失败: {res.error}"
+        f"REPAIR #{state['attempts']}{step} → {res.changes}"
+        if res.dsl
+        else f"REPAIR #{state['attempts']}{step} → 失败: {res.error}"
     )
     return state
 
@@ -237,11 +333,19 @@ def _sanity_actionable_issues(s: dict) -> list:
 
 
 def _needs_sanity_review(s: dict) -> bool:
-    return (
-        s.get("llm") is not None
-        and bool(_sanity_actionable_issues(s))
-        and s.get("sanity_attempts", 0) < s.get("max_sanity_attempts", 1)
-    )
+    """Enter SANITY_REPAIR when there is an actionable issue and budget left.
+
+    Unlike before, an LLM is not required: the deterministic tier can fix most
+    sanity issues on its own, so a run without credentials still self-heals.
+    """
+    if not _sanity_actionable_issues(s) or s.get("sanity_oscillating"):
+        return False
+    if s.get("sanity_attempts", 0) >= s.get("max_sanity_attempts", 3):
+        return False
+    policy = s.get("repair_policy", "full")
+    if policy != "llm_only" and propose_sanity_patch(s["sanity"]) is not None:
+        return True
+    return s.get("llm") is not None and policy != "deterministic_only"
 
 
 def _sanity_has_errors(s: dict) -> bool:
@@ -366,10 +470,11 @@ async def run_repair_loop(
     ask_sanity_confirm: Any = None,
     max_attempts: int = 5,
     name: str = "probe",
-    timeout: float = 120,
+    timeout: float = 1200,
     llm_diagnose: bool = False,
     enable_sanity: bool = True,
-    max_sanity_attempts: int = 1,
+    max_sanity_attempts: int = 3,
+    repair_policy: str = "full",
 ) -> dict[str, Any]:
     """Drive the closed loop from a built DSL until DONE or HALT.
 
@@ -383,6 +488,7 @@ async def run_repair_loop(
         "llm_diagnose": llm_diagnose,
         "enable_sanity": enable_sanity,
         "max_sanity_attempts": max_sanity_attempts,
+        "repair_policy": repair_policy,
         "attempts": 0, "trace": [], "dsl_history": [],
     }
     return await build_flow(enable_sanity=enable_sanity).run(state)
@@ -398,10 +504,11 @@ async def run_from_intent(
     ask_sanity_confirm: Any = None,
     max_attempts: int = 5,
     name: str = "probe",
-    timeout: float = 120,
+    timeout: float = 1200,
     llm_diagnose: bool = False,
     enable_sanity: bool = True,
-    max_sanity_attempts: int = 1,
+    max_sanity_attempts: int = 3,
+    repair_policy: str = "full",
 ) -> dict[str, Any]:
     """Full chain: NL intent → DSL → closed loop, until DONE or HALT."""
     state = {
@@ -412,6 +519,7 @@ async def run_from_intent(
         "llm_diagnose": llm_diagnose,
         "enable_sanity": enable_sanity,
         "max_sanity_attempts": max_sanity_attempts,
+        "repair_policy": repair_policy,
         "attempts": 0, "trace": [], "dsl_history": [],
     }
     return await build_flow(with_parse=True, enable_sanity=enable_sanity).run(state)

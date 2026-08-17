@@ -29,6 +29,7 @@ from agent_mfem.dsl import HeatDSL
 from agent_mfem.dsl.faces import FACES_BY_DIM
 from agent_mfem.dsl.schema import Waypoint
 from agent_mfem.llm import LLMClient, system, tool_response, user
+from agent_mfem.repair import autofix_schema, schema_error_guidance
 from agent_mfem.tools.base import Tool
 
 log = logging.getLogger(__name__)
@@ -409,6 +410,17 @@ class _FillSession:
         try:
             dsl = HeatDSL.from_dict(s)
         except ValidationError as e:
+            # Tier D first: mechanical slips (an element that contradicts dim, a
+            # steady problem type under a moving source) have a unique fix, so
+            # correcting them here saves a whole LLM round.
+            fixed = autofix_schema(s)
+            if fixed is not None:
+                patched, proposal = fixed
+                self.assumptions.append(f"自动修正: {proposal.rationale}")
+                log.info("finalize 自动修正 schema: %s", proposal.changes)
+                return "DONE", ParseResult(
+                    dsl=HeatDSL.from_dict(patched), assumptions=self.assumptions
+                )
             return ("finalize 失败,请修正后重试: " + _brief(e) + self._status_suffix()), None
         return "DONE", ParseResult(dsl=dsl, assumptions=self.assumptions)
 
@@ -490,9 +502,15 @@ async def parse_intent(
 
 
 def _brief(e: ValidationError) -> str:
-    """把 pydantic 报错压成一行 (字段路径 + 简短信息)。"""
+    """把 pydantic 报错压成一行 (字段路径 + 简短信息 + 可执行修复指引)。
+
+    pydantic 只说"哪里不对";附上 `schema_error_guidance` 的指引再说"该怎么改",
+    否则 LLM 常常在同一个约束上反复试错。
+    """
     parts = []
     for err in e.errors():
         loc = ".".join(str(x) for x in err.get("loc", ()))
-        parts.append(f"{loc}: {err.get('msg', '')}")
+        msg = err.get("msg", "")
+        hint = schema_error_guidance(msg)
+        parts.append(f"{loc}: {msg}" + (f" → {hint}" if hint else ""))
     return "; ".join(parts) or str(e)
