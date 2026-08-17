@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import json
 import math
 import sys
@@ -15,6 +16,7 @@ import numpy as np
 
 try:
     from display.mfem_paraview_viewer import (
+        Cells,
         FrameRef,
         MeshFrame,
         ViewerError,
@@ -32,6 +34,7 @@ try:
 except ModuleNotFoundError:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from mfem_paraview_viewer import (  # type: ignore[no-redef]
+        Cells,
         FrameRef,
         MeshFrame,
         ViewerError,
@@ -62,8 +65,14 @@ class RenderGeometry:
 
 # Cap total embedded scalar values (points × frames) so the standalone HTML stays a
 # reasonable size; larger cases are evenly decimated in time rather than dropped wholesale.
-_VALUE_BUDGET = 2_000_000
+# Values ship as base64 uint16 (~2.7 bytes each), so this budget is roughly 16 MB of payload.
+_VALUE_BUDGET = 6_000_000
 _MIN_PLAYBACK_FRAMES = 2
+
+# Scalar values are quantised into [0, _QUANT_MAX] over the global range; _QUANT_NAN marks
+# points with no finite value.
+_QUANT_MAX = 65534
+_QUANT_NAN = 65535
 
 
 def generate_html(
@@ -98,6 +107,7 @@ def generate_html(
         raise ViewerError("No frames selected for HTML export.")
 
     frame_payloads: list[dict[str, object]] = []
+    frame_values: list[np.ndarray] = []
     global_min = math.inf
     global_max = -math.inf
     shared_geometry = True
@@ -129,15 +139,20 @@ def generate_html(
             "path": str(ref.path),
             "min": _clean_float(frame_min, precision),
             "max": _clean_float(frame_max, precision),
-            "values": _float_list(values, precision),
         }
         if not same_geometry:
             item["geometry"] = _geometry_payload(geometry, precision)
         frame_payloads.append(item)
+        frame_values.append(values.astype(np.float32, copy=False))
 
     if not math.isfinite(global_min) or not math.isfinite(global_max):
         global_min = 0.0
         global_max = 1.0
+
+    # Quantisation needs the global range, so values are encoded once every frame is read.
+    for item, values in zip(frame_payloads, frame_values):
+        item["values"] = _encode_quantized(values, global_min, global_max)
+    frame_values.clear()
 
     payload = {
         "title": title or input_path.name or "MFEM ParaView Result",
@@ -149,8 +164,9 @@ def generate_html(
         "sharedGeometry": shared_geometry,
         "geometry": _geometry_payload(base_geometry, precision),
         "frames": frame_payloads,
-        "globalMin": _clean_float(global_min, precision),
-        "globalMax": _clean_float(global_max, precision),
+        # Full precision: the viewer dequantises frame values against this exact range.
+        "globalMin": global_min,
+        "globalMax": global_max,
         "showEdges": show_edges,
         "showAxes": show_axes,
         "maxTriangles": max_triangles,
@@ -190,34 +206,63 @@ def _resolve_max_frames(
     return max(_MIN_PLAYBACK_FRAMES, min(total_frames, affordable))
 
 
+def _weld_frame(frame: MeshFrame) -> tuple[MeshFrame, np.ndarray]:
+    """Merge coincident mesh points so that shared cell faces cancel out.
+
+    MFEM's ParaView output gives every element its own copy of its corner points, so no two
+    cells share a face key and surface extraction returns the whole volume instead of the
+    exterior. Welding by coordinate restores real face sharing. Returns the welded mesh plus,
+    for each welded point, the index of the original point whose field value represents it.
+    """
+    points, representatives, inverse = np.unique(
+        frame.points, axis=0, return_index=True, return_inverse=True
+    )
+    if points.shape[0] == frame.points.shape[0]:
+        return frame, np.arange(frame.points.shape[0], dtype=np.int64)
+
+    welded = MeshFrame(
+        ref=frame.ref,
+        points=points,
+        cells=Cells(
+            connectivity=inverse.reshape(-1)[frame.cells.connectivity].astype(np.int64, copy=False),
+            offsets=frame.cells.offsets,
+            types=frame.cells.types,
+        ),
+        point_data={},
+        cell_data={},
+    )
+    return welded, representatives.astype(np.int64, copy=False)
+
+
 def _build_render_geometry(frame: MeshFrame, *, max_triangles: int | None = None) -> RenderGeometry:
-    if frame.dimension <= 2:
-        triangles = _triangles_for_2d(frame)
+    mesh, representatives = _weld_frame(frame)
+    if mesh.dimension <= 2:
+        triangles = _triangles_for_2d(mesh)
     else:
-        triangles = _surface_triangles(frame)
+        triangles = _surface_triangles(mesh)
 
     original_triangle_count = int(triangles.shape[0])
-    original_point_count = int(frame.points.shape[0])
+    original_point_count = int(mesh.points.shape[0])
     if max_triangles is not None and max_triangles > 0 and triangles.shape[0] > max_triangles:
         pick = np.linspace(0, triangles.shape[0] - 1, max_triangles, dtype=np.int64)
         triangles = triangles[np.unique(pick)]
 
     if triangles.size:
         used = np.unique(triangles.ravel())
-        remap = np.full(frame.points.shape[0], -1, dtype=np.int64)
+        remap = np.full(mesh.points.shape[0], -1, dtype=np.int64)
         remap[used] = np.arange(used.shape[0], dtype=np.int64)
         triangles = remap[triangles].astype(np.int64, copy=False)
     else:
-        used = np.arange(frame.points.shape[0], dtype=np.int64)
+        used = np.arange(mesh.points.shape[0], dtype=np.int64)
         triangles = np.empty((0, 3), dtype=np.int64)
 
-    points = frame.points[used]
+    points = mesh.points[used]
     axes = _active_axes(points)
     return RenderGeometry(
         points=points,
         triangles=triangles,
-        source_point_ids=used,
-        dimension=frame.dimension,
+        source_point_ids=representatives[used],
+        dimension=mesh.dimension,
         axes=axes,
         bounds=_bounds(points),
         original_point_count=original_point_count,
@@ -281,8 +326,8 @@ def _geometry_payload(geometry: RenderGeometry, precision: int) -> dict[str, obj
         "axes": list(geometry.axes),
         "axisLabels": ["x", "y", "z"],
         "bounds": _float_list(np.asarray(geometry.bounds, dtype=float), precision),
-        "points": _float_list(geometry.points.reshape(-1), precision),
-        "triangles": geometry.triangles.reshape(-1).astype(int).tolist(),
+        "points": _encode_float32(geometry.points.reshape(-1)),
+        "triangles": _encode_uint32(geometry.triangles.reshape(-1)),
         "pointCount": int(geometry.points.shape[0]),
         "triangleCount": int(geometry.triangles.shape[0]),
         "originalPointCount": geometry.original_point_count,
@@ -326,6 +371,30 @@ def _float_list(values: np.ndarray, precision: int) -> list[float | None]:
     return out.tolist()
 
 
+def _encode_float32(values: np.ndarray) -> str:
+    return base64.b64encode(np.asarray(values, dtype="<f4").tobytes()).decode("ascii")
+
+
+def _encode_uint32(values: np.ndarray) -> str:
+    return base64.b64encode(np.asarray(values, dtype="<u4").tobytes()).decode("ascii")
+
+
+def _encode_quantized(values: np.ndarray, vmin: float, vmax: float) -> str:
+    """Pack scalars as base64 uint16 steps over ``[vmin, vmax]``.
+
+    ~2.7 bytes per value instead of ~9 for JSON floats, which is what lets a transient case
+    embed every saved frame; the step is 1/65534 of the global range, far finer than the
+    256-colour ramp the viewer draws with.
+    """
+    arr = np.asarray(values, dtype=float).reshape(-1)
+    finite = np.isfinite(arr)
+    span = max(float(vmax) - float(vmin), 1e-300)
+    scaled = (np.where(finite, arr, vmin) - float(vmin)) / span * _QUANT_MAX
+    quant = np.clip(np.rint(scaled), 0, _QUANT_MAX).astype("<u2")
+    quant[~finite] = _QUANT_NAN
+    return base64.b64encode(quant.tobytes()).decode("ascii")
+
+
 def _render_html(payload: dict[str, object]) -> str:
     payload_json = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
     payload_json = payload_json.replace("</", "<\\/")
@@ -342,7 +411,12 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--title", default=None, help="Title shown in the generated HTML.")
     parser.add_argument("--stride", type=int, default=1, help="Export every Nth frame for transient results.")
     parser.add_argument("--max-frames", type=int, default=None, help="Maximum number of frames to embed.")
-    parser.add_argument("--precision", type=int, default=6, help="Decimal precision embedded in HTML.")
+    parser.add_argument(
+        "--precision",
+        type=int,
+        default=6,
+        help="Decimal precision for reported per-frame min/max and mesh bounds.",
+    )
     parser.add_argument("--show-edges", action="store_true", help="Show mesh edges by default in HTML.")
     parser.add_argument("--hide-axes", action="store_true", help="Hide coordinate axes by default in HTML.")
     parser.add_argument(
@@ -629,6 +703,8 @@ const probe = document.getElementById("probe");
 const AXIS_COLORS = ["#f05d5e", "#65d46e", "#63a8ff"];
 const PALETTE_SIZE = 256;
 const PALETTE = buildPalette(PALETTE_SIZE);
+const QUANT_MAX = 65534;
+const QUANT_NAN = 65535;
 const MAX_FULL_TRIANGLES = 350000;
 const MAX_INTERACTIVE_TRIANGLES = 12000;
 const INTERACTIVE_POINT_BUDGET = 9000;
@@ -683,12 +759,14 @@ if (data.frames.length <= 1) {
 }
 
 function preparePayload(payload) {
+  const vmin = Number(payload.globalMin);
+  const vmax = Number(payload.globalMax);
   prepareGeometry(payload.geometry);
   for (const frame of payload.frames) {
     if (frame.geometry) {
       prepareGeometry(frame.geometry);
     }
-    frame.values = toFloatArray(frame.values);
+    frame.values = decodeValues(frame.values, vmin, vmax);
     frame._colorCaches = new Map();
   }
 }
@@ -697,25 +775,41 @@ function prepareGeometry(geometry) {
   geometry._id = nextGeometryId;
   nextGeometryId += 1;
   geometry.bounds = Float64Array.from(geometry.bounds);
-  geometry.points = Float32Array.from(geometry.points);
-  geometry.triangles = toIndexArray(geometry.triangles, geometry.pointCount || 0);
+  geometry.points = decodeFloat32(geometry.points);
+  geometry.triangles = decodeUint32(geometry.triangles);
   geometry.pointCount = geometry.points.length / 3;
   geometry.triangleCount = geometry.triangles.length / 3;
   geometry._projection = null;
 }
 
-function toFloatArray(values) {
-  const out = new Float32Array(values.length);
-  for (let i = 0; i < values.length; i += 1) {
-    const value = values[i];
-    out[i] = value === null || value === undefined ? NaN : Number(value);
+function decodeBase64(text) {
+  const binary = atob(text);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
   }
-  return out;
+  return bytes;
 }
 
-function toIndexArray(values, pointCount) {
-  const ctor = pointCount <= 65535 ? Uint16Array : Uint32Array;
-  return ctor.from(values);
+function decodeFloat32(text) {
+  const bytes = decodeBase64(text);
+  return new Float32Array(bytes.buffer, 0, bytes.byteLength / 4);
+}
+
+function decodeUint32(text) {
+  const bytes = decodeBase64(text);
+  return new Uint32Array(bytes.buffer, 0, bytes.byteLength / 4);
+}
+
+function decodeValues(text, vmin, vmax) {
+  const bytes = decodeBase64(text);
+  const quant = new Uint16Array(bytes.buffer, 0, bytes.byteLength / 2);
+  const step = (vmax - vmin) / QUANT_MAX;
+  const out = new Float32Array(quant.length);
+  for (let i = 0; i < quant.length; i += 1) {
+    out[i] = quant[i] === QUANT_NAN ? NaN : vmin + quant[i] * step;
+  }
+  return out;
 }
 
 function resize() {
@@ -931,7 +1025,7 @@ function drawTriangles(projection, triangles, frame, geometry, vmin, vmax, edge,
   } else if (edge || stride > 1) {
     drawSequentialTriangles(projection, triangles, colorCache.indices, edge, stride);
   } else {
-    drawBatchedTriangles(projection, triangles, colorCache.buckets);
+    drawBatchedTriangles(projection, triangles, colorBuckets(colorCache));
   }
 }
 
@@ -1051,7 +1145,6 @@ function triangleColorCache(frame, geometry, vmin, vmax) {
   const values = frame.values;
   const triangleCount = triangles.length / 3;
   const indices = new Uint8Array(triangleCount);
-  const buckets = Array.from({ length: PALETTE_SIZE }, () => []);
   for (let tri = 0; tri < triangleCount; tri += 1) {
     const i = tri * 3;
     const value =
@@ -1059,13 +1152,24 @@ function triangleColorCache(frame, geometry, vmin, vmax) {
         valueOr(values[triangles[i + 1]], vmin) +
         valueOr(values[triangles[i + 2]], vmin)) /
       3;
-    const color = paletteIndex(value, vmin, vmax);
-    indices[tri] = color;
-    buckets[color].push(tri);
+    indices[tri] = paletteIndex(value, vmin, vmax);
   }
-  const next = { indices, buckets };
+  const next = { indices, buckets: null };
   frame._colorCaches.set(key, next);
   return next;
+}
+
+// Per-colour triangle lists cost far more memory than the index array, so only the batched
+// 2D path pays for them, and only for the frames it actually draws.
+function colorBuckets(cache) {
+  if (!cache.buckets) {
+    const buckets = Array.from({ length: PALETTE_SIZE }, () => []);
+    for (let tri = 0; tri < cache.indices.length; tri += 1) {
+      buckets[cache.indices[tri]].push(tri);
+    }
+    cache.buckets = buckets;
+  }
+  return cache.buckets;
 }
 
 function drawPoints(projection, values, geometry, vmin, vmax) {
@@ -1413,7 +1517,9 @@ function setPlaying(next) {
     state.timer = setInterval(() => {
       state.frame = (state.frame + 1) % data.frames.length;
       frameSlider.value = state.frame;
-      requestDraw({ interactive: true });
+      // Full quality: advancing a frame reuses the cached projection and depth order, so only
+      // the colours change. The interactive preview would drop the field colours for nothing.
+      requestDraw();
     }, Number(speedSlider.value));
   }
 }
