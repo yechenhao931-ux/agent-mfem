@@ -9,9 +9,10 @@ structured `RunReport` so the DIAGNOSE state can route on it:
     phase="run"      ran but crashed/hung   -> returncode / timed_out / stderr
     phase="done"     ran, DIAG parsed       -> diag dict (PHYS_CHECK consumes it)
 
-MFEM lives at $MFEM_DIR (default ~/Desktop/mfem-4.8), out-of-source build in
-`build/`; the verified compile line is `c++ -std=c++11 -O3 -DNDEBUG -I build
--I . src.cpp build/libmfem.a -o out` (build include first, for mfem.hpp).
+MFEM lives at $MFEM_DIR, or is probed from the layouts this repo is used in
+(see `mfem_dir`), out-of-source build in `build/`; the verified compile line is
+`c++ -std=c++11 -O3 -DNDEBUG -I build -I . src.cpp build/libmfem.a -o out`
+(build include first, for mfem.hpp).
 """
 
 from __future__ import annotations
@@ -29,11 +30,31 @@ from agent_mfem.dsl import HeatDSL, build_mesh, render
 log = logging.getLogger(__name__)
 
 _DIAG_RE = re.compile(r"===DIAG_BEGIN===\s*(\{.*?\})\s*===DIAG_END===", re.S)
-_DEFAULT_MFEM = Path.home() / "Desktop" / "mfem-4.8"
+
+# Probed in order when $MFEM_DIR is unset: the personal-machine convention first
+# (kept as the historical default), then a checkout sitting next to this repo.
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+_MFEM_CANDIDATES = (Path.home() / "Desktop" / "mfem-4.8", _REPO_ROOT.parent / "mfem-4.8")
+
+
+def is_built(root: Path) -> bool:
+    """Whether an MFEM root actually holds the static library we link against."""
+    return (Path(root) / "build" / "libmfem.a").exists()
 
 
 def mfem_dir() -> Path:
-    return Path(os.environ.get("MFEM_DIR") or _DEFAULT_MFEM)
+    """MFEM root: $MFEM_DIR when set, else the first probed candidate that is built.
+
+    Every entry point (flow demo, benchmarks, tests) resolves MFEM here, so a
+    misconfigured environment cannot show up as a `compile_error` in one script
+    and work fine in another. When nothing is built we still return a path — the
+    compile then fails naming it, which is the useful diagnostic. Ask `is_built`
+    when you need to know up front whether RUN is available at all.
+    """
+    configured = os.environ.get("MFEM_DIR")
+    if configured:
+        return Path(configured)
+    return next((c for c in _MFEM_CANDIDATES if is_built(c)), _MFEM_CANDIDATES[0])
 
 
 @dataclass

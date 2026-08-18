@@ -12,13 +12,18 @@ Run:
     python demo/flow_demo.py --sanity-only examples/steady_heat_multimat_2d.json
     # 消融: 关闭运行前 SANITY_CHECK
     python demo/flow_demo.py --no-sanity examples/steady_heat_2d.json
+    # 消融: 只用确定性 D/H 档修复, 且诊断不调 LLM —— 全程零 LLM 自愈
+    python demo/flow_demo.py --yes --repair-policy deterministic_only --no-llm-diagnose
+    # 消融: 绕过 D/H 档, 全部交给 LLM(对照组)
+    python demo/flow_demo.py --yes --repair-policy llm_only
     # 非交互(自动采纳修复), 便于脚本复现
     python demo/flow_demo.py --yes examples/steady_heat_2d.json
     # 不给参数: 用 steady_heat_2d 注入 max_iter=2 演示「不收敛→自愈」
     python demo/flow_demo.py
 
 环境: NL 解析(PARSE)与修复(REPAIR)需 .env 里的 ECNU 凭据; RUN 需本机 MFEM
-(自动探测 ~/Desktop/mfem-4.8 与本仓库上级目录的 mfem-4.8, 或用 MFEM_DIR 指定)。
+(路径由 runner.mfem_dir() 统一解析: MFEM_DIR 优先, 否则探测 ~/Desktop/mfem-4.8
+与本仓库上级目录的 mfem-4.8)。
 """
 
 from __future__ import annotations
@@ -42,6 +47,7 @@ from agent_mfem.dsl.sanity import sanity_check
 from agent_mfem.flow.pipeline import run_from_intent, run_repair_loop
 from agent_mfem.llm import LLMClient
 from agent_mfem.observability import RunLogger
+from agent_mfem.runner import is_built, mfem_dir
 
 
 # ---------------------------------------------------------------------------
@@ -62,6 +68,8 @@ def _parse_args() -> argparse.Namespace:
             '  python demo/flow_demo.py "二维0.1m钢板,左200℃右0℃,其余绝热"\n'
             "  python demo/flow_demo.py examples/steady_heat_multimat_2d.json\n"
             "  python demo/flow_demo.py --sanity-only examples/steady_heat_2d.json\n"
+            "  python demo/flow_demo.py --yes --repair-policy deterministic_only "
+            "--no-llm-diagnose   # 零 LLM 自愈\n"
             "  python demo/flow_demo.py            # 内置自愈演示\n"
         ),
     )
@@ -71,6 +79,20 @@ def _parse_args() -> argparse.Namespace:
         help="自然语言需求(多词请加引号), 或 DSL JSON 文件路径; 省略 = 内置自愈演示",
     )
     p.add_argument("--no-sanity", action="store_true", help="关闭运行前 SANITY_CHECK(消融)")
+    p.add_argument(
+        "--repair-policy",
+        choices=("full", "deterministic_only", "llm_only"),
+        default="full",
+        help=(
+            "修复策略(消融): full=确定性 D/H 优先, LLM 兜底(默认); "
+            "deterministic_only=只用 D/H, 修不了就交给用户; llm_only=绕过 D/H, 全交给 LLM"
+        ),
+    )
+    p.add_argument(
+        "--no-llm-diagnose",
+        action="store_true",
+        help="DIAGNOSE 只用规则, 不做 LLM 增强; 与 --repair-policy deterministic_only 合用即全程零 LLM",
+    )
     p.add_argument(
         "--sanity-only",
         action="store_true",
@@ -122,15 +144,9 @@ def _detect_llm() -> str | None:
 
 
 def _detect_mfem() -> str | None:
-    """定位 MFEM(供 RUN 编译), 找到就写回 MFEM_DIR 让 runner 复用。"""
-    configured = os.environ.get("MFEM_DIR")
-    candidates = [Path(configured)] if configured else []
-    candidates += [Path.home() / "Desktop" / "mfem-4.8", ROOT.parent / "mfem-4.8"]
-    for cand in candidates:
-        if (cand / "build" / "libmfem.a").exists():
-            os.environ["MFEM_DIR"] = str(cand)
-            return str(cand)
-    return None
+    """已编译好的 MFEM 路径, 或 None(RUN 不可用)。探测逻辑在 runner 里, 各入口共用。"""
+    d = mfem_dir()
+    return str(d) if is_built(d) else None
 
 
 def _setup_logging(quiet: bool) -> None:
@@ -162,6 +178,10 @@ def _print_header(mode: str, value: object, args: argparse.Namespace, llm: str |
     print(
         f"  选项     : sanity={'off' if args.no_sanity else 'on'}  "
         f"confirm={'auto' if args.yes else '交互'}  max_attempts={args.max_attempts}"
+    )
+    print(
+        f"  消融     : repair_policy={args.repair_policy}  "
+        f"llm_diagnose={'off' if args.no_llm_diagnose else 'on'}"
     )
     print(
         f"  环境     : LLM={llm or '未配置(NL/修复不可用)'}  "
@@ -258,7 +278,8 @@ async def main() -> None:
         llm = LLMClient(logger=runlog)
         common = dict(
             ask_confirm=confirm, max_attempts=args.max_attempts, name="flow",
-            llm_diagnose=True, enable_sanity=not args.no_sanity,
+            llm_diagnose=not args.no_llm_diagnose, enable_sanity=not args.no_sanity,
+            repair_policy=args.repair_policy,
         )
         if mode == "intent":
             state = await run_from_intent(str(value), llm, workdir, **common)

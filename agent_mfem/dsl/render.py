@@ -170,17 +170,56 @@ class _Builder:
         return RenderResult("\n".join(self.lines) + "\n", self.field_map)
 
 
-def render(dsl: HeatDSL) -> RenderResult:
+def _verification_lines(exact_cpp: str, order: int) -> list[str]:
+    """C++ measuring the discrete solution against a closed-form one (MFEM ex5 idiom).
+
+    Quadrature is raised to 2p+1 so the error integral is not itself under-integrated
+    — at the default rule a wrong answer can look convergent. `ComputeLpNorm` of the
+    same coefficient gives the denominator, so the reported number is *relative*.
+    """
+    return [
+        "   // ---------- Verification against the closed-form solution ----------",
+        "   FunctionCoefficient u_exact([](const Vector &x) -> double {",
+        f"      {exact_cpp}",
+        "   });",
+        f"   const int order_quad = max(2, 2 * {order} + 1);",
+        "   const IntegrationRule *irs[Geometry::NumGeom];",
+        "   for (int i = 0; i < Geometry::NumGeom; ++i) { irs[i] = &(IntRules.Get(i, order_quad)); }",
+        "   const double l2_err  = T.ComputeL2Error(u_exact, irs);",
+        "   const double l2_norm = ComputeLpNorm(2.0, u_exact, mesh, irs);",
+        "   const double max_err = T.ComputeMaxError(u_exact, irs);",
+    ]
+
+
+_VERIFY_DIAG_LINES = (
+    '        << ", \\"l2_error\\": "      << l2_err',
+    '        << ", \\"l2_norm_exact\\": " << l2_norm',
+    '        << ", \\"rel_l2_error\\": "  << (l2_norm > 0.0 ? l2_err / l2_norm : l2_err)',
+    '        << ", \\"max_error\\": "     << max_err',
+)
+
+
+def render(dsl: HeatDSL, *, exact: str | None = None) -> RenderResult:
     """Render a validated heat DSL to MFEM C++ + field_map.
 
     Dispatches on problem.type: 'steady_heat' (default) or 'transient_heat'.
+
+    `exact` is a C++ return statement for the closed-form T(x) (see `agent_mfem.verify`).
+    It is a *renderer* argument rather than a DSL field on purpose: the reference
+    solution must stay outside anything the repair loop can rewrite, so the agent
+    cannot edit its own answer key. Production runs never pass it.
     """
     if dsl.problem.type == "transient_heat":
+        if exact is not None:
+            raise NotImplementedError(
+                "exact= is only wired for steady_heat; the transient path needs a "
+                "time-dependent coefficient evaluated at t_end"
+            )
         return _render_transient(dsl)
-    return _render_steady(dsl)
+    return _render_steady(dsl, exact=exact)
 
 
-def _render_steady(dsl: HeatDSL) -> RenderResult:
+def _render_steady(dsl: HeatDSL, *, exact: str | None = None) -> RenderResult:
     """Render a validated steady-heat DSL to MFEM C++ source + field_map."""
     dom = dsl.domain
     dim = dom.dim
@@ -398,6 +437,10 @@ def _render_steady(dsl: HeatDSL) -> RenderResult:
     b.add("   a.RecoverFEMSolution(X, b, T);")
     b.blank()
 
+    if exact is not None:
+        b.add(*_verification_lines(exact, dsl.numerics.fem.order))
+        b.blank()
+
     # ---------- Diagnostics (machine-readable; for the agent's diagnose→fix loop) ----------
     # A single JSON line between stable markers so a downstream parser can
     # grep it out of the solver's own (noisier) print and json.loads it.
@@ -416,6 +459,7 @@ def _render_steady(dsl: HeatDSL) -> RenderResult:
         '        << ", \\"T_min\\": "         << T.Min()',
         '        << ", \\"T_max\\": "         << T.Max()',
         '        << ", \\"T_mean\\": "        << (T.Sum() / T.Size())',
+        *(_VERIFY_DIAG_LINES if exact is not None else ()),
         '        << "}" << endl;',
         '   cout << "===DIAG_END===" << endl;',
     )

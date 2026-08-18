@@ -27,6 +27,7 @@ if str(ROOT) not in sys.path:
 
 from agent_mfem.dsl.sanity import sanity_check
 from agent_mfem.dsl.schema import HeatDSL
+from agent_mfem.runner import is_built, mfem_dir
 
 _CODE = "material_out_of_range"
 
@@ -206,15 +207,8 @@ def _setup_env() -> tuple[str | None, str | None]:
                 k, v = line.split("=", 1)
                 os.environ.setdefault(k.strip(), v.strip().strip("'\""))
     llm = os.environ.get("ECNU_MODEL") or ("ecnu" if os.environ.get("ECNU_API_KEY") else None)
-    mfem = None
-    for cand in [Path(os.environ["MFEM_DIR"])] if os.environ.get("MFEM_DIR") else []:
-        pass
-    for cand in [Path.home() / "Desktop" / "mfem-4.8", ROOT.parent / "mfem-4.8"]:
-        if (cand / "build" / "libmfem.a").exists():
-            os.environ["MFEM_DIR"] = str(cand)
-            mfem = str(cand)
-            break
-    return llm, mfem
+    d = mfem_dir()
+    return llm, (str(d) if is_built(d) else None)
 
 
 async def run_repair(n: int, repeats: int) -> None:
