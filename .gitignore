@@ -18,3 +18,4 @@ tmp/
 workspace/
 out/
 **/agent_mfem.egg-info
+tools/probe_field

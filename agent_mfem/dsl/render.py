@@ -170,56 +170,76 @@ class _Builder:
         return RenderResult("\n".join(self.lines) + "\n", self.field_map)
 
 
-def _verification_lines(exact_cpp: str, order: int) -> list[str]:
-    """C++ measuring the discrete solution against a closed-form one (MFEM ex5 idiom).
+def _verification_lines(exact_cpp: str) -> list[str]:
+    """C++ measuring the discrete solution against a closed-form one.
 
-    Quadrature is raised to 2p+1 so the error integral is not itself under-integrated
-    — at the default rule a wrong answer can look convergent. `ComputeLpNorm` of the
-    same coefficient gives the denominator, so the reported number is *relative*.
+    No integration rule is passed: `ComputeLpError` then defaults to order 2p+3
+    (`fem/gridfunc.cpp`), which is *higher* than the 2p+1 `ex5.cpp` sets explicitly.
+    Under-integrating the error integral is the classic way to get a convergence
+    rate that looks textbook-perfect and is wrong, so take the safer default.
+
+    Only the raw norms are emitted. Normalization happens in Python, so changing
+    the error's denominator never costs an MFEM re-run.
     """
     return [
         "   // ---------- Verification against the closed-form solution ----------",
         "   FunctionCoefficient u_exact([](const Vector &x) -> double {",
         f"      {exact_cpp}",
         "   });",
-        f"   const int order_quad = max(2, 2 * {order} + 1);",
-        "   const IntegrationRule *irs[Geometry::NumGeom];",
-        "   for (int i = 0; i < Geometry::NumGeom; ++i) { irs[i] = &(IntRules.Get(i, order_quad)); }",
-        "   const double l2_err  = T.ComputeL2Error(u_exact, irs);",
-        "   const double l2_norm = ComputeLpNorm(2.0, u_exact, mesh, irs);",
-        "   const double max_err = T.ComputeMaxError(u_exact, irs);",
+        "   const double l2_err  = T.ComputeL2Error(u_exact);",
+        "   const double max_err = T.ComputeMaxError(u_exact);",
     ]
 
 
 _VERIFY_DIAG_LINES = (
-    '        << ", \\"l2_error\\": "      << l2_err',
-    '        << ", \\"l2_norm_exact\\": " << l2_norm',
-    '        << ", \\"rel_l2_error\\": "  << (l2_norm > 0.0 ? l2_err / l2_norm : l2_err)',
-    '        << ", \\"max_error\\": "     << max_err',
+    '        << ", \\"l2_error\\": "  << l2_err',
+    '        << ", \\"max_error\\": " << max_err',
 )
 
 
-def render(dsl: HeatDSL, *, exact: str | None = None) -> RenderResult:
+def _dump_lines(name: str) -> list[str]:
+    """Write the mesh and the solved GridFunction in MFEM's own text formats.
+
+    The ParaView output duplicates nodes per cell and prints at the stream's
+    default 6 digits, so it cannot support a node-by-node comparison. `.mesh` +
+    `.gf` at precision 17 are lossless and share a parser with any other MFEM
+    program's output — which is what lets a harness diff this solution against a
+    reference code's, degree of freedom by degree of freedom.
+    """
+    return [
+        "   // ---------- Raw solution dump (verification harnesses) ----------",
+        f'   mesh.Save("{name}.mesh", 17);',
+        f'   T.Save("{name}.gf", 17);',
+    ]
+
+
+def render(
+    dsl: HeatDSL, *, exact: str | None = None, dump_solution: bool = False
+) -> RenderResult:
     """Render a validated heat DSL to MFEM C++ + field_map.
 
     Dispatches on problem.type: 'steady_heat' (default) or 'transient_heat'.
 
-    `exact` is a C++ return statement for the closed-form T(x) (see `agent_mfem.verify`).
-    It is a *renderer* argument rather than a DSL field on purpose: the reference
-    solution must stay outside anything the repair loop can rewrite, so the agent
-    cannot edit its own answer key. Production runs never pass it.
+    `exact` is a C++ return statement for the closed-form T(x); `dump_solution`
+    additionally writes `<output.name>.mesh` / `.gf`. Both are *renderer* arguments
+    rather than DSL fields on purpose: verification plumbing — above all the
+    reference solution — must stay outside anything the repair loop can rewrite,
+    so the agent cannot edit its own answer key. Both default off, and with both
+    off the generated code is unchanged.
     """
     if dsl.problem.type == "transient_heat":
         if exact is not None:
             raise NotImplementedError(
-                "exact= is only wired for steady_heat; the transient path needs a "
-                "time-dependent coefficient evaluated at t_end"
+                "exact= is only wired for steady_heat; the transient path needs the "
+                "closed-form solution evaluated at the final step, nsteps*dt"
             )
-        return _render_transient(dsl)
-    return _render_steady(dsl, exact=exact)
+        return _render_transient(dsl, dump_solution=dump_solution)
+    return _render_steady(dsl, exact=exact, dump_solution=dump_solution)
 
 
-def _render_steady(dsl: HeatDSL, *, exact: str | None = None) -> RenderResult:
+def _render_steady(
+    dsl: HeatDSL, *, exact: str | None = None, dump_solution: bool = False
+) -> RenderResult:
     """Render a validated steady-heat DSL to MFEM C++ source + field_map."""
     dom = dsl.domain
     dim = dom.dim
@@ -438,7 +458,7 @@ def _render_steady(dsl: HeatDSL, *, exact: str | None = None) -> RenderResult:
     b.blank()
 
     if exact is not None:
-        b.add(*_verification_lines(exact, dsl.numerics.fem.order))
+        b.add(*_verification_lines(exact))
         b.blank()
 
     # ---------- Diagnostics (machine-readable; for the agent's diagnose→fix loop) ----------
@@ -482,12 +502,14 @@ def _render_steady(dsl: HeatDSL, *, exact: str | None = None) -> RenderResult:
         "   pvdc.Save();",
     )
     b.add(f'   cout << "wrote ParaView collection: " << "{name}" << endl;', field="output.name")
+    if dump_solution:
+        b.add(*_dump_lines(name))
     b.add("   return 0;", "}")
 
     return b.result()
 
 
-def _render_transient(dsl: HeatDSL) -> RenderResult:
+def _render_transient(dsl: HeatDSL, *, dump_solution: bool = False) -> RenderResult:
     """Render a validated transient-heat DSL: ρc ∂T/∂t = ∇·(k∇T) + f (Backward Euler).
 
     Split T = w + T_D with T_D the constant Dirichlet lift and w ≡ 0 on essential
@@ -853,6 +875,8 @@ def _render_transient(dsl: HeatDSL) -> RenderResult:
         '   cout << "===DIAG_END===" << endl;',
     )
     b.add(f'   cout << "wrote ParaView collection: " << "{name}" << endl;', field="output.name")
+    if dump_solution:
+        b.add(*_dump_lines(name))
     b.add("   return 0;", "}")
 
     return b.result()

@@ -163,16 +163,18 @@ def probe_dsl(
     name: str = "probe",
     timeout: float = 1200,
     mfem: Path | None = None,
+    dump_solution: bool = False,
 ) -> RunReport:
     """RENDER + MESH + COMPILE + RUN a DSL end to end — the flow's runner node.
 
     Writes <name>.cpp (and, for the gmsh backend, the .geo/.msh) into workdir,
-    then compiles and runs there.
+    then compiles and runs there. `dump_solution` additionally asks the generated
+    program for a lossless `.mesh`/`.gf` pair (verification harnesses only).
     """
     workdir = Path(workdir)
     workdir.mkdir(parents=True, exist_ok=True)
     cpp = workdir / f"{name}.cpp"
-    cpp.write_text(render(dsl).code)
+    cpp.write_text(render(dsl, dump_solution=dump_solution).code)
     if dsl.domain.mesh.backend == "gmsh":
         build_mesh(dsl, workdir)
     return compile_and_run(cpp, mfem=mfem, cwd=workdir, timeout=timeout)
