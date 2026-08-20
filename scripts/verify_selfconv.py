@@ -43,7 +43,10 @@ from agent_mfem.runner import is_built, mfem_dir, probe_dsl  # noqa: E402
 # anything compared against it; below this, the reference's own error pollutes
 # the measurement and the order estimate drifts high.
 _DEFAULT_LEVELS = 4
-_DEFAULT_PROBE = {2: 40, 3: 16}         # sample points per axis
+# Sample points per axis, odd on purpose — see `probe.sample_grid`: an even count
+# lines up with common mesh resolutions and puts several percent of the sample on
+# superconvergent nodes, which understates the error it is meant to measure.
+_DEFAULT_PROBE = {2: 41, 3: 17}
 _MAX_ELEMENTS = 300_000                 # guard against an accidental huge finest mesh
 
 
@@ -111,33 +114,38 @@ def study(path: Path, levels: int, probe: int | None, workdir: Path) -> bool:
 
     ref = fields[tuple(ladder[-1])]
     span = max(v for v in ref if v is not None) - min(v for v in ref if v is not None)
-    print(f"\n  {'网格':<12}{'单元数':>10}{'离参考解 RMS':>16}{'占量程':>10}{'收敛阶':>10}")
+    print(f"\n  {'网格':<12}{'单元数':>10}{'离参考解 L2':>16}{'占量程':>10}{'收敛阶':>10}")
     rows = ladder[:-1]  # everything except the reference itself
     errs = [rms_difference(fields[tuple(r)], ref, volume) for r in rows]
+    # The order comes from the L2 norms above, but the "% of span" column must not:
+    # an integral norm carries units of K·m^(dim/2), so dividing it by a temperature
+    # gives a length, not a fraction. Normalizing needs the pointwise rms, which is
+    # the same quantity without the sqrt(|omega|) factor.
+    scale = math.sqrt(volume)
     for i, (res, e) in enumerate(zip(rows, errs)):
         order = f"{math.log(errs[i - 1] / e) / math.log(2):.2f}" if i else "  —"
         label = "×".join(map(str, res))
-        print(f"  {label:<12}{math.prod(res):>10}{e:>16.3e}{e / span:>10.1e}{order:>10}")
+        print(f"  {label:<12}{math.prod(res):>10}{e:>16.3e}{e / scale / span:>10.1e}{order:>10}")
 
-    # If even the coarsest solution already matches the reference to ~machine
-    # precision relative to the temperature span, the solution lies in the FE
-    # space (a linear field on Q1) — there is no discretization error to converge,
-    # and the "orders" above are just measuring solver residuals. Say so plainly
-    # rather than report a meaningless rate.
-    if errs[0] / span < 1e-9:
-        print(f"\n  ⚠ 最粗网格已达机器精度 (占量程 {errs[0] / span:.1e}) — "
-              "该解可被 Q1 精确表示, 无离散误差可收敛")
-        print("    收敛阶在此无意义; 换一个解非分片线性的算例 (带源/曲率) 才能测阶")
+    # Levels that have bottomed out at machine precision carry no discretization
+    # error left to converge, so a "rate" computed across them is measuring solver
+    # round-off. That shows up as an absurd number (26.44 on a linear solution),
+    # which is worse than no number at all — drop those levels before reporting.
+    live = [e for e in errs if e / scale / span >= 1e-9]
+    if len(live) < len(errs):
+        where = "最粗网格" if not live else f"第 {len(live) + 1} 档起"
+        print(f"\n  ⚠ {where}已达机器精度 — 该解可被本阶次单元精确表示, 无离散误差可收敛")
+        print("    这些档不参与收敛阶; 要测阶请换解非分片线性的算例 (带源/曲率)")
+    if len(live) < 2:
+        print("    可用档次不足 2, 不报收敛阶")
         return True
 
-    # An overall order from the coarse end, where the reference is cleanest — the
-    # last row (nearest the reference) is the least trustworthy, so anchor on the
-    # first two intervals when we can.
-    usable = errs[: max(2, len(errs) - 1)]
-    if len(usable) >= 2:
-        overall = math.log(usable[0] / usable[-1]) / math.log(2) / (len(usable) - 1)
-        print(f"\n  粗端平均收敛阶 ≈ {overall:.2f}   (理论 Q1 为 2.0)")
-        print("  注: 最细那档最接近参考解, 收敛阶会虚高 — 以粗端为准")
+    # Anchor on the coarse end: the level nearest the reference is the least
+    # trustworthy, because the reference's own error dominates the gap there.
+    usable = live[: max(2, len(live) - 1)]
+    overall = math.log(usable[0] / usable[-1]) / math.log(2) / (len(usable) - 1)
+    print(f"\n  粗端平均收敛阶 ≈ {overall:.2f}   (理论 Q1 为 2.0)")
+    print("  注: 最细那档最接近参考解, 收敛阶会虚高 — 以粗端为准")
     return True
 
 

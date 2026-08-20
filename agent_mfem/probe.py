@@ -87,9 +87,17 @@ def sample_grid(
 ) -> list[tuple[float, ...]]:
     """Cell centres of an n-per-axis background grid over a box domain.
 
-    Half-offset on purpose: centres never land on the nodes of a 2^k-resolution
-    Cartesian mesh, so a sample taken here is not biased by nodal
-    superconvergence. Returns n**dim points.
+    The half-offset keeps the sample off mesh nodes, where finite element values
+    are superconvergent — sampling there would flatter whichever solution owns
+    the node and understate the error. The offset alone is not enough, though:
+    a centre at (i+0.5)/n coincides with a node at j/m whenever (2i+1)m = 2jn,
+    which for n=40 against a 32-cell mesh happens 8 times per axis (4% of the
+    points in 2D). Keeping n **odd** forces n | (2i+1) at any such coincidence,
+    which admits only i = (n-1)/2 — one point per axis, wherever the mesh lands.
+    Hence the odd defaults in `_DEFAULT_PROBE`; pass an odd `n` for the same
+    reason if you override it.
+
+    Returns n**dim points.
     """
     org = list(origin) if origin is not None else [0.0] * len(size)
     axes = [[o + (i + 0.5) * s / n for i in range(n)] for o, s in zip(org, size)]

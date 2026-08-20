@@ -124,14 +124,49 @@ class TestProbeField(unittest.TestCase):
         self.assertIsNone(got[1])
         self.assertIsNone(got[2])
 
-    def test_sample_grid_avoids_mesh_nodes(self):
+    def test_sample_grid_avoids_this_mesh_s_nodes(self):
         from agent_mfem.probe import sample_grid
 
         nodal = self._nodal_field()
-        pts = sample_grid([1.0, 1.0], 8)
-        self.assertEqual(len(pts), 64)
-        for p in pts:
-            self.assertNotIn(tuple(round(c, 10) for c in p), nodal)
+        pts = sample_grid([1.0, 1.0], 9)  # odd, so at most one hit per axis
+        self.assertEqual(len(pts), 81)
+        hits = [p for p in pts if tuple(round(c, 10) for c in p) in nodal]
+        self.assertLessEqual(len(hits), 1, f"探针撞上网格节点: {hits}")
+
+
+class TestSampleGridOffsetRule(unittest.TestCase):
+    """The arithmetic behind `sample_grid`'s odd-n rule — no MFEM needed.
+
+    A centre at (i+0.5)/n coincides with a node at j/m exactly when
+    (2i+1)·m = 2·j·n. An even n lets that happen many times (n=40 against a
+    32-cell mesh hits 8 times per axis, 4% of a 2D sample); an odd n forces
+    n | (2i+1), which admits only i = (n-1)/2. These cases pin that down, since
+    the earlier version of this test used n == m and passed for the wrong reason.
+    """
+
+    @staticmethod
+    def _hits(n_probe: int, m_mesh: int, length: float = 0.1) -> int:
+        from agent_mfem.probe import sample_grid
+
+        probe = {round(p[0], 12) for p in sample_grid([length], n_probe)}
+        nodes = {round(j * length / m_mesh, 12) for j in range(m_mesh + 1)}
+        return len(probe & nodes)
+
+    def test_odd_probe_count_hits_at_most_once_per_axis(self):
+        for n in (17, 41, 101):
+            for m in (16, 32, 50, 64, 100, 128):
+                self.assertLessEqual(self._hits(n, m), 1, f"n={n} vs mesh {m}")
+
+    def test_even_probe_count_is_why_the_default_is_odd(self):
+        # Documents the failure the odd default exists to avoid.
+        self.assertEqual(self._hits(40, 32), 8)
+        self.assertEqual(self._hits(64, 128), 64)  # every point, when n divides m
+
+    def test_defaults_are_odd(self):
+        from scripts.compare_fields import _DEFAULT_PROBE as cmp_probe
+
+        for dim, n in cmp_probe.items():
+            self.assertEqual(n % 2, 1, f"{dim}D 默认探针数 {n} 应为奇数")
 
 
 if __name__ == "__main__":

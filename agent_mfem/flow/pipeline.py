@@ -194,6 +194,7 @@ async def _run(state: dict[str, Any]) -> dict[str, Any]:
     rep = runner.probe_dsl(
         state["dsl"], state["workdir"],
         name=state.get("name", "probe"), timeout=state.get("timeout", 1200),
+        dump_solution=state.get("dump_solution", False),
     )
     state["report"] = rep
     state["trace"].append(f"RUN → phase={rep.phase}"
@@ -475,6 +476,7 @@ async def run_repair_loop(
     enable_sanity: bool = True,
     max_sanity_attempts: int = 3,
     repair_policy: str = "full",
+    dump_solution: bool = False,
 ) -> dict[str, Any]:
     """Drive the closed loop from a built DSL until DONE or HALT.
 
@@ -489,6 +491,7 @@ async def run_repair_loop(
         "enable_sanity": enable_sanity,
         "max_sanity_attempts": max_sanity_attempts,
         "repair_policy": repair_policy,
+        "dump_solution": dump_solution,
         "attempts": 0, "trace": [], "dsl_history": [],
     }
     return await build_flow(enable_sanity=enable_sanity).run(state)
@@ -509,6 +512,7 @@ async def run_from_intent(
     enable_sanity: bool = True,
     max_sanity_attempts: int = 3,
     repair_policy: str = "full",
+    dump_solution: bool = False,
 ) -> dict[str, Any]:
     """Full chain: NL intent → DSL → closed loop, until DONE or HALT."""
     state = {
@@ -520,6 +524,7 @@ async def run_from_intent(
         "enable_sanity": enable_sanity,
         "max_sanity_attempts": max_sanity_attempts,
         "repair_policy": repair_policy,
+        "dump_solution": dump_solution,
         "attempts": 0, "trace": [], "dsl_history": [],
     }
     return await build_flow(with_parse=True, enable_sanity=enable_sanity).run(state)

@@ -94,6 +94,11 @@ def _parse_args() -> argparse.Namespace:
         help="DIAGNOSE 只用规则, 不做 LLM 增强; 与 --repair-policy deterministic_only 合用即全程零 LLM",
     )
     p.add_argument(
+        "--dump-solution",
+        action="store_true",
+        help="额外写出 <output.name>.mesh/.gf(MFEM 格式, 全精度), 供 probe_field 逐点取值与评分",
+    )
+    p.add_argument(
         "--sanity-only",
         action="store_true",
         help="只做 VALIDATE + SANITY_CHECK 并打印报告后退出(仅限 DSL 输入, 不需 LLM/MFEM)",
@@ -279,7 +284,7 @@ async def main() -> None:
         common = dict(
             ask_confirm=confirm, max_attempts=args.max_attempts, name="flow",
             llm_diagnose=not args.no_llm_diagnose, enable_sanity=not args.no_sanity,
-            repair_policy=args.repair_policy,
+            repair_policy=args.repair_policy, dump_solution=args.dump_solution,
         )
         if mode == "intent":
             state = await run_from_intent(str(value), llm, workdir, **common)

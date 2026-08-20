@@ -1,0 +1,1 @@
+cd /Users/ych/Desktop/GraduationProject/agent-mfem/case/case1 && M=$(cd ../.. && venv/bin/python -c "from agent_mfem.runner import mfem_dir; print(mfem_dir())") && c++ -std=c++11 -O3 -DNDEBUG -I $M/build -I $M reference.cpp $M/build/libmfem.a -o reference
