@@ -94,6 +94,14 @@ class AddRegionArgs(BaseModel):
     specific_heat: float | None = Field(None, gt=0, description="该块比热容 c, J/(kg·K)。瞬态必填")
 
 
+class UseGmshMeshArgs(BaseModel):
+    """用户点名要 gmsh 生成网格(而非内建 Cartesian 网格)时调用。无参数。
+
+    多材料时 add_region 已自动切 gmsh,不必再调这个;此工具是给**单材料**用的——
+    否则单材料就没有任何途径表达"我要 gmsh",只能落回内建网格。
+    """
+
+
 class UseGeoFileArgs(BaseModel):
     """用户直接提供网格几何时调用: 切到 gmsh 'file' 模式。仍需用 add_region 按名字绑定各块的 k。"""
 
@@ -173,6 +181,11 @@ _SYSTEM_PROMPT = """你是 MFEM 热仿真前处理助手。通过**工具调用�
   · **基体+内嵌块**(如 5m 立方体里埋两个热源块):内嵌块各给 box(互不重叠),**再加一个不带 box 的"背景/基体"材料**(给 name+k、无 box)填满其余;最多一个背景。
 - 用户**自带几何/网格文件**(.geo/.msh) → 先 `use_geo_file` 指定文件,再用 `add_region`(不带 box)按名字绑定每块的 k。
 
+# 网格后端(用户点名要 gmsh 时)
+- 默认走内建 Cartesian 网格(快)。用户**明确说"用 gmsh 生成网格"**之类的话 → 调 `use_gmsh_mesh()`(无参数),**单材料同样适用**,不要因为"单材料不需要 gmsh"就忽略这个要求。
+- 该工具与材料数量无关:多材料用 `add_region` 时已自动切 gmsh,无需再调;单材料只有这一条途径。
+- 高斯热源不支持 gmsh 后端。用户既要高斯热源又点名 gmsh 时,照常调 `use_gmsh_mesh()`,系统会自动回退到内建网格并在假设台账里说明,不必你来取舍。
+
 # 稳态 vs 瞬态(随时间演化)
 - 默认**稳态**(只求最终稳定温度场)。
 - 需求涉及"随时间/多久后/升温降温过程/瞬态/给了初始温度" → 调 `set_transient(t_end, dt, initial_temperature)` 切瞬态。瞬态**额外**需要(物理量,问用户不许臆造):
@@ -227,6 +240,7 @@ class _FillSession:
         self.ask_user = ask_user
         self.state: dict[str, Any] = {"problem": {"type": "steady_heat"}}
         self.assumptions: list[str] = []
+        self.want_gmsh = False  # set by use_gmsh_mesh; folded in at finalize
 
     # -- helpers --
     def _set_path(self, path: tuple[str, ...], value: Any) -> None:
@@ -329,6 +343,21 @@ class _FillSession:
         mesh.setdefault("geometry", "generate")
         return f"已加材料块 {a.name}(k={a.conductivity}),共 {len(regions)} 块" + self._status_suffix()
 
+    def use_gmsh_mesh(self, args: dict) -> str:
+        """Honour an explicit "use gmsh" request without inventing materials.
+
+        The single-material DSL has no regions, but the gmsh backend requires at
+        least one, so the two cannot be reconciled until the material is known.
+        Recording the intent here and folding it in at finalize keeps this tool
+        order-independent — the user may say "use gmsh" before or after giving k.
+        """
+        self.want_gmsh = True
+        mesh = self.state.setdefault("domain", {}).setdefault("mesh", {})
+        if mesh.get("geometry") != "file":
+            mesh["backend"] = "gmsh"
+            mesh.setdefault("geometry", "generate")
+        return "网格后端已切到 gmsh(自动生成几何)" + self._status_suffix()
+
     def use_geo_file(self, args: dict) -> str:
         try:
             a = UseGeoFileArgs(**args)
@@ -389,6 +418,51 @@ class _FillSession:
         log.info("收到用户补充: %r", answer)
         return f"用户回答: {answer}"
 
+    def _fold_material_into_region(self, s: dict) -> list | None:
+        """Turn a single global material into one region spanning the whole domain.
+
+        Returns the new region list, or None when the request cannot be honoured —
+        a gaussian source is rejected by the schema on the gmsh backend (regions
+        carry only a constant `source`), and there is nothing to fold without a
+        material. In those cases we fall back to the builtin mesh rather than
+        produce a DSL that fails validation, and say so in the assumption ledger.
+        """
+        phys = s.setdefault("physics", {})
+        material = phys.get("material")
+        domain = s.get("domain", {})
+        size, origin = domain.get("size"), domain.get("origin") or [0.0] * (domain.get("dim") or 0)
+
+        def give_up(why: str) -> None:
+            mesh = domain.setdefault("mesh", {})
+            mesh["backend"] = "builtin"
+            mesh.pop("geometry", None)
+            self.assumptions.append(f"用户要求 gmsh 网格,但{why},已回退到内建 Cartesian 网格")
+
+        if isinstance(phys.get("source"), dict) and phys["source"].get("type") == "gaussian":
+            give_up("高斯热源仅支持内建网格")
+            return None
+        if not material or material.get("conductivity") is None or not size:
+            give_up("缺少材料导热系数或域尺寸")
+            return None
+
+        region: dict[str, Any] = {
+            "name": "domain",
+            "box": [*origin, *(o + L for o, L in zip(origin, size))],
+            "conductivity": material["conductivity"],
+        }
+        src = phys.get("source")
+        if isinstance(src, dict) and src.get("value"):
+            region["source"] = src["value"]
+        for key in ("density", "specific_heat"):
+            if material.get(key) is not None:
+                region[key] = material[key]
+
+        phys["regions"] = [region]
+        phys.pop("material", None)
+        phys.pop("source", None)
+        self.assumptions.append("按用户要求用 gmsh 生成网格:单材料折为覆盖全域的一个区域")
+        return phys["regions"]
+
     def finalize(self) -> tuple[str, ParseResult | None]:
         s = copy.deepcopy(self.state)
         dim = s.get("domain", {}).get("dim")
@@ -402,6 +476,13 @@ class _FillSession:
             if "resolution" not in mesh:
                 mesh["resolution"] = [32, 32] if dim == 2 else [16, 16, 16]
                 self.assumptions.append(f"网格分辨率默认 {mesh['resolution']}")
+        # Explicit "use gmsh" on a single-material problem: the gmsh backend needs
+        # at least one region, so fold the global material into one that spans the
+        # whole domain. Done here rather than in the tool because the material and
+        # the domain size may arrive in any order, and only now are both known.
+        if self.want_gmsh and not regions:
+            regions = self._fold_material_into_region(s)
+
         src = s.get("physics", {}).get("source", {})
         if not regions and src.get("type", "constant") == "constant" and not src.get("value"):
             self.assumptions.append("无内部热源 (source=0)")
@@ -437,6 +518,11 @@ _TOOLS = [
     _schema_tool("set_fields", "一次填写任意多个标量 DSL 字段(维度/尺寸/材料/数值等)。", SetFieldsArgs),
     _schema_tool("set_boundary", "设置一个命名面的边界条件。", SetBoundaryArgs),
     _schema_tool("add_region", "加一个材料块(多材料/分区热源);调用即切到 gmsh 网格后端。", AddRegionArgs),
+    _schema_tool(
+        "use_gmsh_mesh",
+        "用户点名要用 gmsh 生成网格(而非内建网格)时调用;单材料也适用,无参数。",
+        UseGmshMeshArgs,
+    ),
     _schema_tool("use_geo_file", "用户直接提供 geo/msh 网格文件时调用。", UseGeoFileArgs),
     _schema_tool("set_transient", "切到瞬态(随时间演化)分析;给总时长/时间步/初温。", SetTransientArgs),
     _schema_tool(
@@ -477,6 +563,8 @@ async def parse_intent(
                 result = sess.set_boundary(tc.arguments)
             elif tc.name == "add_region":
                 result = sess.add_region(tc.arguments)
+            elif tc.name == "use_gmsh_mesh":
+                result = sess.use_gmsh_mesh(tc.arguments)
             elif tc.name == "use_geo_file":
                 result = sess.use_geo_file(tc.arguments)
             elif tc.name == "set_transient":

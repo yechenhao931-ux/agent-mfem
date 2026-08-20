@@ -1,0 +1,24 @@
+{
+  "problem": { "type": "steady_heat" },
+  "domain": {
+    "dim": 2,
+    "shape": "rectangle",
+    "size": [1.0, 1.0],
+    "mesh": { "element": "quad", "resolution": [128, 128] }
+  },
+  "physics": {
+    "material": { "conductivity": 1.0 },
+    "source": { "value": 1.0 },
+    "boundary": {
+      "left":   { "type": "dirichlet", "temperature": 0.0 },
+      "right":  { "type": "dirichlet", "temperature": 0.0 },
+      "bottom": { "type": "dirichlet", "temperature": 0.0 },
+      "top":    { "type": "dirichlet", "temperature": 0.0 }
+    }
+  },
+  "numerics": {
+    "fem": { "order": 1 },
+    "solver": { "type": "cg", "preconditioner": "jacobi", "tol": 1e-12, "max_iter": 5000 }
+  },
+  "output": { "name": "t0_ex1_2d" }
+}
