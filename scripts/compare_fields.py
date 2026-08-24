@@ -23,8 +23,8 @@ points the agent's mesh cannot locate, reported rather than silently dropped.
 from __future__ import annotations
 
 import argparse
-import math
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -36,6 +36,33 @@ from agent_mfem.probe import probe_field, sample_grid  # noqa: E402
 # Odd on purpose — see `sample_grid`: an even count lines up with common mesh
 # resolutions and drops several percent of the sample onto superconvergent nodes.
 _DEFAULT_PROBE = {2: 41, 3: 17}
+
+
+@dataclass
+class Score:
+    """One agent run measured against one reference, in kelvin.
+
+    `span` is the reference's own temperature range over the located points, so
+    `rms / span` and `max / span` are comparable across runs of the same case.
+    """
+
+    rms: float
+    max: float
+    at: tuple[float, ...]
+    span: float
+    located: int
+    probed: int
+    missed: int
+    origin: list[float]
+    size: list[float]
+
+    @property
+    def rel_max(self) -> float:
+        return self.max / self.span if self.span > 0 else float("nan")
+
+    @property
+    def rel_rms(self) -> float:
+        return self.rms / self.span if self.span > 0 else float("nan")
 
 
 def _find_pair(path: Path) -> tuple[Path, Path]:
@@ -77,16 +104,16 @@ def _bbox(mesh: Path) -> tuple[list[float], list[float]]:
     return lo, [h - l for l, h in zip(lo, hi)]
 
 
-def compare(ref: Path, agent: Path, probe: int | None) -> int:
+def score(ref: Path, agent: Path, probe: int | None = None) -> Score:
+    """Sample both fields on the reference's bounding box and measure the gap.
+
+    Raises ValueError when no probe point lands inside both meshes, which means
+    the two runs do not describe the same geometry at all.
+    """
     ref_mesh, ref_gf = _find_pair(ref)
     agent_mesh, agent_gf = _find_pair(agent)
     origin, size = _bbox(ref_mesh)
-    dim = len(size)
-    n = probe or _DEFAULT_PROBE[dim]
-
-    print(f"参考解   : {ref_gf}")
-    print(f"agent    : {agent_gf}")
-    print(f"采样域   : origin={[round(o, 6) for o in origin]} size={[round(s, 6) for s in size]}")
+    n = probe or _DEFAULT_PROBE[len(size)]
 
     pts = sample_grid(size, n, origin=origin)
     t_ref = probe_field(ref_mesh, ref_gf, pts)
@@ -95,28 +122,47 @@ def compare(ref: Path, agent: Path, probe: int | None) -> int:
     pairs = [(p, a, b) for p, a, b in zip(pts, t_agent, t_ref)
              if a is not None and b is not None]
     if not pairs:
-        print("\n✖ 没有任何探针点同时落在两个网格内 —— 两者几何不重叠")
-        return 1
+        raise ValueError("没有任何探针点同时落在两个网格内 —— 两者几何不重叠")
 
-    missed = sum(1 for a, b in zip(t_agent, t_ref) if b is not None and a is None)
     ref_vals = [b for _, _, b in pairs]
-    span = max(ref_vals) - min(ref_vals)
     diffs = [(abs(a - b), p) for p, a, b in pairs]
     worst, worst_at = max(diffs, key=lambda t: t[0])
-    rms = (sum(d * d for d, _ in diffs) / len(diffs)) ** 0.5
+    return Score(
+        rms=(sum(d * d for d, _ in diffs) / len(diffs)) ** 0.5,
+        max=worst,
+        at=tuple(worst_at),
+        span=max(ref_vals) - min(ref_vals),
+        located=len(pairs),
+        probed=len(pts),
+        missed=sum(1 for a, b in zip(t_agent, t_ref) if b is not None and a is None),
+        origin=origin,
+        size=size,
+    )
 
-    print(f"探针点   : {len(pairs)}/{len(pts)}"
-          + (f"   ⚠ {missed} 点落在 agent 网格外" if missed else ""))
-    print(f"参考量程 : {span:.6g}")
-    if span <= 0:
+
+def compare(ref: Path, agent: Path, probe: int | None) -> int:
+    print(f"参考解   : {_find_pair(ref)[1]}")
+    print(f"agent    : {_find_pair(agent)[1]}")
+    try:
+        s = score(ref, agent, probe)
+    except ValueError as e:
+        print(f"\n✖ {e}")
+        return 1
+
+    print(f"采样域   : origin={[round(o, 6) for o in s.origin]} "
+          f"size={[round(v, 6) for v in s.size]}")
+    print(f"探针点   : {s.located}/{s.probed}"
+          + (f"   ⚠ {s.missed} 点落在 agent 网格外" if s.missed else ""))
+    print(f"参考量程 : {s.span:.6g}")
+    if s.span <= 0:
         print("\n⚠ 参考解是常数场, 无法按量程归一化, 只给绝对值")
-        print(f"RMS 误差 : {rms:.4e}\nMax 误差 : {worst:.4e}")
+        print(f"RMS 误差 : {s.rms:.4e}\nMax 误差 : {s.max:.4e}")
         return 0
 
     print()
-    print(f"RMS 误差 : {rms:.4e}   相对 {rms / span:.4%}")
-    print(f"Max 误差 : {worst:.4e}   相对 {worst / span:.4%}   @ "
-          + "(" + ", ".join(f"{c:.5g}" for c in worst_at) + ")")
+    print(f"RMS 误差 : {s.rms:.4e}   相对 {s.rel_rms:.4%}")
+    print(f"Max 误差 : {s.max:.4e}   相对 {s.rel_max:.4%}   @ "
+          + "(" + ", ".join(f"{c:.5g}" for c in s.at) + ")")
     return 0
 
 
