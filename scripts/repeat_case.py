@@ -145,10 +145,16 @@ async def _one(intent: str, workdir: Path, temperature: float | None,
 
 
 def _report(runs: list[dict[str, Any]], tol: float) -> None:
-    print(f"\n{'=' * 96}")
+    # dt is the key discretization choice for a transient run, so surface it —
+    # but only when the case actually is one, to keep steady tables narrow.
+    transient = any((r.get("dsl") or {}).get("numerics", {}).get("time")
+                    for r in runs)
+
+    print(f"\n{'=' * (105 if transient else 96)}")
+    dt_head = f"{'dt':>9}" if transient else ""
     print(f"  {'#':<3}{'状态':<7}{'解析轮':>7}{'修复':>5}{'追问':>5}{'阶':>4}"
-          f"{'网格':>10}{'RMS(K)':>12}{'Max 相对':>11}{'判定':>7}{'耗时(s)':>9}")
-    print(f"  {'-' * 92}")
+          f"{'网格':>10}{dt_head}{'RMS(K)':>12}{'Max 相对':>11}{'判定':>7}{'耗时(s)':>9}")
+    print(f"  {'-' * (101 if transient else 92)}")
 
     for i, r in enumerate(runs, 1):
         s: Score | None = r.get("score")
@@ -156,6 +162,11 @@ def _report(runs: list[dict[str, Any]], tol: float) -> None:
         order = str(d.get("numerics", {}).get("fem", {}).get("order", "-"))
         res = d.get("domain", {}).get("mesh", {}).get("resolution")
         mesh = "×".join(map(str, res)) if res else "-"
+        dt_col = ""
+        if transient:
+            tcfg = d.get("numerics", {}).get("time") or {}
+            dt = tcfg.get("dt")
+            dt_col = f"{dt:>9g}" if isinstance(dt, (int, float)) else f"{'-':>9}"
         if s is None:
             verdict, rms, rel = "FAIL", "-", "-"
         else:
@@ -163,7 +174,7 @@ def _report(runs: list[dict[str, Any]], tol: float) -> None:
             verdict = "PASS" if ok else "FAIL"
             rms, rel = f"{s.rms:.3e}", f"{s.rel_max:.4%}"
         print(f"  {i:<3}{r['status']:<7}{r['parse_rounds'] or '-':>7}{r['attempts']:>5}"
-              f"{len(r['asked']):>5}{order:>4}{mesh:>10}{rms:>12}{rel:>11}"
+              f"{len(r['asked']):>5}{order:>4}{mesh:>10}{dt_col}{rms:>12}{rel:>11}"
               f"{verdict:>7}{r['seconds']:>9.1f}")
 
     ok = [r for r in runs if r.get("score") and r["score"].rel_max <= tol]

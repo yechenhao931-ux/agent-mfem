@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import argparse
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -55,6 +55,10 @@ class Score:
     missed: int
     origin: list[float]
     size: list[float]
+    # Physical time both fields represent, when transient runs declared it (see
+    # `_time_guard`); None for steady runs, which carry no time.
+    sampling_time: str | None = None
+    notes: list[str] = field(default_factory=list)
 
     @property
     def rel_max(self) -> float:
@@ -63,6 +67,49 @@ class Score:
     @property
     def rel_rms(self) -> float:
         return self.rms / self.span if self.span > 0 else float("nan")
+
+
+def _read_meta(gf: Path) -> dict[str, str] | None:
+    """The `<stem>.meta` sidecar `dump_solution` writes next to a .gf, or None."""
+    m = gf.with_suffix(".meta")
+    if not m.is_file():
+        return None
+    out: dict[str, str] = {}
+    for ln in m.read_text().splitlines():
+        if "=" in ln:
+            k, v = ln.split("=", 1)
+            out[k.strip()] = v.strip()
+    return out
+
+
+def _time_guard(ref_gf: Path, agent_gf: Path) -> tuple[str | None, list[str]]:
+    """Refuse to score two transient runs that represent different physical times.
+
+    A `.gf` carries no timestamp, so comparing a t=1.0 field against a t=2.0 one
+    would silently return a meaningless number. The `.meta` sidecar closes that:
+    when both sides declare a transient `t_end` and the two disagree, this raises;
+    when only one side declares it, it warns rather than blocks (the other side is
+    a legacy or hand-written dump); steady runs carry no time and pass untouched.
+    """
+    def t_end(gf: Path) -> float | None:
+        m = _read_meta(gf)
+        if m and m.get("problem") == "transient_heat" and "t_end" in m:
+            return float(m["t_end"])
+        return None
+
+    tr, ta = t_end(ref_gf), t_end(agent_gf)
+    if tr is not None and ta is not None:
+        if abs(tr - ta) > 1e-6 * max(1.0, abs(tr)):
+            raise ValueError(
+                f"两侧瞬态终时不一致: 参考 t_end={tr:g}, agent t_end={ta:g} —— "
+                "在不同物理时刻比较无意义, 拒绝打分"
+            )
+        return f"{tr:g}", []
+    if tr is not None or ta is not None:
+        side = "参考" if tr is not None else "agent"
+        t = tr if tr is not None else ta
+        return None, [f"⚠ 仅 {side} 侧声明瞬态终时 t_end={t:g}, 另一侧无 .meta, 未校验时刻一致"]
+    return None, []
 
 
 def _find_pair(path: Path) -> tuple[Path, Path]:
@@ -112,6 +159,7 @@ def score(ref: Path, agent: Path, probe: int | None = None) -> Score:
     """
     ref_mesh, ref_gf = _find_pair(ref)
     agent_mesh, agent_gf = _find_pair(agent)
+    sampling_time, notes = _time_guard(ref_gf, agent_gf)  # raises on transient time mismatch
     origin, size = _bbox(ref_mesh)
     n = probe or _DEFAULT_PROBE[len(size)]
 
@@ -137,6 +185,8 @@ def score(ref: Path, agent: Path, probe: int | None = None) -> Score:
         missed=sum(1 for a, b in zip(t_agent, t_ref) if b is not None and a is None),
         origin=origin,
         size=size,
+        sampling_time=sampling_time,
+        notes=notes,
     )
 
 
@@ -151,6 +201,10 @@ def compare(ref: Path, agent: Path, probe: int | None) -> int:
 
     print(f"采样域   : origin={[round(o, 6) for o in s.origin]} "
           f"size={[round(v, 6) for v in s.size]}")
+    if s.sampling_time is not None:
+        print(f"采样时刻 : t = {s.sampling_time} s  (两侧瞬态终时一致)")
+    for note in s.notes:
+        print(note)
     print(f"探针点   : {s.located}/{s.probed}"
           + (f"   ⚠ {s.missed} 点落在 agent 网格外" if s.missed else ""))
     print(f"参考量程 : {s.span:.6g}")

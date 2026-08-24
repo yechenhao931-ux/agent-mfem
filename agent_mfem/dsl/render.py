@@ -197,7 +197,7 @@ _VERIFY_DIAG_LINES = (
 )
 
 
-def _dump_lines(name: str) -> list[str]:
+def _dump_lines(name: str, *, time_expr: str | None = None) -> list[str]:
     """Write the mesh and the solved GridFunction in MFEM's own text formats.
 
     The ParaView output duplicates nodes per cell and prints at the stream's
@@ -205,12 +205,26 @@ def _dump_lines(name: str) -> list[str]:
     `.gf` at precision 17 are lossless and share a parser with any other MFEM
     program's output — which is what lets a harness diff this solution against a
     reference code's, degree of freedom by degree of freedom.
+
+    A `<name>.meta` sidecar records the physical time the field represents so the
+    comparator can refuse to score two runs at different times. Steady runs carry
+    no time; `time_expr` is the C++ expression for a transient run's final time
+    (its `t_final` variable), written so a t=1.0 field is never silently compared
+    against a t=2.0 one.
     """
-    return [
+    lines = [
         "   // ---------- Raw solution dump (verification harnesses) ----------",
         f'   mesh.Save("{name}.mesh", 17);',
         f'   T.Save("{name}.gf", 17);',
     ]
+    if time_expr is None:
+        lines.append(f'   {{ ofstream meta("{name}.meta"); meta << "problem=steady_heat\\n"; }}')
+    else:
+        lines.append(
+            f'   {{ ofstream meta("{name}.meta"); meta << "problem=transient_heat\\n"'
+            f' << "t_end=" << {time_expr} << "\\n"; }}'
+        )
+    return lines
 
 
 def render(
@@ -876,7 +890,7 @@ def _render_transient(dsl: HeatDSL, *, dump_solution: bool = False) -> RenderRes
     )
     b.add(f'   cout << "wrote ParaView collection: " << "{name}" << endl;', field="output.name")
     if dump_solution:
-        b.add(*_dump_lines(name))
+        b.add(*_dump_lines(name, time_expr="t_final"))
     b.add("   return 0;", "}")
 
     return b.result()
