@@ -52,6 +52,8 @@ def main() -> int:
     p.add_argument("--resolutions", type=int, nargs="+", default=[12, 16, 24, 32],
                    help="每轴单元数(各向同性), 默认 12 16 24 32")
     p.add_argument("--orders", type=int, nargs="+", default=[1, 2], help="有限元阶次")
+    p.add_argument("--dts", type=float, nargs="+", default=None,
+                   help="瞬态: 时间步 dt 扫描 (s)。默认用 DSL 自带的单点; 稳态忽略")
     p.add_argument("--probe", type=int, default=None, help="每轴探针点数")
     p.add_argument("--timeout", type=float, default=3600, help="单次编译+运行超时(秒)")
     args = p.parse_args()
@@ -63,38 +65,55 @@ def main() -> int:
 
     raw = json.loads(args.correct.read_text())
     dim = raw["domain"]["dim"]
+    # dt is a real agent choice for transient runs (set_transient requires it), so
+    # the numerical floor must sweep it too — else the O(dt) time error is invisible.
+    transient = raw.get("problem", {}).get("type") == "transient_heat"
+    if transient:
+        base_dt = (raw.get("numerics", {}).get("time") or {}).get("dt")
+        dts = args.dts or ([base_dt] if base_dt else None)
+        if not dts:
+            raise SystemExit("瞬态用例需 --dts 或 DSL 里带 numerics.time.dt")
+    else:
+        dts = [None]
     work = ROOT / "workspace" / f"calib_{args.case.name}"
     work.mkdir(parents=True, exist_ok=True)
 
     print(f"用例     : {args.case}")
-    print(f"基准 DSL : {args.correct}  (物理已知正确)")
-    print(f"\n{'=' * 78}\n  数值误差地板 —— 同一份正确物理, 只改 agent 可自由选择的离散参数\n{'=' * 78}")
-    print(f"  {'网格':<12}{'阶次':>5}{'自由度':>10}{'RMS 相对':>12}{'Max 相对':>12}{'耗时(s)':>10}")
+    print(f"基准 DSL : {args.correct}  (物理已知正确" + (", 瞬态)" if transient else ")"))
+    print(f"\n{'=' * 84}\n  数值误差地板 —— 同一份正确物理, 只改 agent 可自由选择的离散参数\n{'=' * 84}")
+    head = f"  {'网格':<12}{'阶次':>5}" + (f"{'dt':>8}" if transient else "")
+    print(head + f"{'自由度':>10}{'RMS 相对':>12}{'Max 相对':>12}{'耗时(s)':>10}")
 
     floor_rms = floor_max = 0.0
     for n in args.resolutions:
         for order in args.orders:
-            d = copy.deepcopy(raw)
-            d["domain"]["mesh"]["resolution"] = [n] * dim
-            d["numerics"]["fem"]["order"] = order
-            tag = f"n{n}o{order}"
-            t0 = time.time()
-            try:
-                gf = _solve(d, work, tag, args.timeout)
-                s = score(args.case, gf, args.probe)
-            except (RuntimeError, ValueError) as e:
-                print(f"  {'×'.join([str(n)]*dim):<12}{order:>5}   {str(e)[:48]}")
-                continue
-            floor_rms = max(floor_rms, s.rel_rms)
-            floor_max = max(floor_max, s.rel_max)
-            print(f"  {'×'.join([str(n)]*dim):<12}{order:>5}{s.located:>10}"
-                  f"{s.rel_rms:>11.4%}{s.rel_max:>12.4%}{time.time()-t0:>10.1f}")
+            for dt in dts:
+                d = copy.deepcopy(raw)
+                d["domain"]["mesh"]["resolution"] = [n] * dim
+                d["numerics"]["fem"]["order"] = order
+                tag = f"n{n}o{order}"
+                if transient:
+                    d["numerics"]["time"]["dt"] = dt
+                    tag += f"dt{dt}"
+                mesh_lbl = "×".join([str(n)] * dim)
+                dt_lbl = f"{dt:>8g}" if transient else ""
+                t0 = time.time()
+                try:
+                    gf = _solve(d, work, tag, args.timeout)
+                    s = score(args.case, gf, args.probe)
+                except (RuntimeError, ValueError) as e:
+                    print(f"  {mesh_lbl:<12}{order:>5}{dt_lbl}   {str(e)[:44]}")
+                    continue
+                floor_rms = max(floor_rms, s.rel_rms)
+                floor_max = max(floor_max, s.rel_max)
+                print(f"  {mesh_lbl:<12}{order:>5}{dt_lbl}{s.located:>10}"
+                      f"{s.rel_rms:>11.4%}{s.rel_max:>12.4%}{time.time()-t0:>10.1f}")
 
     vdir = args.case / "variants"
     variants = sorted(vdir.glob("*.json")) if vdir.is_dir() else []
     ceil_rms = ceil_max = float("inf")
     if variants:
-        print(f"\n{'=' * 78}\n  物理错误天花板 —— 手工构造的真实错误, 用 agent 常见的 16³ order 1 求解\n{'=' * 78}")
+        print(f"\n{'=' * 84}\n  物理错误天花板 —— 手工构造的真实错误, 用 agent 常见的 16^dim order 1 求解\n{'=' * 84}")
         print(f"  {'变体':<26}{'RMS 相对':>12}{'Max 相对':>12}{'耗时(s)':>10}")
         for v in variants:
             d = json.loads(v.read_text())

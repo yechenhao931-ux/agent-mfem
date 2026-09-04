@@ -1,4 +1,4 @@
-# 稳态热 DSL 规范 (v1)
+# 热传导 DSL 规范
 
 DSL 是 Agent 与 C++ 模板之间的契约,也是逐字段修复的对象。设计三原则:
 
@@ -13,10 +13,10 @@ DSL 是 Agent 与 C++ 模板之间的契约,也是逐字段修复的对象。设
 ## 1. 顶层结构
 
 ```yaml
-problem:   { type: steady_heat }       # v1 仅 steady_heat
+problem:   { type: steady_heat }       # steady_heat | transient_heat
 domain:    { ... }                     # 几何 + 网格
-physics:   { material, source, boundary }
-numerics:  { fem, solver }
+physics:   { material, source, surface_sources, boundary }
+numerics:  { fem, solver, time }
 output:    { vtk_file }
 ```
 
@@ -44,6 +44,27 @@ output:    { vtk_file }
 
 > 多材料时 `material`/`source` 不填,改用 `regions`(见 3.3)。
 
+### 3.2 surface_sources — 三维局部狭缝面热流
+
+`physics.surface_sources` 是可叠加列表，独立于 `boundary`：同一顶面可以同时承受扫描
+曝光热流和对流散热。当前元素 `type=slit` 表示三维外表面上的有限矩形狭缝：
+
+| 字段 | 说明 |
+| --- | --- |
+| `face` | 三维命名面；掩模薄板通常为 `top` |
+| `peak_flux` | 进入固体的正吸收热流，W/m² |
+| `length` / `width` | 狭缝长轴和短轴全尺寸，m |
+| `angle_deg` | 长轴相对面内第一坐标轴的角度 |
+| `edge_smoothing` | 可选 tanh 边缘过渡长度；0 为理想硬边缘 |
+| `center` | t=0 的面内绝对坐标 `[u,v]` |
+| `velocity` | 面内恒定扫描速度 `[vu,vv]`，m/s |
+| `active_time` | 可选曝光窗口 `[t_start,t_end]`，窗口外热流为 0 |
+
+面内坐标顺序：`top/bottom=[x,y]`、`left/right=[y,z]`、
+`front/back=[x,z]`。移动或带曝光窗口的狭缝必须使用 `transient_heat`；不能与同面的
+Dirichlet 边界并用，但可与 Neumann/绝热或 convection 叠加。渲染器用
+`BoundaryLFIntegrator(q_abs)` 装配，瞬态时每步 `SetTime` 后重新装配边界载荷。
+
 ### 3.3 regions — 多材料 / 分区热源 (gmsh 后端)
 
 `physics.regions` 是材料块列表,**非空即切到 gmsh 后端**,取代全局 `material`/`source`。
@@ -69,7 +90,7 @@ output:    { vtk_file }
 > ⚠ MFEM 4.8 只认 **MSH 2.2 ASCII**,`mesh_build.py` 调 gmsh 固定 `-format msh22`
 > (gmsh 4.x 默认 msh4.1 会被 MFEM 误读)。gmsh 路径:`$GMSH_BIN` 或 `/Applications/Gmsh.app/...`。
 
-### 3.2 boundary — 命名面
+### 3.4 boundary — 命名面
 
 键为面名,值为 BC。**省略的面默认绝热** (`neumann flux=0`)。
 
@@ -108,10 +129,12 @@ output:    { vtk_file }
 
 $$\int_\Omega k\,\nabla T\cdot\nabla w \;+\; \sum_{\text{Robin}}\oint_{\Gamma} h\,T\,w
  \;=\; \int_\Omega f\,w \;-\; \sum_{\text{Neumann}}\oint_{\Gamma} q\,w
+ \;+\; \sum_{\text{surface source}}\oint_{\Gamma} q_{abs}\,w
  \;+\; \sum_{\text{Robin}}\oint_{\Gamma} h\,T_\infty\,w$$
 
 对应 MFEM:`DiffusionIntegrator(k)` · `BoundaryMassIntegrator(h)` · `DomainLFIntegrator(f)` ·
-`BoundaryLFIntegrator(−q)` / `BoundaryLFIntegrator(h·T∞)`;
+`BoundaryLFIntegrator(−q)` / `BoundaryLFIntegrator(q_abs)` /
+`BoundaryLFIntegrator(h·T∞)`;
 输出 `ParaViewDataCollection` + `VTKFormat::ASCII`。
 
 ## 7. field_map (错误反向定位的依据)
@@ -131,13 +154,14 @@ python -m agent_mfem.dsl examples/steady_heat_2d.json out.cpp
 ```
 
 ```python
-from agent_mfem.dsl import SteadyHeatDSL, render, build_mesh
-dsl = SteadyHeatDSL.from_dict(data)   # 校验,非法即抛 ValidationError
+from agent_mfem.dsl import HeatDSL, render, build_mesh
+dsl = HeatDSL.from_dict(data)   # 校验,非法即抛 ValidationError
 res = render(dsl)                      # res.code, res.field_map
 if dsl.domain.mesh.backend == "gmsh":
     build_mesh(dsl, out_dir)           # 写 .geo + 调 gmsh → .msh(供 cpp 加载)
 ```
 
 示例见 `examples/`:`steady_heat_2d` · `steady_heat_convection_2d` (Robin) · `steady_heat_3d`
-· `steady_heat_multimat_2d` (gmsh 双材料+分区热源)。均已通过 MFEM 4.8 编译 + 运行
+· `steady_heat_multimat_2d` (gmsh 双材料+分区热源) · `moving_slit_surface_3d`
+(三维薄板顶面扫描狭缝)。均已通过 MFEM 4.8 编译 + 运行
 (CG 收敛、无 NaN;多材料案例属性正确、全 quad、温度有界) 验证。

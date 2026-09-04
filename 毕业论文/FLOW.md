@@ -531,3 +531,13 @@ S1 当前准备状态:
   SQLite FTS5 trigram/BM25 + `BAAI/bge-small-zh-v1.5` 稠密向量 + RRF,小语料精确余弦扫描,
   不引入独立向量数据库。首要接入链为
   `DIAGNOSE_RULE → RAG_FAILURE → DIAGNOSE_LLM/REPAIR`,随后补 `RAG_PARSE` 与 `RAG_SANITY`。
+- 2026-09-02:**三维薄板移动狭缝面热流**。新增独立于 boundary 的
+  `physics.surface_sources[]/SlitSurfaceSource{face,peak_flux,length,width,angle_deg,
+  edge_smoothing,center,velocity,active_time}`；`peak_flux` 采用进入固体为正的 W/m²，
+  通过 `BoundaryLFIntegrator` 加入 RHS，可与同面 convection 及 gmsh 多材料叠加。移动/时间窗
+  载荷归入统一 `bdynamic`，每个后向欧拉步 `SetTime→Assemble`；schema 拒绝 2D、错误面内
+  维数、移动稳态及 Dirichlet 同面冲突。NL 增 `set_slit_surface_source`，sanity 增狭缝切向
+  网格和单步扫描距离检查。例 `moving_slit_surface_3d` / case7 用石英薄板顶面有限曝光扫描，
+  独立 MFEM 参考程序验证吸收 1.92 J、内能增加 1.92 J、相对守恒误差约 7e-13；加密后
+  RMS 变化约 1.44%、Max 约 7.76%。硬边缘模式保留(`edge_smoothing=0`)，基准用有限 tanh
+  边缘过渡降低移动不连续载荷的网格敏感性。

@@ -10,9 +10,9 @@ the field-level fixer edits. Design goals:
 - **Self-validating.** Types, value ranges, dim/shape/element consistency, face
   validity and well-posedness are all enforced here.
 
-v1 scope: steady heat, 2D rectangle / 3D box (Cartesian), constant conductivity
-and constant body source, Dirichlet / Neumann / convection (Robin) BCs,
-CG / GMRES / BiCGSTAB with Jacobi or none.
+Current scope: steady/transient heat, 2D rectangle / 3D box, constant or Gaussian
+body sources, moving slit surface fluxes, Dirichlet / Neumann / convection (Robin)
+BCs, and CG / GMRES / BiCGSTAB with Jacobi or none.
 """
 
 from __future__ import annotations
@@ -169,6 +169,42 @@ class GaussianSource(BaseModel):
 Source = Annotated[Union[ConstantSource, GaussianSource], Field(discriminator="type")]
 
 
+class SlitSurfaceSource(BaseModel):
+    """Finite rectangular heat-flux slit moving tangentially over a 3D boundary face.
+
+    ``center`` and ``velocity`` use the face-local coordinate order documented in
+    ``faces.FACE_TANGENT_AXES``.  ``peak_flux`` is positive *into* the solid, unlike
+    ``NeumannBC.flux`` which follows the outward-flux sign convention.
+    """
+
+    type: Literal["slit"] = "slit"
+    face: str = Field(..., description="Named 3D face carrying the slit heat flux.")
+    peak_flux: float = Field(..., gt=0, description="Absorbed heat flux into the solid, W/m^2.")
+    length: float = Field(..., gt=0, description="Full slit length along its local major axis, m.")
+    width: float = Field(..., gt=0, description="Full slit width along its local minor axis, m.")
+    angle_deg: float = Field(
+        0.0,
+        description="Major-axis angle in the face-local plane, degrees from the first tangent axis.",
+    )
+    edge_smoothing: float = Field(
+        0.0,
+        ge=0,
+        description="Optional tanh edge-transition length, m. 0 gives an ideal hard-edged slit.",
+    )
+    center: list[float] = Field(
+        ...,
+        description="Initial center in face-local coordinates [u,v], m.",
+    )
+    velocity: list[float] = Field(
+        default_factory=lambda: [0.0, 0.0],
+        description="Constant face-local scan velocity [vu,vv], m/s. Nonzero requires transient_heat.",
+    )
+    active_time: list[float] | None = Field(
+        None,
+        description="Optional exposure window [t_start,t_end] in seconds; active at both endpoints.",
+    )
+
+
 class Region(BaseModel):
     """A named material block (gmsh backend). Becomes a gmsh physical group; its
     1-based order in physics.regions is its MFEM element attribute."""
@@ -220,6 +256,10 @@ class Physics(BaseModel):
         None, description="Single global material (builtin backend). Ignored when regions are set."
     )
     source: Source = Field(default_factory=ConstantSource)
+    surface_sources: list[SlitSurfaceSource] = Field(
+        default_factory=list,
+        description="Additive localized heat fluxes on exterior faces; independent of boundary cooling.",
+    )
     regions: list[Region] = Field(
         default_factory=list,
         description="Material blocks for the gmsh backend; each carries its own k and source. "
@@ -439,6 +479,48 @@ class HeatDSL(BaseModel):
                 raise ValueError(
                     "a moving gaussian source (nonzero velocity) is time-varying "
                     "→ needs problem.type='transient_heat'"
+                )
+        return self
+
+    @model_validator(mode="after")
+    def _check_surface_sources(self) -> "HeatDSL":
+        """Moving rectangular slits are 3D face loads and must not overlap essential BCs."""
+        sources = self.physics.surface_sources
+        if not sources:
+            return self
+        if self.domain.dim != 3:
+            raise ValueError("slit surface heat sources require a 3D domain")
+
+        valid = FACES_BY_DIM[3]
+        for i, src in enumerate(sources):
+            prefix = f"physics.surface_sources.{i}"
+            if src.face not in valid:
+                raise ValueError(
+                    f"{prefix}.face={src.face!r} is invalid; valid 3D faces are {list(valid)}"
+                )
+            if len(src.center) != 2:
+                raise ValueError(f"{prefix}.center must have length 2 in face-local coordinates")
+            if len(src.velocity) != 2:
+                raise ValueError(f"{prefix}.velocity must have length 2 in face-local coordinates")
+            if src.edge_smoothing > 0.5 * min(src.length, src.width):
+                raise ValueError(
+                    f"{prefix}.edge_smoothing must not exceed half the smaller slit dimension"
+                )
+            if src.active_time is not None:
+                if len(src.active_time) != 2:
+                    raise ValueError(f"{prefix}.active_time must be [t_start,t_end]")
+                t0, t1 = src.active_time
+                if t0 < 0 or t1 <= t0:
+                    raise ValueError(f"{prefix}.active_time needs 0 <= t_start < t_end")
+            time_dependent = any(v != 0.0 for v in src.velocity) or src.active_time is not None
+            if time_dependent and self.problem.type != "transient_heat":
+                raise ValueError(
+                    f"{prefix} moves or has an exposure window and therefore needs transient_heat"
+                )
+            if isinstance(self.physics.boundary[src.face], DirichletBC):
+                raise ValueError(
+                    f"{prefix} cannot be applied on Dirichlet face {src.face!r}; "
+                    "use an adiabatic/neumann or convection boundary there"
                 )
         return self
 

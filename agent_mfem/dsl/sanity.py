@@ -14,7 +14,8 @@ from math import ceil, sqrt
 from pathlib import Path
 from typing import Any, Literal
 
-from agent_mfem.dsl.schema import GaussianSource, HeatDSL
+from agent_mfem.dsl.faces import FACE_TANGENT_AXES
+from agent_mfem.dsl.schema import GaussianSource, HeatDSL, SlitSurfaceSource
 
 
 Severity = Literal["error", "warning", "suggestion"]
@@ -60,6 +61,14 @@ _NSTEPS_WARN = 500_000  # very long run; dt is likely far too small
 _MOVE_RATIO_SUGGEST = 1.0  # ≤ 1σ per step: smooth trail
 _MOVE_RATIO_WARN = 3.0  # > 3σ per step: deposits beaded / path aliased
 _MOVE_RATIO_TARGET = 0.5  # target σ-fraction per step when proposing a corrected dt
+
+# A hard-edged rectangular surface slit is easier to miss than a smooth Gaussian.
+# Resolve its narrow dimension spatially and limit scan displacement per step.
+_SLIT_MIN_CELLS = 3.0
+_SLIT_TARGET_CELLS = 5.0
+_SLIT_MOVE_SUGGEST = 1.0 / 3.0
+_SLIT_MOVE_WARN = 1.0
+_SLIT_MOVE_TARGET = 0.25
 
 
 # A small material inclusion (gmsh region box) needs enough cells across its smallest
@@ -121,9 +130,11 @@ def sanity_check(dsl: HeatDSL) -> SanityReport:
     issues: list[SanityIssue] = []
     issues.extend(check_mesh_anisotropy(dsl))
     issues.extend(check_gaussian_source_resolution(dsl))
+    issues.extend(check_slit_surface_resolution(dsl))
     issues.extend(check_material_range(dsl))
     issues.extend(check_transient_time_step(dsl))
     issues.extend(check_moving_source_step(dsl))
+    issues.extend(check_moving_slit_step(dsl))
     issues.extend(check_region_resolution(dsl))
     return SanityReport(issues=issues)
 
@@ -301,6 +312,64 @@ def check_gaussian_source_resolution(
             )
         )
 
+    return issues
+
+
+def check_slit_surface_resolution(
+    dsl: HeatDSL,
+    *,
+    min_cells: float = _SLIT_MIN_CELLS,
+    target_cells: float = _SLIT_TARGET_CELLS,
+) -> list[SanityIssue]:
+    """Check that each hard-edged surface slit is resolved across its narrow width."""
+    if not dsl.physics.surface_sources:
+        return []
+    cell_sizes = _cell_sizes(dsl)
+    issues: list[SanityIssue] = []
+    for i, src in enumerate(dsl.physics.surface_sources):
+        axes = FACE_TANGENT_AXES[3][src.face]
+        tangent_h = [cell_sizes[a] for a in axes]
+        feature_scale = (
+            min(src.width, 2.0 * src.edge_smoothing)
+            if src.edge_smoothing > 0.0
+            else src.width
+        )
+        cells = feature_scale / max(tangent_h)
+        if cells >= target_cells:
+            continue
+        level: Severity = "warning" if cells < min_cells else "suggestion"
+        code = "slit_surface_underresolved" if level == "warning" else "slit_surface_resolution_margin"
+        issues.append(
+            SanityIssue(
+                level=level,
+                code=code,
+                field=f"physics.surface_sources.{i}.width",
+                message=(
+                    f"Surface slit {i} has only {cells:.2f} cells across its smallest "
+                    f"{feature_scale:g} m width/edge scale; the moving flux may be missed by "
+                    "boundary quadrature or "
+                    "produce a mesh-dependent peak temperature."
+                ),
+                metric="slit_width / max(tangent_cell_size)",
+                value={
+                    "cells_across_width": round(cells, 6),
+                    "width": src.width,
+                    "edge_smoothing": src.edge_smoothing,
+                    "feature_scale": feature_scale,
+                    "tangent_cell_sizes": [round(h, 12) for h in tangent_h],
+                },
+                threshold=f">= {min_cells:g}; {target_cells:g} preferred",
+                suggestion={
+                    "field": "domain.mesh.resolution",
+                    "value": _suggest_slit_resolution(
+                        dsl, src, target_cells, feature_scale=feature_scale
+                    ),
+                    "reason": (
+                        f"target at least {target_cells:g} cells across the slit width/edge scale"
+                    ),
+                },
+            )
+        )
     return issues
 
 
@@ -546,6 +615,60 @@ def _max_source_speed(src: GaussianSource) -> float | None:
     return None
 
 
+def check_moving_slit_step(
+    dsl: HeatDSL,
+    *,
+    ratio_suggest: float = _SLIT_MOVE_SUGGEST,
+    ratio_warn: float = _SLIT_MOVE_WARN,
+    ratio_target: float = _SLIT_MOVE_TARGET,
+) -> list[SanityIssue]:
+    """Limit a moving slit to a fraction of its narrow width per time step."""
+    if dsl.problem.type != "transient_heat" or dsl.numerics.time is None:
+        return []
+    dt = dsl.numerics.time.dt
+    t_end = dsl.numerics.time.t_end
+    issues: list[SanityIssue] = []
+    for i, src in enumerate(dsl.physics.surface_sources):
+        speed = sqrt(sum(v * v for v in src.velocity))
+        if speed <= 0.0:
+            continue
+        displacement = speed * dt
+        ratio = displacement / src.width
+        if ratio <= ratio_suggest:
+            continue
+        dt_target = ratio_target * src.width / speed
+        issues.append(
+            SanityIssue(
+                level="warning" if ratio > ratio_warn else "suggestion",
+                code="moving_slit_understepped",
+                field="numerics.time.dt",
+                message=(
+                    f"Moving surface slit {i} advances {displacement:g} m per step, "
+                    f"{ratio:.2f} times its {src.width:g} m width; the swept heat track "
+                    "is under-resolved in time."
+                ),
+                metric="speed * dt / slit_width",
+                value={
+                    "displacement_per_step": displacement,
+                    "width": src.width,
+                    "speed": speed,
+                    "dt": dt,
+                    "ratio_width": round(ratio, 6),
+                },
+                threshold=f"<= {ratio_suggest:g} width/step preferred; warning if > {ratio_warn:g}",
+                suggestion={
+                    "field": "numerics.time.dt",
+                    "value": dt_target,
+                    "reason": (
+                        f"target {ratio_target:g} slit widths per step (about "
+                        f"{ceil(t_end / dt_target)} steps over t_end={t_end:g} s)"
+                    ),
+                },
+            )
+        )
+    return issues
+
+
 def check_region_resolution(
     dsl: HeatDSL,
     *,
@@ -706,6 +829,21 @@ def _suggest_resolution(dsl: HeatDSL, cells_per_sigma: float) -> list[int]:
         need = ceil(dom.size[i] * cells_per_sigma / src.sigma)
         suggested.append(max(current[i], int(need)))
     return suggested
+
+
+def _suggest_slit_resolution(
+    dsl: HeatDSL,
+    src: SlitSurfaceSource,
+    cells_across_width: float,
+    *,
+    feature_scale: float | None = None,
+) -> list[int]:
+    current = list(dsl.domain.mesh.resolution)
+    scale = feature_scale or src.width
+    for axis in FACE_TANGENT_AXES[3][src.face]:
+        need = ceil(dsl.domain.size[axis] * cells_across_width / scale)
+        current[axis] = max(current[axis], int(need))
+    return current
 
 
 def main(argv: list[str]) -> int:

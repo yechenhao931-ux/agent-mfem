@@ -22,6 +22,8 @@ __all__ = [
     "sanity_check",
     "check_mesh_anisotropy",
     "check_gaussian_source_resolution",
+    "check_slit_surface_resolution",
+    "check_moving_slit_step",
 ]
 
 _SANITY_EXPORTS = {
@@ -30,6 +32,8 @@ _SANITY_EXPORTS = {
     "sanity_check",
     "check_mesh_anisotropy",
     "check_gaussian_source_resolution",
+    "check_slit_surface_resolution",
+    "check_moving_slit_step",
 }
 
 

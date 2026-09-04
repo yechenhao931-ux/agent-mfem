@@ -138,6 +138,29 @@ class SetGaussianSourceArgs(BaseModel):
     )
 
 
+class SetSlitSurfaceSourceArgs(BaseModel):
+    """在三维物体指定表面施加有限长、有限宽的矩形吸收热流狭缝。
+
+    center/velocity 是面内二维坐标：top/bottom=[x,y]，left/right=[y,z]，
+    front/back=[x,z]。peak_flux 为进入材料的正热流 W/m²。非零速度或曝光
+    时间窗会自动切到瞬态。
+    """
+
+    face: Literal["left", "right", "bottom", "top", "front", "back"]
+    peak_flux: float = Field(..., gt=0, description="进入材料的峰值/均匀狭缝热流 W/m²")
+    length: float = Field(..., gt=0, description="狭缝长轴全长(米)")
+    width: float = Field(..., gt=0, description="狭缝短轴全宽(米)")
+    angle_deg: float = Field(0.0, description="狭缝长轴相对面内第一个坐标轴的角度(度)")
+    edge_smoothing: float = Field(
+        0.0, ge=0, description="可选边缘平滑过渡长度(米);0=理想硬边缘"
+    )
+    center: list[float] = Field(..., description="t=0 时面内中心坐标 [u,v](米)")
+    velocity: list[float] | None = Field(None, description="面内恒定扫描速度 [vu,vv] m/s")
+    active_time: tuple[float, float] | None = Field(
+        None, description="可选曝光开启区间 [t_start,t_end](秒)，区间外热流为零"
+    )
+
+
 class AskUserArgs(BaseModel):
     questions: list[str] = Field(..., description="缺少的必要物理量,一次问清")
 
@@ -198,6 +221,14 @@ _SYSTEM_PROMPT = """你是 MFEM 热仿真前处理助手。通过**工具调用�
   · **匀速直线移动**:`center` + `velocity`(各方向 m/s),自动转瞬态。
   · **自定义路径(折线/扫描/拐弯)**:给 `path`=路点列表 `[{t:时刻秒, point:该时刻中心坐标}, ...]`(≥2 点、t 递增),中心在路点间线性插值,自动转瞬态。这条用于"先沿 x 再沿 y""按某轨迹扫描""拐弯/回折"等。
 - 移动/路径的仅瞬态(仍需补 T0/ρ/c/t_end);高斯体热源只支持单材料(别和 add_region 同用)。
+
+# 三维移动狭缝面热流
+- 需求包含"掩模/薄板表面曝光、扫描狭缝、移动局部面热流"时，调用
+  `set_slit_surface_source`，**不要**用高斯体热源，也不要把它当成整面的普通 neumann。
+- `peak_flux` 是进入材料的正热流 W/m²；`length/width` 是有限矩形狭缝尺寸。
+- 面内坐标顺序：top/bottom=[x,y]，left/right=[y,z]，front/back=[x,z]；center/velocity 都只给 2 项。
+- angle_deg=0 表示长轴沿面内第一个坐标；例如 top 面狭缝长轴沿 y、沿 x 扫描：angle_deg=90、velocity=[vx,0]。
+- 非零 velocity 或 active_time 自动转瞬态，仍需补 T0/ρ/c/t_end。狭缝面热流可与多材料 regions、同一面的对流散热叠加。
 
 # 必须问用户、不许臆造的物理量
 维度、几何尺寸、导热系数 k(或各材料块的 k 与范围)、边界条件(哪些面、什么类型、数值);瞬态再加初温 T0、密度 ρ、比热容 c、时长 t_end。用户没说清就 `ask_user`。
@@ -411,6 +442,40 @@ class _FillSession:
             + self._status_suffix()
         )
 
+    def set_slit_surface_source(self, args: dict) -> str:
+        try:
+            a = SetSlitSurfaceSourceArgs(**args)
+        except ValidationError as e:
+            return "狭缝面热流参数校验失败(只需改这些): " + _brief(e)
+        dim = self.state.get("domain", {}).get("dim")
+        if dim == 2:
+            return "狭缝面热流需要三维薄板/块体；当前 dim=2"
+        velocity = a.velocity or [0.0, 0.0]
+        src: dict[str, Any] = {
+            "type": "slit",
+            "face": a.face,
+            "peak_flux": a.peak_flux,
+            "length": a.length,
+            "width": a.width,
+            "angle_deg": a.angle_deg,
+            "edge_smoothing": a.edge_smoothing,
+            "center": a.center,
+            "velocity": velocity,
+        }
+        if a.active_time is not None:
+            src["active_time"] = list(a.active_time)
+        sources = self.state.setdefault("physics", {}).setdefault("surface_sources", [])
+        sources.append(src)
+        dynamic = any(v != 0.0 for v in velocity) or a.active_time is not None
+        if dynamic:
+            self.state.setdefault("problem", {})["type"] = "transient_heat"
+        return (
+            f"已加 {a.face} 面矩形狭缝热流(进入材料 {a.peak_flux} W/m², "
+            f"{a.length}m×{a.width}m, 中心 {a.center}, 速度 {velocity})"
+            + ("，已转瞬态" if dynamic else "")
+            + self._status_suffix()
+        )
+
     def ask(self, args: dict) -> str:
         questions = list(AskUserArgs(**args).questions)
         log.info("反问用户 %d 个问题: %s", len(questions), questions)
@@ -530,6 +595,11 @@ _TOOLS = [
         "设高斯体热源(热点/光斑);给 velocity 即移动热源,自动转瞬态。",
         SetGaussianSourceArgs,
     ),
+    _schema_tool(
+        "set_slit_surface_source",
+        "在三维外表面施加有限长宽的矩形狭缝热流；可匀速扫描并设置曝光时间窗。",
+        SetSlitSurfaceSourceArgs,
+    ),
     _schema_tool("ask_user", "缺少必要物理量时,批量回问用户。", AskUserArgs),
     _schema_tool("finalize", "所有必要物理量已就绪时调用,收尾生成 DSL。", FinalizeArgs),
 ]
@@ -551,7 +621,7 @@ async def parse_intent(
         reply = await llm_t.invoke(messages)
         if not reply.tool_calls:
             log.warning("第 %d 轮: 模型未调用工具,提示其使用工具", r)
-            messages += [reply, user("请使用工具(set_fields/set_boundary/add_region/set_transient/set_gaussian_source/ask_user/finalize)填写,不要直接输出文本。")]
+            messages += [reply, user("请使用工具(set_fields/set_boundary/add_region/set_transient/set_gaussian_source/set_slit_surface_source/ask_user/finalize)填写,不要直接输出文本。")]
             continue
 
         messages.append(reply)  # assistant 携带 tool_calls
@@ -571,6 +641,8 @@ async def parse_intent(
                 result = sess.set_transient(tc.arguments)
             elif tc.name == "set_gaussian_source":
                 result = sess.set_gaussian_source(tc.arguments)
+            elif tc.name == "set_slit_surface_source":
+                result = sess.set_slit_surface_source(tc.arguments)
             elif tc.name == "ask_user":
                 result = sess.ask(tc.arguments)
             elif tc.name == "finalize":
