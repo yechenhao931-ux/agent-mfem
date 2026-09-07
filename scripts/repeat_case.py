@@ -45,7 +45,7 @@ from scripts.compare_fields import Score, score  # noqa: E402
 
 # Fields the NL pins down. Any disagreement here means two runs read the same
 # sentence differently — the failure this benchmark exists to count.
-_PHYSICS_PREFIXES = ("problem.", "domain.dim", "domain.size", "domain.origin",
+_PHYSICS_PREFIXES = ("problem.", "domain.dim", "domain.size", "domain.origin", "domain.voids",
                      "physics.", "numerics.time.t_end")
 # Everything else is a discretization choice the NL leaves to the agent.
 
@@ -170,14 +170,14 @@ def _report(runs: list[dict[str, Any]], tol: float) -> None:
         if s is None:
             verdict, rms, rel = "FAIL", "-", "-"
         else:
-            ok = s.rel_max <= tol
+            ok = r.get("status") == "done" and s.rel_max <= tol
             verdict = "PASS" if ok else "FAIL"
             rms, rel = f"{s.rms:.3e}", f"{s.rel_max:.4%}"
         print(f"  {i:<3}{r['status']:<7}{r['parse_rounds'] or '-':>7}{r['attempts']:>5}"
               f"{len(r['asked']):>5}{order:>4}{mesh:>10}{dt_col}{rms:>12}{rel:>11}"
               f"{verdict:>7}{r['seconds']:>9.1f}")
 
-    ok = [r for r in runs if r.get("score") and r["score"].rel_max <= tol]
+    ok = [r for r in runs if r.get("status") == "done" and r.get("score") and r["score"].rel_max <= tol]
     print(f"\n  成功率   : {len(ok)}/{len(runs)}   (判据: Max 误差 ≤ 参考量程的 {tol:.1%})")
 
     for i, r in enumerate(runs, 1):
@@ -283,6 +283,7 @@ async def main() -> int:
             r["score"] = score(args.case, workdir, args.probe)
         except (ValueError, SystemExit) as e:
             r["score"] = None
+            r["score_error"] = str(e)
             print(f"    (无法打分: {e})")
         runs.append(r)
         print(f"    {r['status']}  "

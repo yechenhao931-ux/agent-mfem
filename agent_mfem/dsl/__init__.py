@@ -9,10 +9,11 @@
 from agent_mfem.dsl.geo import build_geo
 from agent_mfem.dsl.mesh_build import build_mesh
 from agent_mfem.dsl.render import RenderResult, render
-from agent_mfem.dsl.schema import HeatDSL
+from agent_mfem.dsl.schema import BoxVoid, HeatDSL
 
 __all__ = [
     "HeatDSL",
+    "BoxVoid",
     "render",
     "RenderResult",
     "build_mesh",

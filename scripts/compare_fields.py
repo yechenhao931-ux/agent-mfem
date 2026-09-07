@@ -16,8 +16,8 @@ away. A run can pass one and fail the other, and that gap is itself a finding.
 
 Each argument is either a directory holding one <name>.mesh / <name>.gf pair, or
 the .gf file itself. Sampling points come from the *reference* mesh's bounding
-box, so a reference that covers a different domain than the agent shows up as
-points the agent's mesh cannot locate, reported rather than silently dropped.
+box. If the point-location masks differ in either direction, comparison fails:
+extra solid inside a reference cavity must not be silently dropped or pass.
 """
 
 from __future__ import annotations
@@ -154,8 +154,9 @@ def _bbox(mesh: Path) -> tuple[list[float], list[float]]:
 def score(ref: Path, agent: Path, probe: int | None = None) -> Score:
     """Sample both fields on the reference's bounding box and measure the gap.
 
-    Raises ValueError when no probe point lands inside both meshes, which means
-    the two runs do not describe the same geometry at all.
+    Raises ValueError if point-location masks differ (extra or missing solid),
+    or if no point lands inside either mesh. Matching masks are a sampled check,
+    not a proof of identical topology; a failed lookup may also need diagnosis.
     """
     ref_mesh, ref_gf = _find_pair(ref)
     agent_mesh, agent_gf = _find_pair(agent)
@@ -166,6 +167,14 @@ def score(ref: Path, agent: Path, probe: int | None = None) -> Score:
     pts = sample_grid(size, n, origin=origin)
     t_ref = probe_field(ref_mesh, ref_gf, pts)
     t_agent = probe_field(agent_mesh, agent_gf, pts)
+
+    missed = sum(a is None and b is not None for a, b in zip(t_agent, t_ref))
+    extra = sum(a is not None and b is None for a, b in zip(t_agent, t_ref))
+    if missed or extra:
+        raise ValueError(
+            f"几何采样范围不一致: agent 缺失 {missed} 个参考实体点、多出 {extra} 个实体点 "
+            "(例如漏挖空腔)。拒绝仅在共同区域计算温度误差；请检查几何或点定位失败。"
+        )
 
     pairs = [(p, a, b) for p, a, b in zip(pts, t_agent, t_ref)
              if a is not None and b is not None]
@@ -182,7 +191,7 @@ def score(ref: Path, agent: Path, probe: int | None = None) -> Score:
         span=max(ref_vals) - min(ref_vals),
         located=len(pairs),
         probed=len(pts),
-        missed=sum(1 for a, b in zip(t_agent, t_ref) if b is not None and a is None),
+        missed=missed,
         origin=origin,
         size=size,
         sampling_time=sampling_time,

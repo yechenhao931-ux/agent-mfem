@@ -6,6 +6,7 @@
   - `set_fields(...)`   一次可填多个标量字段;每个字段的约束由 pydantic 参数模型表达,
                         构造参数时自动逐字段校验,非法字段单独驳回(只改那一项)。
   - `set_boundary(...)` 填一个命名面的边界条件(判别联合,单独处理)。
+  - `add_box_void(...)` 挖去三维内部长方体,不是添加低导热材料。
   - `ask_user(...)`     缺少必要*物理*量(尺寸/材料 k/边界)时,批量回问用户。
   - `finalize()`        信息齐时收尾:跨字段校验 (SteadyHeatDSL) + 返回结果。
 - 系统维护一个累积的部分 DSL `state`;用户补充/改口就增量更新对应字段,已填的不重来。
@@ -27,7 +28,7 @@ from pydantic import BaseModel, Field, ValidationError
 from agent_mfem.agent.console_input import read_line
 from agent_mfem.dsl import HeatDSL
 from agent_mfem.dsl.faces import FACES_BY_DIM
-from agent_mfem.dsl.schema import Waypoint
+from agent_mfem.dsl.schema import BoxVoid, Waypoint
 from agent_mfem.llm import LLMClient, system, tool_response, user
 from agent_mfem.repair import autofix_schema, schema_error_guidance
 from agent_mfem.tools.base import Tool
@@ -97,8 +98,8 @@ class AddRegionArgs(BaseModel):
 class UseGmshMeshArgs(BaseModel):
     """用户点名要 gmsh 生成网格(而非内建 Cartesian 网格)时调用。无参数。
 
-    多材料时 add_region 已自动切 gmsh,不必再调这个;此工具是给**单材料**用的——
-    否则单材料就没有任何途径表达"我要 gmsh",只能落回内建网格。
+    多材料时 add_region、空腔时 add_box_void 已自动切 gmsh,不必再调这个;
+    此工具也让没有空腔的单材料问题明确选择 gmsh。
     """
 
 
@@ -197,7 +198,7 @@ _SYSTEM_PROMPT = """你是 MFEM 热仿真前处理助手。通过**工具调用�
 - 全部必填就绪后调用 `finalize` 收尾。
 
 # 单材料 vs 多材料(关键判断)
-- **整个区域只有一种材料** → 用 `set_fields` 的 conductivity 填全局 k(走内建 Cartesian 网格,快)。
+- **整个区域只有一种材料** → 用 `set_fields` 的 conductivity 填全局 k；有挖空需求时还必须调用 `add_box_void`，系统改用 Gmsh。
 - **区域内有多种材料 / 不同位置不同产热(多热源)** → **不要**填全局 conductivity,改用 `add_region` 每块调一次
   (name、该块 k、体热源 source 无则省、box=轴对齐绝对坐标范围)。一旦用 add_region 即切 gmsh 自动网格(2D/3D 均支持自动生成几何)。两种排布:
   · **拼满式**(上下分层、并排分块):每块都给 box,须拼满整个区域且互不重叠。
@@ -206,8 +207,17 @@ _SYSTEM_PROMPT = """你是 MFEM 热仿真前处理助手。通过**工具调用�
 
 # 网格后端(用户点名要 gmsh 时)
 - 默认走内建 Cartesian 网格(快)。用户**明确说"用 gmsh 生成网格"**之类的话 → 调 `use_gmsh_mesh()`(无参数),**单材料同样适用**,不要因为"单材料不需要 gmsh"就忽略这个要求。
-- 该工具与材料数量无关:多材料用 `add_region` 时已自动切 gmsh,无需再调;单材料只有这一条途径。
-- 高斯热源不支持 gmsh 后端。用户既要高斯热源又点名 gmsh 时,照常调 `use_gmsh_mesh()`,系统会自动回退到内建网格并在假设台账里说明,不必你来取舍。
+- 该工具与材料数量无关:多材料用 `add_region`、空腔用 `add_box_void` 时已自动切 gmsh,无需再调。
+- 高斯热源不支持 gmsh 后端。没有空腔时，系统可回退到内建网格并记录假设；带空腔时禁止回退，需向用户说明组合不支持。
+
+# 三维长方体挖空 / 封闭空腔 / 上下贯穿孔
+- 用户要求挖掉/移除长方体、内部封闭空腔或上下贯穿孔时，逐个调用 `add_box_void(name, min, max)`，必须把每个孔写入 DSL，不能只调用 `use_gmsh_mesh` 后就 finalize。
+- min/max 是两个对角点的绝对坐标 [x,y,z]，单位米，不是起点和尺寸。若用户给起点和尺寸，先换算最大角点。
+- 剩余固体单材料时仍用 `set_fields` 填 conductivity/source。空腔是移除体积，不能用 add_region 给空气或极小导热系数代替。
+- `add_box_void` 自动选择 gmsh/generate；空腔必须用 tet，未指定单元类型时自动默认 tet。
+- 当前支持三维、单材料、轴对齐、互不重叠的封闭空腔，以及沿 z 方向从 bottom 到 top 的上下贯穿孔。两者在 x/y 方向都必须完全位于实体内部。
+- 上下贯穿孔的 min.z=origin.z、max.z=origin.z+size.z，只有四个孔侧壁，顶部和底部是开口，不能添加封盖或把坐标缩到内部。孔壁默认绝热，不必再对孔壁调用 set_boundary。
+- 不支持的 x/y 方向贯穿孔、单侧开口槽、孔壁非绝热或多材料挖空需求，必须说明限制并追问，不能省略孔洞或改成实心后返回成功。
 
 # 稳态 vs 瞬态(随时间演化)
 - 默认**稳态**(只求最终稳定温度场)。
@@ -389,11 +399,36 @@ class _FillSession:
             mesh.setdefault("geometry", "generate")
         return "网格后端已切到 gmsh(自动生成几何)" + self._status_suffix()
 
+    def add_box_void(self, args: dict) -> str:
+        """Add/update a named cavity; geometry validation completes at finalize."""
+        try:
+            void = BoxVoid(**args)
+        except ValidationError as e:
+            return "空腔参数校验失败: " + _brief(e)
+        domain = self.state.setdefault("domain", {})
+        if domain.get("dim") not in (None, 3):
+            return "长方体空腔只支持三维，请确认 domain.dim"
+        mesh = domain.setdefault("mesh", {})
+        if mesh.get("geometry") == "file":
+            return "自带 geo/msh 文件模式不能再自动挖空，请在文件内定义空腔"
+        voids = domain.setdefault("voids", [])
+        for i, existing in enumerate(voids):
+            if existing["name"] == void.name:
+                voids[i] = void.model_dump()
+                break
+        else:
+            voids.append(void.model_dump())
+        mesh.update(backend="gmsh", geometry="generate")
+        self.want_gmsh = True
+        return f"已设置空腔 {void.name}: min={void.min}, max={void.max}，共 {len(voids)} 个空腔，孔壁绝热" + self._status_suffix()
+
     def use_geo_file(self, args: dict) -> str:
         try:
             a = UseGeoFileArgs(**args)
         except ValidationError as e:
             return "网格文件参数校验失败: " + _brief(e)
+        if self.state.get("domain", {}).get("voids"):
+            return "已定义自动挖空，不能切换为 file 模式后丢弃空腔；请继续使用 gmsh/generate"
         mesh = self.state.setdefault("domain", {}).setdefault("mesh", {})
         mesh["backend"] = "gmsh"
         mesh["geometry"] = "file"
@@ -532,11 +567,12 @@ class _FillSession:
         s = copy.deepcopy(self.state)
         dim = s.get("domain", {}).get("dim")
         regions = s.get("physics", {}).get("regions")
+        voids = s.get("domain", {}).get("voids")
         if dim:
             s["domain"]["shape"] = "rectangle" if dim == 2 else "box"
             mesh = s["domain"].setdefault("mesh", {})
             if "element" not in mesh:
-                mesh["element"] = "quad" if dim == 2 else "hex"
+                mesh["element"] = "tet" if voids else ("quad" if dim == 2 else "hex")
                 self.assumptions.append(f"单元类型默认 {mesh['element']}")
             if "resolution" not in mesh:
                 mesh["resolution"] = [32, 32] if dim == 2 else [16, 16, 16]
@@ -545,7 +581,9 @@ class _FillSession:
         # at least one region, so fold the global material into one that spans the
         # whole domain. Done here rather than in the tool because the material and
         # the domain size may arrive in any order, and only now are both known.
-        if self.want_gmsh and not regions:
+        # The void-aware schema preserves the material and rejects unsupported
+        # sources. Never use the legacy Cartesian fallback for a hollow solid.
+        if self.want_gmsh and not regions and not voids:
             regions = self._fold_material_into_region(s)
 
         src = s.get("physics", {}).get("source", {})
@@ -584,6 +622,11 @@ _TOOLS = [
     _schema_tool("set_boundary", "设置一个命名面的边界条件。", SetBoundaryArgs),
     _schema_tool("add_region", "加一个材料块(多材料/分区热源);调用即切到 gmsh 网格后端。", AddRegionArgs),
     _schema_tool(
+        "add_box_void",
+        "挖掉三维长方体：支持内部封闭空腔或上下(z)贯穿孔；贯穿时 min.z/max.z 等于实体底/顶坐标。name 为孔壁名，min/max 为绝对角点(米)。同名更新，自动切 gmsh，孔壁绝热。",
+        BoxVoid,
+    ),
+    _schema_tool(
         "use_gmsh_mesh",
         "用户点名要用 gmsh 生成网格(而非内建网格)时调用;单材料也适用,无参数。",
         UseGmshMeshArgs,
@@ -621,7 +664,7 @@ async def parse_intent(
         reply = await llm_t.invoke(messages)
         if not reply.tool_calls:
             log.warning("第 %d 轮: 模型未调用工具,提示其使用工具", r)
-            messages += [reply, user("请使用工具(set_fields/set_boundary/add_region/set_transient/set_gaussian_source/set_slit_surface_source/ask_user/finalize)填写,不要直接输出文本。")]
+            messages += [reply, user("请使用工具(set_fields/set_boundary/add_region/add_box_void/set_transient/set_gaussian_source/set_slit_surface_source/ask_user/finalize)填写,不要直接输出文本。")]
             continue
 
         messages.append(reply)  # assistant 携带 tool_calls
@@ -633,6 +676,8 @@ async def parse_intent(
                 result = sess.set_boundary(tc.arguments)
             elif tc.name == "add_region":
                 result = sess.add_region(tc.arguments)
+            elif tc.name == "add_box_void":
+                result = sess.add_box_void(tc.arguments)
             elif tc.name == "use_gmsh_mesh":
                 result = sess.use_gmsh_mesh(tc.arguments)
             elif tc.name == "use_geo_file":
