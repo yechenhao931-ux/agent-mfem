@@ -1,0 +1,36 @@
+[
+  {
+    "image": "docs/assets/case9-viewer.png",
+    "html": "workspace/readme_preview/case9.html",
+    "html_sha256": "54a0e8b71be1299f9d1aa1c6a023b7ed65757273d245e6a0893f562880a1dfba",
+    "title": "Case 9 | Transient heat in a three-hole plate",
+    "source": "workspace/repeat_case9/20260909_120125/run01/solution",
+    "field": "temperature",
+    "frames": 21,
+    "time": 200,
+    "readout": "t: 200cycle: 200min/max: 20 .. 100"
+  },
+  {
+    "image": "docs/assets/case9-mesh.png",
+    "html": "workspace/readme_preview/case9.html",
+    "html_sha256": "54a0e8b71be1299f9d1aa1c6a023b7ed65757273d245e6a0893f562880a1dfba",
+    "title": "Case 9 | Transient heat in a three-hole plate",
+    "source": "workspace/repeat_case9/20260909_120125/run01/solution",
+    "field": "temperature",
+    "frames": 21,
+    "time": 200,
+    "readout": "t: 200cycle: 200min/max: 20 .. 100",
+    "mesh_edges": true
+  },
+  {
+    "image": "docs/assets/case5-viewer.png",
+    "html": "workspace/readme_preview/case5.html",
+    "html_sha256": "fcc6f35e49f4e12c10c7aa999138306c0cb786e48f5f06bf0354c56789ee0c37",
+    "title": "Case 5 | Two-layer composite plate",
+    "source": "workspace/repeat_case5/20260826_153135/run04/solution",
+    "field": "temperature",
+    "frames": 1,
+    "time": 0,
+    "readout": "t: 0cycle: 0min/max: 20 .. 100"
+  }
+]

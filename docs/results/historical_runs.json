@@ -1,0 +1,696 @@
+{
+  "description": "Historical snapshots, not a controlled comparison or a Context evaluation.",
+  "selection": "Latest local batch with at least five trials per listed case as of 2026-09-11; case6 has no such batch.",
+  "limitations": [
+    "Model, temperature, original threshold and API token usage are absent from these summaries.",
+    "No pooled success rate: case9 and case100 are equivalent physical problems.",
+    "Case8 uses only the through-hole batch, not the earlier closed-cavity results.",
+    "Very small errors can reflect exactly representable fields or matching discretizations."
+  ],
+  "batches": [
+    {
+      "case": "case1",
+      "session": "20260826_152349",
+      "source": "workspace/repeat_case1/20260826_152349/summary.json",
+      "source_sha256": "58cce580eb817a19e3da7fc325bce5404f9beacb3cbe9348cd97b65cb0c38de9",
+      "model": null,
+      "temperature": null,
+      "acceptance_threshold": null,
+      "runs": [
+        {
+          "run": 1,
+          "status": "done",
+          "attempts": 0,
+          "parse_rounds": 2,
+          "seconds": 10.764745950698853,
+          "score": {
+            "rms": 0.07131802872487734,
+            "max": 0.09759815615788625,
+            "span": 138.20345032754807,
+            "rel_max": 0.0007061918926522779
+          }
+        },
+        {
+          "run": 2,
+          "status": "done",
+          "attempts": 0,
+          "parse_rounds": 2,
+          "seconds": 6.3543946743011475,
+          "score": {
+            "rms": 0.07131802872487734,
+            "max": 0.09759815615788625,
+            "span": 138.20345032754807,
+            "rel_max": 0.0007061918926522779
+          }
+        },
+        {
+          "run": 3,
+          "status": "done",
+          "attempts": 0,
+          "parse_rounds": 2,
+          "seconds": 7.412089109420776,
+          "score": {
+            "rms": 0.07131802872487734,
+            "max": 0.09759815615788625,
+            "span": 138.20345032754807,
+            "rel_max": 0.0007061918926522779
+          }
+        },
+        {
+          "run": 4,
+          "status": "done",
+          "attempts": 0,
+          "parse_rounds": 2,
+          "seconds": 7.991503953933716,
+          "score": {
+            "rms": 0.07131802872487734,
+            "max": 0.09759815615788625,
+            "span": 138.20345032754807,
+            "rel_max": 0.0007061918926522779
+          }
+        },
+        {
+          "run": 5,
+          "status": "done",
+          "attempts": 0,
+          "parse_rounds": 2,
+          "seconds": 7.791395902633667,
+          "score": {
+            "rms": 0.07131802872487734,
+            "max": 0.09759815615788625,
+            "span": 138.20345032754807,
+            "rel_max": 0.0007061918926522779
+          }
+        }
+      ]
+    },
+    {
+      "case": "case2",
+      "session": "20260824_130307",
+      "source": "workspace/repeat_case2/20260824_130307/summary.json",
+      "source_sha256": "7319bd999c845c15648acdb317e8863e13b41583f970fec2b2e53e5250d9bd24",
+      "model": null,
+      "temperature": null,
+      "acceptance_threshold": null,
+      "runs": [
+        {
+          "run": 1,
+          "status": "done",
+          "attempts": 0,
+          "parse_rounds": 3,
+          "seconds": 12.687484979629517,
+          "score": {
+            "rms": 0.7240942858607846,
+            "max": 3.4709826330541915,
+            "span": 120.72680112910088,
+            "rel_max": 0.028750721468569752
+          }
+        },
+        {
+          "run": 2,
+          "status": "done",
+          "attempts": 0,
+          "parse_rounds": 3,
+          "seconds": 9.422536849975586,
+          "score": {
+            "rms": 0.4347164078558994,
+            "max": 3.1860428695401026,
+            "span": 120.72680112910088,
+            "rel_max": 0.02639051842459624
+          }
+        },
+        {
+          "run": 3,
+          "status": "done",
+          "attempts": 0,
+          "parse_rounds": 2,
+          "seconds": 26.10695505142212,
+          "score": {
+            "rms": 0.4347164078558994,
+            "max": 3.1860428695401026,
+            "span": 120.72680112910088,
+            "rel_max": 0.02639051842459624
+          }
+        },
+        {
+          "run": 4,
+          "status": "done",
+          "attempts": 0,
+          "parse_rounds": 2,
+          "seconds": 18.46035099029541,
+          "score": {
+            "rms": 0.4347164078558994,
+            "max": 3.1860428695401026,
+            "span": 120.72680112910088,
+            "rel_max": 0.02639051842459624
+          }
+        },
+        {
+          "run": 5,
+          "status": "done",
+          "attempts": 0,
+          "parse_rounds": 2,
+          "seconds": 11.883753061294556,
+          "score": {
+            "rms": 0.4347164078558994,
+            "max": 3.1860428695401026,
+            "span": 120.72680112910088,
+            "rel_max": 0.02639051842459624
+          }
+        }
+      ]
+    },
+    {
+      "case": "case3",
+      "session": "20260824_185334",
+      "source": "workspace/repeat_case3/20260824_185334/summary.json",
+      "source_sha256": "7343ca5dc426ef24870df2f148b24fa2821d82b2335466ba9a3611da80bc4f09",
+      "model": null,
+      "temperature": null,
+      "acceptance_threshold": null,
+      "runs": [
+        {
+          "run": 1,
+          "status": "done",
+          "attempts": 0,
+          "parse_rounds": 2,
+          "seconds": 6.05652379989624,
+          "score": {
+            "rms": 0.02682889033575095,
+            "max": 0.05564080529955362,
+            "span": 97.47906209522532,
+            "rel_max": 0.0005707975036238987
+          }
+        },
+        {
+          "run": 2,
+          "status": "done",
+          "attempts": 0,
+          "parse_rounds": 2,
+          "seconds": 6.298030138015747,
+          "score": {
+            "rms": 0.00927851126178549,
+            "max": 0.022450022158480465,
+            "span": 97.47906209522532,
+            "rel_max": 0.00023030609523663138
+          }
+        },
+        {
+          "run": 3,
+          "status": "done",
+          "attempts": 0,
+          "parse_rounds": 2,
+          "seconds": 8.66793966293335,
+          "score": {
+            "rms": 0.015606159508040838,
+            "max": 0.02739058232131697,
+            "span": 97.47906209522532,
+            "rel_max": 0.00028098939128650693
+          }
+        },
+        {
+          "run": 4,
+          "status": "done",
+          "attempts": 0,
+          "parse_rounds": 2,
+          "seconds": 7.4099671840667725,
+          "score": {
+            "rms": 0.00927851126178549,
+            "max": 0.022450022158480465,
+            "span": 97.47906209522532,
+            "rel_max": 0.00023030609523663138
+          }
+        },
+        {
+          "run": 5,
+          "status": "done",
+          "attempts": 0,
+          "parse_rounds": 2,
+          "seconds": 9.049115896224976,
+          "score": {
+            "rms": 0.02682889033575095,
+            "max": 0.05564080529955362,
+            "span": 97.47906209522532,
+            "rel_max": 0.0005707975036238987
+          }
+        }
+      ]
+    },
+    {
+      "case": "case4",
+      "session": "20260826_152435",
+      "source": "workspace/repeat_case4/20260826_152435/summary.json",
+      "source_sha256": "a3f72a4092aada583b890ecc7c307ad110969c5053f64d402aac9b68ec6ad35a",
+      "model": null,
+      "temperature": null,
+      "acceptance_threshold": null,
+      "runs": [
+        {
+          "run": 1,
+          "status": "done",
+          "attempts": 0,
+          "parse_rounds": 2,
+          "seconds": 8.852497100830078,
+          "score": {
+            "rms": 2.5809128087563234e-09,
+            "max": 2.043654490080371e-08,
+            "span": 26.01626016260616,
+            "rel_max": 7.855296946245058e-10
+          }
+        },
+        {
+          "run": 2,
+          "status": "done",
+          "attempts": 0,
+          "parse_rounds": 2,
+          "seconds": 7.229071140289307,
+          "score": {
+            "rms": 2.5809128087563234e-09,
+            "max": 2.043654490080371e-08,
+            "span": 26.01626016260616,
+            "rel_max": 7.855296946245058e-10
+          }
+        },
+        {
+          "run": 3,
+          "status": "done",
+          "attempts": 0,
+          "parse_rounds": 2,
+          "seconds": 6.9135661125183105,
+          "score": {
+            "rms": 2.5809128087563234e-09,
+            "max": 2.043654490080371e-08,
+            "span": 26.01626016260616,
+            "rel_max": 7.855296946245058e-10
+          }
+        },
+        {
+          "run": 4,
+          "status": "done",
+          "attempts": 0,
+          "parse_rounds": 2,
+          "seconds": 6.6147780418396,
+          "score": {
+            "rms": 2.5809128087563234e-09,
+            "max": 2.043654490080371e-08,
+            "span": 26.01626016260616,
+            "rel_max": 7.855296946245058e-10
+          }
+        },
+        {
+          "run": 5,
+          "status": "done",
+          "attempts": 0,
+          "parse_rounds": 2,
+          "seconds": 8.273531913757324,
+          "score": {
+            "rms": 2.5809128087563234e-09,
+            "max": 2.043654490080371e-08,
+            "span": 26.01626016260616,
+            "rel_max": 7.855296946245058e-10
+          }
+        }
+      ]
+    },
+    {
+      "case": "case5",
+      "session": "20260826_153135",
+      "source": "workspace/repeat_case5/20260826_153135/summary.json",
+      "source_sha256": "abe5bc2c61295021c549f83f596ab7f2df86decbbc5436f393057545a73608ef",
+      "model": null,
+      "temperature": null,
+      "acceptance_threshold": null,
+      "runs": [
+        {
+          "run": 1,
+          "status": "done",
+          "attempts": 0,
+          "parse_rounds": 3,
+          "seconds": 20.04066801071167,
+          "score": {
+            "rms": 4.7073843025845084e-07,
+            "max": 1.5919386697760274e-06,
+            "span": 77.74859287054757,
+            "rel_max": 2.0475465998807546e-08
+          }
+        },
+        {
+          "run": 2,
+          "status": "done",
+          "attempts": 0,
+          "parse_rounds": 3,
+          "seconds": 22.958281993865967,
+          "score": {
+            "rms": 4.7073843025845084e-07,
+            "max": 1.5919386697760274e-06,
+            "span": 77.74859287054757,
+            "rel_max": 2.0475465998807546e-08
+          }
+        },
+        {
+          "run": 3,
+          "status": "done",
+          "attempts": 0,
+          "parse_rounds": 3,
+          "seconds": 51.61966800689697,
+          "score": {
+            "rms": 4.7073843025845084e-07,
+            "max": 1.5919386697760274e-06,
+            "span": 77.74859287054757,
+            "rel_max": 2.0475465998807546e-08
+          }
+        },
+        {
+          "run": 4,
+          "status": "done",
+          "attempts": 0,
+          "parse_rounds": 4,
+          "seconds": 18.507879972457886,
+          "score": {
+            "rms": 4.7073843025845084e-07,
+            "max": 1.5919386697760274e-06,
+            "span": 77.74859287054757,
+            "rel_max": 2.0475465998807546e-08
+          }
+        },
+        {
+          "run": 5,
+          "status": "done",
+          "attempts": 0,
+          "parse_rounds": 3,
+          "seconds": 12.124267578125,
+          "score": {
+            "rms": 4.7073843025845084e-07,
+            "max": 1.5919386697760274e-06,
+            "span": 77.74859287054757,
+            "rel_max": 2.0475465998807546e-08
+          }
+        }
+      ]
+    },
+    {
+      "case": "case7",
+      "session": "20260903_013105",
+      "source": "workspace/repeat_case7/20260903_013105/summary.json",
+      "source_sha256": "4947b4c7f610142d92f6973fb20929e5349cfd7554ba897258d47e2f69e59340",
+      "model": null,
+      "temperature": null,
+      "acceptance_threshold": null,
+      "runs": [
+        {
+          "run": 1,
+          "status": "done",
+          "attempts": 0,
+          "parse_rounds": 2,
+          "seconds": 39.7449049949646,
+          "score": {
+            "rms": 1.1354918074240828e-09,
+            "max": 3.3017144573932455e-09,
+            "span": 0.7950701995754308,
+            "rel_max": 4.152733254442649e-09
+          }
+        },
+        {
+          "run": 2,
+          "status": "done",
+          "attempts": 0,
+          "parse_rounds": 2,
+          "seconds": 39.2531042098999,
+          "score": {
+            "rms": 1.1354918074240828e-09,
+            "max": 3.3017144573932455e-09,
+            "span": 0.7950701995754308,
+            "rel_max": 4.152733254442649e-09
+          }
+        },
+        {
+          "run": 3,
+          "status": "done",
+          "attempts": 0,
+          "parse_rounds": 2,
+          "seconds": 43.918405294418335,
+          "score": {
+            "rms": 1.1354918074240828e-09,
+            "max": 3.3017144573932455e-09,
+            "span": 0.7950701995754308,
+            "rel_max": 4.152733254442649e-09
+          }
+        },
+        {
+          "run": 4,
+          "status": "done",
+          "attempts": 0,
+          "parse_rounds": 2,
+          "seconds": 38.23858594894409,
+          "score": {
+            "rms": 1.1354918074240828e-09,
+            "max": 3.3017144573932455e-09,
+            "span": 0.7950701995754308,
+            "rel_max": 4.152733254442649e-09
+          }
+        },
+        {
+          "run": 5,
+          "status": "done",
+          "attempts": 0,
+          "parse_rounds": 2,
+          "seconds": 16.2949059009552,
+          "score": {
+            "rms": 1.1354918074240828e-09,
+            "max": 3.3017144573932455e-09,
+            "span": 0.7950701995754308,
+            "rel_max": 4.152733254442649e-09
+          }
+        }
+      ]
+    },
+    {
+      "case": "case8",
+      "session": "20260907_181454",
+      "source": "workspace/repeat_case8/20260907_181454/summary.json",
+      "source_sha256": "ec7f4cba955a9ff605def2a2fe4fe0304a980343bf79e5377fb84d926e608225",
+      "model": null,
+      "temperature": null,
+      "acceptance_threshold": null,
+      "runs": [
+        {
+          "run": 1,
+          "status": "done",
+          "attempts": 0,
+          "parse_rounds": 2,
+          "seconds": 31.76876401901245,
+          "score": {
+            "rms": 0.0722332277656709,
+            "max": 0.5441561606905836,
+            "span": 76.16081627703313,
+            "rel_max": 0.007144830994342664
+          }
+        },
+        {
+          "run": 2,
+          "status": "done",
+          "attempts": 0,
+          "parse_rounds": 2,
+          "seconds": 39.738248109817505,
+          "score": {
+            "rms": 0.004523578341611811,
+            "max": 0.062404968346768896,
+            "span": 76.16081627703313,
+            "rel_max": 0.0008193841846412508
+          }
+        },
+        {
+          "run": 3,
+          "status": "done",
+          "attempts": 0,
+          "parse_rounds": 2,
+          "seconds": 33.028905153274536,
+          "score": {
+            "rms": 0.0722332277656709,
+            "max": 0.5441561606905836,
+            "span": 76.16081627703313,
+            "rel_max": 0.007144830994342664
+          }
+        },
+        {
+          "run": 4,
+          "status": "done",
+          "attempts": 0,
+          "parse_rounds": 3,
+          "seconds": 16.220296144485474,
+          "score": {
+            "rms": 0.0722332277656709,
+            "max": 0.5441561606905836,
+            "span": 76.16081627703313,
+            "rel_max": 0.007144830994342664
+          }
+        },
+        {
+          "run": 5,
+          "status": "done",
+          "attempts": 0,
+          "parse_rounds": 2,
+          "seconds": 6.8130738735198975,
+          "score": {
+            "rms": 0.21978107020541407,
+            "max": 1.1937414503470478,
+            "span": 76.16081627703313,
+            "rel_max": 0.015673958193998895
+          }
+        }
+      ]
+    },
+    {
+      "case": "case9",
+      "session": "20260909_120125",
+      "source": "workspace/repeat_case9/20260909_120125/summary.json",
+      "source_sha256": "7336fe310d700765cbcef3670ce9146ce297022c967b913e116260e9da21c63f",
+      "model": null,
+      "temperature": null,
+      "acceptance_threshold": null,
+      "runs": [
+        {
+          "run": 1,
+          "status": "done",
+          "attempts": 0,
+          "parse_rounds": 2,
+          "seconds": 37.05905222892761,
+          "score": {
+            "rms": 0.16022694922548417,
+            "max": 1.1645601217691919,
+            "span": 77.33627137640417,
+            "rel_max": 0.015058394994260186
+          }
+        },
+        {
+          "run": 2,
+          "status": "done",
+          "attempts": 0,
+          "parse_rounds": 3,
+          "seconds": 40.14604187011719,
+          "score": {
+            "rms": 0.16022694922548417,
+            "max": 1.1645601217691919,
+            "span": 77.33627137640417,
+            "rel_max": 0.015058394994260186
+          }
+        },
+        {
+          "run": 3,
+          "status": "done",
+          "attempts": 0,
+          "parse_rounds": 3,
+          "seconds": 40.13998579978943,
+          "score": {
+            "rms": 0.16022694922548417,
+            "max": 1.1645601217691919,
+            "span": 77.33627137640417,
+            "rel_max": 0.015058394994260186
+          }
+        },
+        {
+          "run": 4,
+          "status": "done",
+          "attempts": 0,
+          "parse_rounds": 3,
+          "seconds": 18.2240788936615,
+          "score": {
+            "rms": 0.16022694922548417,
+            "max": 1.1645601217691919,
+            "span": 77.33627137640417,
+            "rel_max": 0.015058394994260186
+          }
+        },
+        {
+          "run": 5,
+          "status": "done",
+          "attempts": 0,
+          "parse_rounds": 3,
+          "seconds": 12.336260080337524,
+          "score": {
+            "rms": 0.16022694922548417,
+            "max": 1.1645601217691919,
+            "span": 77.33627137640417,
+            "rel_max": 0.015058394994260186
+          }
+        }
+      ]
+    },
+    {
+      "case": "case100",
+      "session": "20260909_171302",
+      "source": "workspace/repeat_case100/20260909_171302/summary.json",
+      "source_sha256": "a2f178290c34abf02c321d7ed4031d3614779a7b396843049e1dd2101d25ac71",
+      "model": null,
+      "temperature": null,
+      "acceptance_threshold": null,
+      "runs": [
+        {
+          "run": 1,
+          "status": "done",
+          "attempts": 0,
+          "parse_rounds": 2,
+          "seconds": 21.544432163238525,
+          "score": {
+            "rms": 0.16010810584069474,
+            "max": 1.164713142896467,
+            "span": 77.33626104427677,
+            "rel_max": 0.015060375652627456
+          }
+        },
+        {
+          "run": 2,
+          "status": "done",
+          "attempts": 0,
+          "parse_rounds": 3,
+          "seconds": 18.707538843154907,
+          "score": {
+            "rms": 0.16010810584069474,
+            "max": 1.164713142896467,
+            "span": 77.33626104427677,
+            "rel_max": 0.015060375652627456
+          }
+        },
+        {
+          "run": 3,
+          "status": "done",
+          "attempts": 0,
+          "parse_rounds": 2,
+          "seconds": 26.525459051132202,
+          "score": {
+            "rms": 0.16010810584069474,
+            "max": 1.164713142896467,
+            "span": 77.33626104427677,
+            "rel_max": 0.015060375652627456
+          }
+        },
+        {
+          "run": 4,
+          "status": "done",
+          "attempts": 0,
+          "parse_rounds": 2,
+          "seconds": 19.359395742416382,
+          "score": {
+            "rms": 0.16010810584069474,
+            "max": 1.164713142896467,
+            "span": 77.33626104427677,
+            "rel_max": 0.015060375652627456
+          }
+        },
+        {
+          "run": 5,
+          "status": "done",
+          "attempts": 0,
+          "parse_rounds": 2,
+          "seconds": 21.065515995025635,
+          "score": {
+            "rms": 0.16010810584069474,
+            "max": 1.164713142896467,
+            "span": 77.33626104427677,
+            "rel_max": 0.015060375652627456
+          }
+        }
+      ]
+    }
+  ]
+}

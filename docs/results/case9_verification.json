@@ -1,0 +1,126 @@
+{
+  "reference": "case/case9/ref.gf",
+  "geometry": "three_z_through_holes",
+  "t_end": 200,
+  "reference_dt": 0.5,
+  "candidate_dt": 1,
+  "probe_per_axis": 25,
+  "refinement": {
+    "space": {
+      "rms": 0.013884578470990946,
+      "max": 0.42487824016175324,
+      "at": [
+        0.06,
+        0.022000000000000002,
+        0.0044
+      ],
+      "span": 77.3383911355435,
+      "located": 14350,
+      "probed": 15625,
+      "missed": 0,
+      "origin": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "size": [
+        0.2,
+        0.1,
+        0.02
+      ],
+      "sampling_time": "200",
+      "notes": []
+    },
+    "time": {
+      "rms": 0.007733269972078668,
+      "max": 0.016167371056418745,
+      "at": [
+        0.06,
+        0.098,
+        0.0148
+      ],
+      "span": 77.33808184892371,
+      "located": 14350,
+      "probed": 15625,
+      "missed": 0,
+      "origin": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "size": [
+        0.2,
+        0.1,
+        0.02
+      ],
+      "sampling_time": "200",
+      "notes": []
+    },
+    "space_time": {
+      "rms": 0.014906153392138688,
+      "max": 0.41333187768513824,
+      "at": [
+        0.06,
+        0.022000000000000002,
+        0.0044
+      ],
+      "span": 77.34020145030978,
+      "located": 14350,
+      "probed": 15625,
+      "missed": 0,
+      "origin": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "size": [
+        0.2,
+        0.1,
+        0.02
+      ],
+      "sampling_time": "200",
+      "notes": []
+    }
+  },
+  "dsl_vs_refined_reference": {
+    "rms": 0.1693388761231886,
+    "max": 1.3011201161038457,
+    "at": [
+      0.06,
+      0.022000000000000002,
+      0.0004
+    ],
+    "span": 77.34020145030978,
+    "located": 14350,
+    "probed": 15625,
+    "missed": 0,
+    "origin": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "size": [
+      0.2,
+      0.1,
+      0.02
+    ],
+    "sampling_time": "200",
+    "notes": []
+  },
+  "budgets": {
+    "space": 0.01,
+    "time": 0.005,
+    "space_time": 0.015,
+    "dsl": 0.03
+  },
+  "hole_centers_and_openings_empty": true,
+  "negative_controls_rejected": [
+    "missing_hole",
+    "closed_hole",
+    "shifted_hole",
+    "wrong_time"
+  ],
+  "passed": true,
+  "source": "out/case9/verification.json",
+  "source_sha256": "881ae0e132d7a758f5c870e81df83f34f832a5bc2c8c72bc210b7d10af297055"
+}
