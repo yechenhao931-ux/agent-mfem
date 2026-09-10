@@ -1,9 +1,10 @@
-"""Run logger + rough token estimator.
+"""Run logger with API-reported token usage.
 
 Writes every LLM request/response and tool call/result to a JSONL file
-and accumulates token tallies. Token estimation is a deliberately simple
-heuristic (CJK ~1.7 chars/token, other ~4 chars/token); use a real
-tokenizer if you need accuracy.
+and sums response.usage.total_tokens once per LLM request. Tool results are
+already included in subsequent prompt usage and are never added separately.
+Missing usage is reported explicitly; no local estimates enter these totals.
+See https://developer.ecnu.edu.cn/vitepress/llm/api/completions.html.
 
 Usage:
 
@@ -16,34 +17,36 @@ Usage:
 from __future__ import annotations
 
 import json
-import re
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-_CJK_RE = re.compile(r"[一-鿿㐀-䶿]")
-
-
-def estimate_tokens(payload: Any) -> int:
-    """Approximate tokens in any JSON-serializable payload."""
-    if not payload:
-        return 0
-    text = payload if isinstance(payload, str) else json.dumps(payload, ensure_ascii=False, default=str)
-    cjk = sum(1 for c in text if _CJK_RE.match(c))
-    other = len(text) - cjk
-    return int(cjk / 1.7 + other / 4) + 1
-
 
 @dataclass
 class TokenTally:
-    prompt: int = 0       # LLM input per call (re-sent history grows naturally)
-    completion: int = 0   # LLM output per call
-    tool: int = 0         # tool result text fed back into history
+    """Known usage only; total is authoritative, not recomputed from parts."""
 
-    @property
-    def total(self) -> int:
-        return self.prompt + self.completion + self.tool
+    prompt: int | None = 0
+    completion: int | None = 0
+    total: int = 0
+    reported_calls: int = 0
+
+    def add(self, usage: dict | None) -> bool:
+        if not usage or not _is_token_count(usage.get("total_tokens")):
+            return False
+        self.total += usage["total_tokens"]
+        self.reported_calls += 1
+        for attr, key in (("prompt", "prompt_tokens"), ("completion", "completion_tokens")):
+            current, value = getattr(self, attr), usage.get(key)
+            # A missing breakdown is unknown, not zero. Preserve total-only APIs.
+            setattr(self, attr, current + value
+                    if current is not None and _is_token_count(value) else None)
+        return True
+
+
+def _is_token_count(value: Any) -> bool:
+    return type(value) is int and value >= 0
 
 
 RULE = "═" * 70
@@ -100,16 +103,14 @@ class RunLogger:
 
     def log_llm_request(self, messages: list[dict], tools: list[dict] | None = None) -> None:
         self.turns += 1
-        tok = estimate_tokens(messages) + (estimate_tokens(tools) if tools else 0)
-        self.tokens.prompt += tok
-        self._emit("llm_request", turn=self.turns, messages=messages, tools=tools, est_tokens=tok)
+        self._emit("llm_request", turn=self.turns, messages=messages, tools=tools)
 
         # Pretty: turn header, plus the system/user preamble whenever a node
         # starts a fresh sub-conversation (no assistant/tool yet). One flow runs
         # several nodes (PARSE/DIAGNOSE/REPAIR…) through one logger; keying off a
         # fresh message list — not turn==1 — means each node's prompt+context
         # gets printed, not only the very first.
-        lines = [f"\n{RULE}", f"turn {self.turns}  (req ~{tok} tok)", RULE]
+        lines = [f"\n{RULE}", f"turn {self.turns}", RULE]
         node_start = not any(m.get("role") in ("assistant", "tool") for m in messages)
         if node_start:
             for m in messages:
@@ -119,13 +120,23 @@ class RunLogger:
                 lines.append(f"[tools available] {names}")
         self._pretty("\n".join(lines))
 
-    def log_llm_response(self, message: dict, finish_reason: str | None = None) -> None:
-        tok = estimate_tokens(message)
-        self.tokens.completion += tok
+    def log_llm_response(self, message: dict, finish_reason: str | None = None,
+                         usage: Any = None) -> None:
+        # SDK responses expose a Pydantic object; direct HTTP clients use dicts.
+        if usage is not None and hasattr(usage, "model_dump"):
+            usage = usage.model_dump(mode="json", exclude_none=True)
+        if not isinstance(usage, dict):
+            usage = None
+        reported = self.tokens.add(usage)
         self._emit("llm_response", turn=self.turns, message=message,
-                   finish_reason=finish_reason, est_tokens=tok)
+                   finish_reason=finish_reason, usage=usage,
+                   token_source="api_usage" if reported else "unavailable")
 
-        header = f"[assistant]  finish={finish_reason}  ~{tok} tok"
+        token_info = (f"usage: prompt={usage.get('prompt_tokens', 'N/A')} "
+                      f"completion={usage.get('completion_tokens', 'N/A')} "
+                      f"total={usage['total_tokens']} tok (API)"
+                      if reported else "usage: unavailable")
+        header = f"[assistant]  finish={finish_reason}  {token_info}"
         body_parts = [header]
         content = (message.get("content") or "").strip()
         if content:
@@ -143,15 +154,13 @@ class RunLogger:
         # Pretty: covered by the '→ name(args)' line in the preceding llm_response.
 
     def log_tool_result(self, name: str, ok: bool, value: Any = None, error: str | None = None) -> None:
-        tok = estimate_tokens(value if ok else error)
-        self.tokens.tool += tok
-        self._emit("tool_result", name=name, ok=ok, value=value, error=error, est_tokens=tok)
+        self._emit("tool_result", name=name, ok=ok, value=value, error=error)
 
         status = "ok" if ok else "ERR"
         payload = value if ok else error
         text = payload if isinstance(payload, str) else json.dumps(payload, ensure_ascii=False, default=str)
         self._pretty(
-            f"[tool {name} → {status}]  ~{tok} tok\n" + _indent(_truncate(text or ""))
+            f"[tool {name} → {status}]\n" + _indent(_truncate(text or ""))
         )
 
     # ---- formatting --------------------------------------------------------
@@ -166,16 +175,31 @@ class RunLogger:
 
     # ---- inspection --------------------------------------------------------
 
+    def usage_summary(self) -> dict:
+        """Reported subtotals and coverage; null means no usage was available.
+
+        If some requests lack usage (including failed/interrupted requests),
+        totals cover only reported calls and usage_complete is false. Historical
+        estimate-based logs are not comparable to this API-based accounting.
+        """
+        available = self.tokens.reported_calls > 0 or self.turns == 0
+        return {
+            "prompt_tokens": self.tokens.prompt if available else None,
+            "completion_tokens": self.tokens.completion if available else None,
+            "total_tokens": self.tokens.total if available else None,
+            "token_source": "api_usage" if available else "unavailable",
+            "usage_reported_calls": self.tokens.reported_calls,
+            "usage_missing_calls": self.turns - self.tokens.reported_calls,
+            "usage_complete": self.tokens.reported_calls == self.turns,
+        }
+
     def summary(self) -> dict:
         return {
             "jsonl_path": str(self.jsonl_path),
             "log_path": str(self.log_path),
             "turns": self.turns,
             "tool_calls": self.tool_calls,
-            "prompt_tokens": self.tokens.prompt,
-            "completion_tokens": self.tokens.completion,
-            "tool_tokens": self.tokens.tool,
-            "total_tokens": self.tokens.total,
+            **self.usage_summary(),
             "elapsed_s": round(time.time() - self._start, 2),
         }
 

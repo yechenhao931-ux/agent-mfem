@@ -115,11 +115,20 @@ async def _one(intent: str, workdir: Path, temperature: float | None,
     with RunLogger(path=workdir / "llm") as rl:
         kw = {} if temperature is None else {"temperature": temperature}
         llm = LLMClient(logger=rl, **kw)
-        state = await run_from_intent(
-            intent, llm, workdir,
-            ask_user=ask_user, ask_confirm=ask_confirm,
-            name="run", timeout=timeout, dump_solution=True,
-        )
+        try:
+            state = await run_from_intent(
+                intent, llm, workdir,
+                ask_user=ask_user, ask_confirm=ask_confirm,
+                name="run", timeout=timeout, dump_solution=True,
+            )
+        except Exception as exc:  # Keep usage from completed calls even if a later call fails.
+            return {
+                "status": "error", "halt_reason": f"{type(exc).__name__}: {exc}",
+                "attempts": 0, "parse_rounds": None, "asked": asked,
+                "tool_calls": _tool_calls(workdir / "llm.jsonl"),
+                "assumptions": [], "dsl": None, "seconds": time.time() - t0,
+                **rl.usage_summary(),
+            }
     elapsed = time.time() - t0
 
     rounds = next((int(m.group(1)) for t in state["trace"]
@@ -141,6 +150,7 @@ async def _one(intent: str, workdir: Path, temperature: float | None,
         "assumptions": state.get("assumptions") or [],
         "dsl": dsl.normalized() if dsl is not None else None,
         "seconds": elapsed,
+        **rl.usage_summary(),
     }
 
 
@@ -179,6 +189,16 @@ def _report(runs: list[dict[str, Any]], tol: float) -> None:
 
     ok = [r for r in runs if r.get("status") == "done" and r.get("score") and r["score"].rel_max <= tol]
     print(f"\n  成功率   : {len(ok)}/{len(runs)}   (判据: Max 误差 ≤ 参考量程的 {tol:.1%})")
+
+    print("\n  ── Token 用量（API usage）──")
+    for i, r in enumerate(runs, 1):
+        total = r.get("total_tokens")
+        if total is None:
+            print(f"  第 {i} 次: N/A（未获得 usage）")
+        else:
+            coverage = ("完整" if r.get("usage_complete") else
+                        f"不完整，{r.get('usage_missing_calls', '?')} 次请求缺少 usage")
+            print(f"  第 {i} 次: {total} tokens（{coverage}）")
 
     for i, r in enumerate(runs, 1):
         if r["status"] != "done":
