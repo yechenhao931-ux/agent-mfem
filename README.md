@@ -56,14 +56,14 @@ flowchart LR
 ### 1. 安装 Python 环境
 
 ```bash
-git clone --branch case2-benchmark https://github.com/yechenhao931-ux/agent-mfem.git
+git clone https://github.com/yechenhao931-ux/agent-mfem.git
 cd agent-mfem
 python3 -m venv venv
 source venv/bin/activate
 python -m pip install -e . numpy matplotlib gmsh
 ```
 
-`case2-benchmark` 是此 README 对应的开发分支。二进制 VTK / 更丰富的可视化依赖可以按需安装：
+以上命令默认克隆 `main` 主分支。二进制 VTK / 更丰富的可视化依赖可以按需安装：
 
 ```bash
 python -m pip install -r display/requirements.txt
