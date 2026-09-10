@@ -48,6 +48,8 @@ def _bc_temps(dsl: HeatDSL) -> list[float]:
 
 
 def _has_source(dsl: HeatDSL) -> bool:
+    if dsl.physics.surface_sources:
+        return True
     if dsl.physics.regions:
         return any(r.source != 0.0 for r in dsl.physics.regions)
     src = dsl.physics.source
@@ -101,7 +103,10 @@ class Diagnosis:
 
 
 def _material_fields(dsl: HeatDSL) -> list[str]:
-    return ["physics.regions"] if dsl.physics.regions else ["physics.material", "physics.source"]
+    fields = ["physics.regions"] if dsl.physics.regions else ["physics.material", "physics.source"]
+    if dsl.physics.surface_sources:
+        fields.append("physics.surface_sources")
+    return fields
 
 
 _SOLVER = ["numerics.solver.type", "numerics.solver.preconditioner",

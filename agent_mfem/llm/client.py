@@ -82,27 +82,52 @@ class LLMClient(Runnable):
         choice = resp.choices[0]
         out = _from_openai_message(choice.message)
         if self.logger:
-            self.logger.log_llm_response(out.to_openai(), choice.finish_reason)
+            self.logger.log_llm_response(
+                out.to_openai(), choice.finish_reason, usage=getattr(resp, "usage", None)
+            )
         return out
 
     # Alias preserved for ergonomics.
     chat = invoke
 
     async def stream(self, input: Any) -> AsyncIterator[StreamEvent]:
+        """Yield text deltas, then done=True after collecting final API usage."""
         messages = _coerce_messages(input)
         client = self._ensure_client()
+        msg_dicts = to_openai(messages)
+        if self.logger:
+            self.logger.log_llm_request(msg_dicts)
         s = await client.chat.completions.create(
             model=self.model,
-            messages=to_openai(messages),
+            messages=msg_dicts,
             temperature=self.temperature,
             stream=True,
+            stream_options={"include_usage": True},
         )
         accumulated = ""
-        async for chunk in s:
-            ch = chunk.choices[0]
-            delta = ch.delta.content or ""
-            accumulated += delta
-            yield StreamEvent(delta=delta, accumulated=accumulated, done=ch.finish_reason is not None)
+        usage = None
+        finish_reason = None
+        try:
+            async for chunk in s:
+                if getattr(chunk, "usage", None) is not None:
+                    # Usage chunks contain request totals, not per-chunk deltas.
+                    usage = chunk.usage
+                if not chunk.choices:  # The final usage-only chunk has no choices.
+                    continue
+                ch = chunk.choices[0]
+                finish_reason = ch.finish_reason or finish_reason
+                delta = ch.delta.content or ""
+                accumulated += delta
+                if delta:
+                    yield StreamEvent(delta=delta, accumulated=accumulated)
+        finally:
+            if self.logger:
+                self.logger.log_llm_response(
+                    Message(role="assistant", content=accumulated).to_openai(),
+                    finish_reason, usage=usage,
+                )
+            await s.close()
+        yield StreamEvent(delta="", accumulated=accumulated, done=True)
 
     # --- internals -----------------------------------------------------------
 

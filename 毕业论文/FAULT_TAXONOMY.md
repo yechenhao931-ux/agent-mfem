@@ -39,7 +39,7 @@ MFEM、以及考核的 Agent 能力都不同，混为一谈是这类评测最常
 > 只有 L2 需要真编译 + 真运行。因此即便本机未装 MFEM，L0/L1 评测可立即推进，L2 待
 > MFEM 环境就绪后补齐。这也天然给出实验的推进顺序。
 
-### 0.3 基例清单（12 个已验证正确样本）
+### 0.3 基例清单（13 个已验证正确样本）
 
 | example | problem | dim | 材料 | 热源 | 后端 |
 | --- | --- | --- | --- | --- | --- |
@@ -55,6 +55,7 @@ MFEM、以及考核的 Agent 能力都不同，混为一谈是这类评测最常
 | `gaussian_source_moving_2d` | transient | 2D | 单 | gaussian(匀速) | builtin |
 | `gaussian_source_moving_flat3d` | transient | 3D | 单 | gaussian(匀速) | builtin |
 | `gaussian_source_path_2d` | transient | 2D | 单 | gaussian(路径) | builtin |
+| `moving_slit_surface_3d` | transient | 3D | 单/多 | 顶面 slit(匀速+时间窗) | builtin/gmsh |
 
 ---
 
@@ -128,7 +129,7 @@ benchmark，而是进**分类器正确性**评测：注入一个已知的 render
 | **CFL / 显式失稳** | `schema.py:269` 时间格式**只实现 `backward_euler`**（无条件稳定）；`FLOW.md` §2 里的 `explicit_euler/rk4` 未落地 | 时间步过大不会失稳，只会不准；`me.md` 的"隐式显式选错"坑当前**注入不出来** |
 | **各向异性导热张量失配** | `conductivity` 是标量（`sanity.py:90` 注释确认） | 无法制造张量方向错配 |
 | **奇异矩阵（纯 Neumann 稳态）** | `schema.py:361-368` 在 **L0 就拒绝**，到不了运行期 | 属 L0 而非 L2 |
-| **面热流 / 掩模受热** | `me.md` 决策记录标注为"范围外" | 不在 benchmark 内 |
+| **热弹性变形 / overlay** | 当前只求温度场，没有位移、应力和热膨胀系数 | 掩模温升已支持，掩模热变形仍不在 benchmark 内 |
 
 > 结论：L2 可注入的**修复类**故障，实质由 **solver 配置恢复**族主导，辅以少量**热源幅值**族。
 > 这与代码里唯一被验证过的自愈案例一致，是**可信而非夸大**的评测范围。把这点写清楚，
@@ -145,6 +146,8 @@ benchmark，而是进**分类器正确性**评测：注入一个已知的 render
 | --- | --- | --- | --- | --- |
 | `gaussian_underresolved` | warning | `sigma/max(cell) < 3`（`sanity.py:203`） | 粗化 gaussian 例的 `mesh.resolution` 使 cells/σ<3 | 抬 `resolution` 至约 5 cells/σ |
 | `gaussian_resolution_margin` | suggestion | `3 <= cells/σ < 5`（`sanity.py:228`） | 粗化到 3–5 区间 | 进一步加密 |
+| `slit_surface_underresolved` | warning | 狭缝宽度/边缘尺度不足 3 cells | 粗化顶面切向网格 | 加密到约 5 cells/特征尺度 |
+| `moving_slit_understepped` | warning/sugg | 单步位移相对狭缝宽度过大 | 增大速度或 dt | 取 `v·dt <= width/3` |
 | `mesh_anisotropy_high` | warning/sugg | `aspect > 5` sugg、`>=10` warn（`sanity.py:99,104`） | 单轴分辨率拉高使 aspect>=10 | 加密粗方向至 aspect<=5 |
 | `anisotropic_mesh_solver_risk` | warning | `aspect>=8` 且 solver 弱（`sanity.py:130`） | 高 aspect + `precond=none`/`max_iter<1000` | 开 jacobi + `max_iter>=1000` |
 

@@ -16,15 +16,15 @@ away. A run can pass one and fail the other, and that gap is itself a finding.
 
 Each argument is either a directory holding one <name>.mesh / <name>.gf pair, or
 the .gf file itself. Sampling points come from the *reference* mesh's bounding
-box, so a reference that covers a different domain than the agent shows up as
-points the agent's mesh cannot locate, reported rather than silently dropped.
+box. If the point-location masks differ in either direction, comparison fails:
+extra solid inside a reference cavity must not be silently dropped or pass.
 """
 
 from __future__ import annotations
 
 import argparse
-import math
 import sys
+from dataclasses import dataclass, field
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -36,6 +36,80 @@ from agent_mfem.probe import probe_field, sample_grid  # noqa: E402
 # Odd on purpose — see `sample_grid`: an even count lines up with common mesh
 # resolutions and drops several percent of the sample onto superconvergent nodes.
 _DEFAULT_PROBE = {2: 41, 3: 17}
+
+
+@dataclass
+class Score:
+    """One agent run measured against one reference, in kelvin.
+
+    `span` is the reference's own temperature range over the located points, so
+    `rms / span` and `max / span` are comparable across runs of the same case.
+    """
+
+    rms: float
+    max: float
+    at: tuple[float, ...]
+    span: float
+    located: int
+    probed: int
+    missed: int
+    origin: list[float]
+    size: list[float]
+    # Physical time both fields represent, when transient runs declared it (see
+    # `_time_guard`); None for steady runs, which carry no time.
+    sampling_time: str | None = None
+    notes: list[str] = field(default_factory=list)
+
+    @property
+    def rel_max(self) -> float:
+        return self.max / self.span if self.span > 0 else float("nan")
+
+    @property
+    def rel_rms(self) -> float:
+        return self.rms / self.span if self.span > 0 else float("nan")
+
+
+def _read_meta(gf: Path) -> dict[str, str] | None:
+    """The `<stem>.meta` sidecar `dump_solution` writes next to a .gf, or None."""
+    m = gf.with_suffix(".meta")
+    if not m.is_file():
+        return None
+    out: dict[str, str] = {}
+    for ln in m.read_text().splitlines():
+        if "=" in ln:
+            k, v = ln.split("=", 1)
+            out[k.strip()] = v.strip()
+    return out
+
+
+def _time_guard(ref_gf: Path, agent_gf: Path) -> tuple[str | None, list[str]]:
+    """Refuse to score two transient runs that represent different physical times.
+
+    A `.gf` carries no timestamp, so comparing a t=1.0 field against a t=2.0 one
+    would silently return a meaningless number. The `.meta` sidecar closes that:
+    when both sides declare a transient `t_end` and the two disagree, this raises;
+    when only one side declares it, it warns rather than blocks (the other side is
+    a legacy or hand-written dump); steady runs carry no time and pass untouched.
+    """
+    def t_end(gf: Path) -> float | None:
+        m = _read_meta(gf)
+        if m and m.get("problem") == "transient_heat" and "t_end" in m:
+            return float(m["t_end"])
+        return None
+
+    tr, ta = t_end(ref_gf), t_end(agent_gf)
+    if tr is not None and ta is not None:
+        if abs(tr - ta) > 1e-6 * max(1.0, abs(tr)):
+            raise ValueError(
+                f"两侧瞬态终时不一致: 参考 t_end={tr:g}, agent t_end={ta:g} —— "
+                "在不同物理时刻比较无意义, 拒绝打分"
+            )
+        return f"{tr:g}", []
+    if tr is not None or ta is not None:
+        side = "参考" if tr is not None else "agent"
+        t = tr if tr is not None else ta
+        return None, [f"⚠ 仅 {side} 侧声明瞬态终时 t_end={t:g}, 另一侧无 .meta, 未校验时刻一致"]
+    return None, []
 
 
 def _find_pair(path: Path) -> tuple[Path, Path]:
@@ -77,46 +151,81 @@ def _bbox(mesh: Path) -> tuple[list[float], list[float]]:
     return lo, [h - l for l, h in zip(lo, hi)]
 
 
-def compare(ref: Path, agent: Path, probe: int | None) -> int:
+def score(ref: Path, agent: Path, probe: int | None = None) -> Score:
+    """Sample both fields on the reference's bounding box and measure the gap.
+
+    Raises ValueError if point-location masks differ (extra or missing solid),
+    or if no point lands inside either mesh. Matching masks are a sampled check,
+    not a proof of identical topology; a failed lookup may also need diagnosis.
+    """
     ref_mesh, ref_gf = _find_pair(ref)
     agent_mesh, agent_gf = _find_pair(agent)
+    sampling_time, notes = _time_guard(ref_gf, agent_gf)  # raises on transient time mismatch
     origin, size = _bbox(ref_mesh)
-    dim = len(size)
-    n = probe or _DEFAULT_PROBE[dim]
-
-    print(f"参考解   : {ref_gf}")
-    print(f"agent    : {agent_gf}")
-    print(f"采样域   : origin={[round(o, 6) for o in origin]} size={[round(s, 6) for s in size]}")
+    n = probe or _DEFAULT_PROBE[len(size)]
 
     pts = sample_grid(size, n, origin=origin)
     t_ref = probe_field(ref_mesh, ref_gf, pts)
     t_agent = probe_field(agent_mesh, agent_gf, pts)
 
+    missed = sum(a is None and b is not None for a, b in zip(t_agent, t_ref))
+    extra = sum(a is not None and b is None for a, b in zip(t_agent, t_ref))
+    if missed or extra:
+        raise ValueError(
+            f"几何采样范围不一致: agent 缺失 {missed} 个参考实体点、多出 {extra} 个实体点 "
+            "(例如漏挖空腔)。拒绝仅在共同区域计算温度误差；请检查几何或点定位失败。"
+        )
+
     pairs = [(p, a, b) for p, a, b in zip(pts, t_agent, t_ref)
              if a is not None and b is not None]
     if not pairs:
-        print("\n✖ 没有任何探针点同时落在两个网格内 —— 两者几何不重叠")
-        return 1
+        raise ValueError("没有任何探针点同时落在两个网格内 —— 两者几何不重叠")
 
-    missed = sum(1 for a, b in zip(t_agent, t_ref) if b is not None and a is None)
     ref_vals = [b for _, _, b in pairs]
-    span = max(ref_vals) - min(ref_vals)
     diffs = [(abs(a - b), p) for p, a, b in pairs]
     worst, worst_at = max(diffs, key=lambda t: t[0])
-    rms = (sum(d * d for d, _ in diffs) / len(diffs)) ** 0.5
+    return Score(
+        rms=(sum(d * d for d, _ in diffs) / len(diffs)) ** 0.5,
+        max=worst,
+        at=tuple(worst_at),
+        span=max(ref_vals) - min(ref_vals),
+        located=len(pairs),
+        probed=len(pts),
+        missed=missed,
+        origin=origin,
+        size=size,
+        sampling_time=sampling_time,
+        notes=notes,
+    )
 
-    print(f"探针点   : {len(pairs)}/{len(pts)}"
-          + (f"   ⚠ {missed} 点落在 agent 网格外" if missed else ""))
-    print(f"参考量程 : {span:.6g}")
-    if span <= 0:
+
+def compare(ref: Path, agent: Path, probe: int | None) -> int:
+    print(f"参考解   : {_find_pair(ref)[1]}")
+    print(f"agent    : {_find_pair(agent)[1]}")
+    try:
+        s = score(ref, agent, probe)
+    except ValueError as e:
+        print(f"\n✖ {e}")
+        return 1
+
+    print(f"采样域   : origin={[round(o, 6) for o in s.origin]} "
+          f"size={[round(v, 6) for v in s.size]}")
+    if s.sampling_time is not None:
+        print(f"采样时刻 : t = {s.sampling_time} s  (两侧瞬态终时一致)")
+    for note in s.notes:
+        print(note)
+    print(f"探针点   : {s.located}/{s.probed}"
+          + (f"   ⚠ {s.missed} 点落在 agent 网格外" if s.missed else ""))
+    print(f"参考量程 : {s.span:.6g}")
+    if s.span <= 0:
         print("\n⚠ 参考解是常数场, 无法按量程归一化, 只给绝对值")
-        print(f"RMS 误差 : {rms:.4e}\nMax 误差 : {worst:.4e}")
+        print(f"RMS 误差 : {s.rms:.4e}\nMax 误差 : {s.max:.4e}")
         return 0
 
     print()
-    print(f"RMS 误差 : {rms:.4e}   相对 {rms / span:.4%}")
-    print(f"Max 误差 : {worst:.4e}   相对 {worst / span:.4%}   @ "
-          + "(" + ", ".join(f"{c:.5g}" for c in worst_at) + ")")
+    print(f"RMS 误差 : {s.rms:.4e}   相对 {s.rel_rms:.4%}")
+    print(f"Max 误差 : {s.max:.4e}   相对 {s.rel_max:.4%}   @ "
+          + "(" + ", ".join(f"{c:.5g}" for c in s.at) + ")")
     return 0
 
 

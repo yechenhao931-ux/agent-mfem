@@ -22,3 +22,11 @@ tools/probe_field
 solution/
 **/reference
 *.msh
+
+# Case directories are source-only. Keep the natural-language prompt, the
+# hand-written Gmsh geometry, and the independent MFEM reference program;
+# ignore meshes, fields, binaries, plots, benchmark outputs, and variants.
+/case/case*/*
+!/case/case*/prompt.txt
+!/case/case*/*.geo
+!/case/case*/*.cpp

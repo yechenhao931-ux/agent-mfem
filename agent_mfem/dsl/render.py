@@ -8,16 +8,19 @@ Strategy: pure Python line composition (no template engine), generalized for:
 - Named-face boundaries → MFEM attributes (see `faces.py`)
 - Dirichlet / Neumann / convection (Robin) BCs
 - Constant / piecewise-constant (per-region) body source and conductivity
+- Additive rectangular slit heat fluxes on 3D boundary faces
 - CG / GMRES / BiCGSTAB + jacobi/none preconditioner
 
 Boundary integrators store pointers to their marker Array + Coefficient, so both
 are emitted at C++ function scope (never per-face block scopes) to outlive Assemble.
 
 Weak form  ∫ k∇T·∇w dx  (+ ∮ h T w dS on Robin faces)
-         = ∫ f w dx  −  ∮ q w dS (Neumann)  +  ∮ h T_inf w dS (Robin)
+         = ∫ f w dx  −  ∮ q w dS (Neumann)  +  ∮ q_abs w dS (surface source)
+           + ∮ h T_inf w dS (Robin)
 
 Sign conventions (q, h, T_inf as prescribed in the DSL):
 - Neumann `flux` q is the *outward* heat flux, −k ∂T/∂n = q  → RHS −∮ q w dS.
+- Surface-source `peak_flux` q_abs is positive *into* the solid → RHS +∮ q_abs w dS.
 - Convection: −k ∂T/∂n = h (T − T_inf)  → LHS +∮ h T w dS, RHS +∮ h T_inf w dS.
 
 Alongside the C++ the renderer emits a `field_map`:
@@ -30,7 +33,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from agent_mfem.dsl.faces import FACE_ATTR, FACE_LOC, FACES_BY_DIM
+from agent_mfem.dsl.faces import FACE_ATTR, FACE_LOC, FACE_TANGENT_AXES, FACES_BY_DIM
 from agent_mfem.dsl.schema import (
     ConstantSource,
     ConvectionBC,
@@ -38,6 +41,7 @@ from agent_mfem.dsl.schema import (
     GaussianSource,
     NeumannBC,
     HeatDSL,
+    SlitSurfaceSource,
 )
 
 
@@ -144,6 +148,56 @@ def _source_coef_lines(src, dim: int) -> list[str]:
     return lines
 
 
+def _is_time_dependent_slit(src: SlitSurfaceSource) -> bool:
+    """A slit load changes in time when it moves or has an on/off window."""
+    return any(v != 0.0 for v in src.velocity) or src.active_time is not None
+
+
+def _slit_surface_coef_lines(src: SlitSurfaceSource, index: int) -> list[str]:
+    """Emit a rectangular absorbed-flux coefficient in a face-local coordinate plane."""
+    axes = FACE_TANGENT_AXES[3][src.face]
+    dynamic = _is_time_dependent_slit(src)
+    sig = "const Vector &x, double t" if dynamic else "const Vector &x"
+    name = f"qslit_{index}"
+    lines = [
+        f"   FunctionCoefficient {name}([]({sig}) -> double {{   // absorbed slit flux into solid, W/m^2",
+    ]
+    if src.active_time is not None:
+        lines.append(
+            f"      if (t < {_f(src.active_time[0])} || t > {_f(src.active_time[1])}) return 0.0;"
+        )
+    centers = []
+    for i in range(2):
+        if dynamic and src.velocity[i] != 0.0:
+            centers.append(f"({_f(src.center[i])} + {_f(src.velocity[i])} * t)")
+        else:
+            centers.append(_f(src.center[i]))
+    lines += [
+        f"      const double du = x({axes[0]}) - {centers[0]};",
+        f"      const double dv = x({axes[1]}) - {centers[1]};",
+        f"      const double theta = {_f(src.angle_deg)} * 0.017453292519943295;",
+        "      const double ct = cos(theta), st = sin(theta);",
+        "      const double xi = ct * du + st * dv;       // slit major axis",
+        "      const double eta = -st * du + ct * dv;     // slit minor axis",
+    ]
+    if src.edge_smoothing > 0.0:
+        eps = _f(src.edge_smoothing)
+        lines += [
+            f"      const double wx = 0.5 * (tanh((xi + {_f(src.length / 2.0)}) / {eps})",
+            f"                              - tanh((xi - {_f(src.length / 2.0)}) / {eps}));",
+            f"      const double wy = 0.5 * (tanh((eta + {_f(src.width / 2.0)}) / {eps})",
+            f"                              - tanh((eta - {_f(src.width / 2.0)}) / {eps}));",
+            f"      return {_f(src.peak_flux)} * wx * wy;",
+        ]
+    else:
+        lines += [
+            f"      return (fabs(xi) <= {_f(src.length / 2.0)} && fabs(eta) <= {_f(src.width / 2.0)})",
+            f"             ? {_f(src.peak_flux)} : 0.0;",
+        ]
+    lines.append("   });")
+    return lines
+
+
 @dataclass
 class RenderResult:
     code: str
@@ -197,7 +251,7 @@ _VERIFY_DIAG_LINES = (
 )
 
 
-def _dump_lines(name: str) -> list[str]:
+def _dump_lines(name: str, *, time_expr: str | None = None) -> list[str]:
     """Write the mesh and the solved GridFunction in MFEM's own text formats.
 
     The ParaView output duplicates nodes per cell and prints at the stream's
@@ -205,12 +259,26 @@ def _dump_lines(name: str) -> list[str]:
     `.gf` at precision 17 are lossless and share a parser with any other MFEM
     program's output — which is what lets a harness diff this solution against a
     reference code's, degree of freedom by degree of freedom.
+
+    A `<name>.meta` sidecar records the physical time the field represents so the
+    comparator can refuse to score two runs at different times. Steady runs carry
+    no time; `time_expr` is the C++ expression for a transient run's final time
+    (its `t_final` variable), written so a t=1.0 field is never silently compared
+    against a t=2.0 one.
     """
-    return [
+    lines = [
         "   // ---------- Raw solution dump (verification harnesses) ----------",
         f'   mesh.Save("{name}.mesh", 17);',
         f'   T.Save("{name}.gf", 17);',
     ]
+    if time_expr is None:
+        lines.append(f'   {{ ofstream meta("{name}.meta"); meta << "problem=steady_heat\\n"; }}')
+    else:
+        lines.append(
+            f'   {{ ofstream meta("{name}.meta"); meta << "problem=transient_heat\\n"'
+            f' << "t_end=" << {time_expr} << "\\n"; }}'
+        )
+    return lines
 
 
 def render(
@@ -248,6 +316,7 @@ def _render_steady(
     loc = FACE_LOC[dim]
     bc = dsl.physics.boundary
     gaussian = isinstance(dsl.physics.source, GaussianSource)
+    surface_sources = dsl.physics.surface_sources
     b = _Builder()
 
     # ---------- Header ----------
@@ -257,8 +326,8 @@ def _render_steady(
         "#include <fstream>",
         "#include <iostream>",
     ]
-    if gaussian:
-        header.append("#include <cmath>")   # std::exp for the gaussian source
+    if gaussian or surface_sources:
+        header.append("#include <cmath>")   # exp/cos/sin/fabs for localized sources
     header += [
         "",
         "using namespace std;",
@@ -362,7 +431,7 @@ def _render_steady(
     # NOTE: markers and coefficients MUST outlive a.Assemble()/b.Assemble() — the
     # integrators store pointers to them, so per-face block scopes would dangle.
     active_neumann = [(f, s) for f, s in neumann if s.flux != 0.0]
-    if active_neumann or convection:
+    if active_neumann or convection or surface_sources:
         b.add("   // ---------- Boundary markers + coefficients ----------")
         for face, spec in active_neumann:
             b.add(
@@ -377,11 +446,21 @@ def _render_steady(
                 f"   ConstantCoefficient h_{face}({_f(spec.h)});                    // {face} Robin mass",
                 field=f"physics.boundary.{face}",
             )
+        for i, src in enumerate(surface_sources):
+            b.add(
+                f"   Array<int> mk_slit_{i}(mesh.bdr_attributes.Max()); mk_slit_{i} = 0; "
+                f"mk_slit_{i}[{attr[src.face]} - 1] = 1;",
+                field=f"physics.surface_sources.{i}.face",
+            )
+            b.add(
+                *_slit_surface_coef_lines(src, i),
+                field=f"physics.surface_sources.{i}",
+            )
         b.blank()
 
     # ---------- RHS ----------
     b.add(
-        "   // ---------- RHS: ∫ f w dx  −  ∮ q w dS (Neumann)  +  ∮ h T_inf w dS (Robin) ----------",
+        "   // ---------- RHS: ∫f w − ∮q_out w + ∮q_abs w + ∮h T_inf w ----------",
         "   LinearForm b(&fespace);",
     )
     if dsl.domain.mesh.backend == "gmsh":
@@ -402,6 +481,12 @@ def _render_steady(
         b.add(f"   b.AddBoundaryIntegrator(new BoundaryLFIntegrator(q_{face}), mk_{face});   // {face}")
     for face, _spec in convection:
         b.add(f"   b.AddBoundaryIntegrator(new BoundaryLFIntegrator(hTinf_{face}), mk_{face});   // {face} (Robin)")
+    for i, src in enumerate(surface_sources):
+        b.add(
+            f"   b.AddBoundaryIntegrator(new BoundaryLFIntegrator(qslit_{i}), mk_slit_{i});"
+            f"   // {src.face} absorbed slit",
+            field=f"physics.surface_sources.{i}",
+        )
     b.add("   b.Assemble();")
     b.blank()
 
@@ -528,7 +613,11 @@ def _render_transient(dsl: HeatDSL, *, dump_solution: bool = False) -> RenderRes
     regs = dsl.physics.regions
     tcfg = dsl.numerics.time
     gaussian = isinstance(dsl.physics.source, GaussianSource)
-    moving = _is_moving(dsl.physics.source)   # gaussian that drifts → time-dependent load
+    moving_body = _is_moving(dsl.physics.source)
+    surface_sources = dsl.physics.surface_sources
+    dynamic_slits = [(i, src) for i, src in enumerate(surface_sources) if _is_time_dependent_slit(src)]
+    static_slits = [(i, src) for i, src in enumerate(surface_sources) if not _is_time_dependent_slit(src)]
+    dynamic_load = moving_body or bool(dynamic_slits)
     b = _Builder()
 
     # ---------- Header ----------
@@ -538,8 +627,8 @@ def _render_transient(dsl: HeatDSL, *, dump_solution: bool = False) -> RenderRes
         "#include <fstream>",
         "#include <iostream>",
     ]
-    if gaussian:
-        header.append("#include <cmath>")   # std::exp for the gaussian source
+    if gaussian or surface_sources:
+        header.append("#include <cmath>")   # exp/cos/sin/fabs for localized sources
     header += [
         "",
         "using namespace std;",
@@ -675,7 +764,7 @@ def _render_transient(dsl: HeatDSL, *, dump_solution: bool = False) -> RenderRes
     b.blank()
 
     # ---------- Boundary markers + coefficients (function scope: alive through Assembles) ----------
-    if neumann or convection:
+    if neumann or convection or surface_sources:
         b.add("   // ---------- Boundary markers + coefficients ----------")
     for face, spec in neumann:
         if spec.flux == 0.0:
@@ -693,14 +782,24 @@ def _render_transient(dsl: HeatDSL, *, dump_solution: bool = False) -> RenderRes
             f"   ConstantCoefficient hdt_{face}({_f(spec.h * tcfg.dt)});        // {face} Robin mass × dt",
             field=f"physics.boundary.{face}",
         )
+    for i, src in enumerate(surface_sources):
+        b.add(
+            f"   Array<int> mk_slit_{i}(mesh.bdr_attributes.Max()); mk_slit_{i} = 0; "
+            f"mk_slit_{i}[{attr[src.face]} - 1] = 1;",
+            field=f"physics.surface_sources.{i}.face",
+        )
+        b.add(
+            *_slit_surface_coef_lines(src, i),
+            field=f"physics.surface_sources.{i}",
+        )
     b.blank()
 
-    # ---------- Load b = ∫ f w − ∮ q w + ∮ h T∞ w ----------
+    # ---------- Load b = ∫ f w − ∮ q_out w + ∮ q_abs w + ∮ h T∞ w ----------
     b.add(
-        "   // ---------- Load b = ∫ f w − ∮ q w (Neumann) + ∮ h T∞ w (Robin) ----------",
+        "   // ---------- Load b = ∫f w − ∮q_out w + ∮q_abs w + ∮h T_inf w ----------",
         "   LinearForm bload(&fespace);",
     )
-    if not moving:
+    if not moving_body:
         b.add("   bload.AddDomainIntegrator(new DomainLFIntegrator(f_coef));")
     for face, spec in neumann:
         if spec.flux == 0.0:
@@ -708,16 +807,29 @@ def _render_transient(dsl: HeatDSL, *, dump_solution: bool = False) -> RenderRes
         b.add(f"   bload.AddBoundaryIntegrator(new BoundaryLFIntegrator(q_{face}), mk_{face});   // {face}")
     for face, _spec in convection:
         b.add(f"   bload.AddBoundaryIntegrator(new BoundaryLFIntegrator(hTinf_{face}), mk_{face});   // {face}")
+    for i, src in static_slits:
+        b.add(
+            f"   bload.AddBoundaryIntegrator(new BoundaryLFIntegrator(qslit_{i}), mk_slit_{i});"
+            f"   // {src.face} static absorbed slit",
+            field=f"physics.surface_sources.{i}",
+        )
     b.add("   bload.Assemble();")
     b.blank()
 
-    # ---------- Moving-source load (time-varying; re-assembled each step) ----------
-    if moving:
+    # ---------- Dynamic loads (time-varying; re-assembled each step) ----------
+    if dynamic_load:
         b.add(
-            "   // ---------- Moving-source load bsrc (re-assembled each step) ----------",
-            "   LinearForm bsrc(&fespace);",
-            "   bsrc.AddDomainIntegrator(new DomainLFIntegrator(f_coef));",
+            "   // ---------- Dynamic load bdynamic (re-assembled each step) ----------",
+            "   LinearForm bdynamic(&fespace);",
         )
+        if moving_body:
+            b.add("   bdynamic.AddDomainIntegrator(new DomainLFIntegrator(f_coef));")
+        for i, src in dynamic_slits:
+            b.add(
+                f"   bdynamic.AddBoundaryIntegrator(new BoundaryLFIntegrator(qslit_{i}), mk_slit_{i});"
+                f"   // {src.face} moving/timed absorbed slit",
+                field=f"physics.surface_sources.{i}",
+            )
         b.blank()
 
     # ---------- Stiffness K = ∫ k∇T·∇w + ∮ h T w ----------
@@ -770,8 +882,8 @@ def _render_transient(dsl: HeatDSL, *, dump_solution: bool = False) -> RenderRes
         "   w -= Td;",
         "   for (int i = 0; i < ess_tdof_list.Size(); ++i) { w(ess_tdof_list[i]) = 0.0; }",
     )
-    if moving:
-        b.add("   Vector geff(g.Size());   // per-step forcing = static g + moving-source load")
+    if dynamic_load:
+        b.add("   Vector geff(g.Size());   // per-step forcing = static g + dynamic loads")
     b.blank()
 
     # ---------- Solver for S (reused each step) ----------
@@ -824,14 +936,17 @@ def _render_transient(dsl: HeatDSL, *, dump_solution: bool = False) -> RenderRes
         "   for (int n = 1; n <= nsteps; ++n)",
         "   {",
     )
-    if moving:
+    if dynamic_load:
+        if moving_body:
+            b.add("      f_coef.SetTime(n * dt);     // moving body hotspot")
+        for i, _src in dynamic_slits:
+            b.add(f"      qslit_{i}.SetTime(n * dt);   // moving/timed surface slit")
         b.add(
-            "      f_coef.SetTime(n * dt);     // hotspot moved → re-assemble its load",
-            "      bsrc.Assemble();",
+            "      bdynamic.Assemble();",
             "      geff = g;",
-            "      geff += bsrc;",
+            "      geff += bdynamic;",
         )
-    forcing = "geff" if moving else "g"
+    forcing = "geff" if dynamic_load else "g"
     b.add(
         "      Mform.SpMat().Mult(w, Mw);",
         "      r = Mw;",
@@ -876,7 +991,7 @@ def _render_transient(dsl: HeatDSL, *, dump_solution: bool = False) -> RenderRes
     )
     b.add(f'   cout << "wrote ParaView collection: " << "{name}" << endl;', field="output.name")
     if dump_solution:
-        b.add(*_dump_lines(name))
+        b.add(*_dump_lines(name, time_expr="t_final"))
     b.add("   return 0;", "}")
 
     return b.result()

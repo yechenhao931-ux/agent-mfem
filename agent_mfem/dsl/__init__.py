@@ -9,10 +9,11 @@
 from agent_mfem.dsl.geo import build_geo
 from agent_mfem.dsl.mesh_build import build_mesh
 from agent_mfem.dsl.render import RenderResult, render
-from agent_mfem.dsl.schema import HeatDSL
+from agent_mfem.dsl.schema import BoxVoid, HeatDSL
 
 __all__ = [
     "HeatDSL",
+    "BoxVoid",
     "render",
     "RenderResult",
     "build_mesh",
@@ -22,6 +23,8 @@ __all__ = [
     "sanity_check",
     "check_mesh_anisotropy",
     "check_gaussian_source_resolution",
+    "check_slit_surface_resolution",
+    "check_moving_slit_step",
 ]
 
 _SANITY_EXPORTS = {
@@ -30,6 +33,8 @@ _SANITY_EXPORTS = {
     "sanity_check",
     "check_mesh_anisotropy",
     "check_gaussian_source_resolution",
+    "check_slit_surface_resolution",
+    "check_moving_slit_step",
 }
 
 

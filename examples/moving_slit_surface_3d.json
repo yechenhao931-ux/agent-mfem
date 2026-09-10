@@ -1,0 +1,52 @@
+{
+  "problem": { "type": "transient_heat" },
+  "domain": {
+    "dim": 3,
+    "shape": "box",
+    "size": [0.1, 0.06, 0.002],
+    "origin": [0.0, 0.0, 0.0],
+    "mesh": { "element": "hex", "resolution": [100, 60, 2] }
+  },
+  "physics": {
+    "material": {
+      "conductivity": 1.38,
+      "density": 2200.0,
+      "specific_heat": 740.0
+    },
+    "initial_temperature": 20.0,
+    "source": { "type": "constant", "value": 0.0 },
+    "surface_sources": [
+      {
+        "type": "slit",
+        "face": "top",
+        "peak_flux": 10000.0,
+        "length": 0.04,
+        "width": 0.006,
+        "angle_deg": 90.0,
+        "edge_smoothing": 0.0015,
+        "center": [0.02, 0.03],
+        "velocity": [0.06, 0.0],
+        "active_time": [0.0, 0.8]
+      }
+    ],
+    "boundary": {
+      "left": { "type": "neumann", "flux": 0.0 },
+      "right": { "type": "neumann", "flux": 0.0 },
+      "front": { "type": "neumann", "flux": 0.0 },
+      "back": { "type": "neumann", "flux": 0.0 },
+      "bottom": { "type": "neumann", "flux": 0.0 },
+      "top": { "type": "neumann", "flux": 0.0 }
+    }
+  },
+  "numerics": {
+    "fem": { "order": 1 },
+    "solver": {
+      "type": "cg",
+      "preconditioner": "jacobi",
+      "tol": 1e-10,
+      "max_iter": 2000
+    },
+    "time": { "t_end": 1.0, "dt": 0.01 }
+  },
+  "output": { "name": "moving_slit_surface_3d", "save_every": 10 }
+}

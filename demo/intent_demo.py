@@ -88,7 +88,10 @@ async def main() -> None:
         print(f"已生成 gmsh 网格 → {msh.relative_to(ROOT)} (+ 同目录 .geo)")
 
     print(f"LLM 往返日志 → {runlog.log_path.relative_to(ROOT)} (含 .jsonl)")
-    print(f"Token 估算: {runlog.summary()['total_tokens']}")
+    usage = runlog.usage_summary()
+    total = usage["total_tokens"] if usage["total_tokens"] is not None else "N/A"
+    coverage = "完整" if usage["usage_complete"] else "不完整，部分请求未返回 usage"
+    print(f"Token 用量（API usage）: {total}（{coverage}）")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,33 @@
+{
+  "problem": { "type": "transient_heat" },
+  "domain": {
+    "dim": 3,
+    "shape": "box",
+    "origin": [0, 0, 0],
+    "size": [0.2, 0.1, 0.02],
+    "voids": [
+      { "name": "hole1", "min": [0.04, 0.02, 0], "max": [0.06, 0.05, 0.02] },
+      { "name": "hole2", "min": [0.09, 0.055, 0], "max": [0.11, 0.085, 0.02] },
+      { "name": "hole3", "min": [0.14, 0.025, 0], "max": [0.16, 0.055, 0.02] }
+    ],
+    "mesh": {
+      "backend": "gmsh", "geometry": "generate", "element": "tet",
+      "resolution": [40, 20, 4], "msh_file": "holes.msh"
+    }
+  },
+  "physics": {
+    "material": { "conductivity": 50, "density": 7850, "specific_heat": 460 },
+    "source": { "type": "constant", "value": 0 },
+    "initial_temperature": 20,
+    "boundary": {
+      "left": { "type": "dirichlet", "temperature": 100 },
+      "right": { "type": "dirichlet", "temperature": 20 }
+    }
+  },
+  "numerics": {
+    "fem": { "order": 1 },
+    "solver": { "type": "cg", "preconditioner": "jacobi", "tol": 1e-10, "max_iter": 3000 },
+    "time": { "t_end": 200, "dt": 1 }
+  },
+  "output": { "name": "case9", "save_every": 10 }
+}

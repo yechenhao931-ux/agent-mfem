@@ -189,6 +189,15 @@ def _is_moving_gaussian(raw: dict) -> bool:
     return any(v != 0.0 for v in velocity)
 
 
+def _has_time_dependent_surface_source(raw: dict) -> bool:
+    sources = (raw.get("physics") or {}).get("surface_sources") or []
+    for source in sources:
+        velocity = source.get("velocity") or []
+        if any(v != 0.0 for v in velocity) or source.get("active_time") is not None:
+            return True
+    return False
+
+
 def propose_schema_patch(raw: dict) -> RepairProposal | None:
     """Deterministic (tier D) fixes for a DSL dict that failed `from_dict`.
 
@@ -224,11 +233,11 @@ def propose_schema_patch(raw: dict) -> RepairProposal | None:
 
     if (
         (raw.get("problem") or {}).get("type") != "transient_heat"
-        and _is_moving_gaussian(raw)
+        and (_is_moving_gaussian(raw) or _has_time_dependent_surface_source(raw))
         and _transient_ready(raw)
     ):
         changes.append(("problem.type", "transient_heat"))
-        notes.append("移动高斯热源随时间变化 → problem.type=transient_heat")
+        notes.append("移动/定时热源随时间变化 → problem.type=transient_heat")
 
     if not changes:
         return None

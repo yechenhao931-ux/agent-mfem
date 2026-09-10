@@ -43,3 +43,23 @@ FACE_LOC: dict[int, dict[str, str]] = {
         "top": "z=Lz",
     },
 }
+
+# Global coordinate axes spanning each face, in the order used by surface-source
+# center/velocity coordinates.  For example, a source on a 3D ``top`` face uses
+# local coordinates [x, y], while one on ``right`` uses [y, z].
+FACE_TANGENT_AXES: dict[int, dict[str, tuple[int, ...]]] = {
+    2: {
+        "left": (1,),
+        "right": (1,),
+        "bottom": (0,),
+        "top": (0,),
+    },
+    3: {
+        "left": (1, 2),
+        "right": (1, 2),
+        "front": (0, 2),
+        "back": (0, 2),
+        "bottom": (0, 1),
+        "top": (0, 1),
+    },
+}

@@ -10,16 +10,17 @@ the field-level fixer edits. Design goals:
 - **Self-validating.** Types, value ranges, dim/shape/element consistency, face
   validity and well-posedness are all enforced here.
 
-v1 scope: steady heat, 2D rectangle / 3D box (Cartesian), constant conductivity
-and constant body source, Dirichlet / Neumann / convection (Robin) BCs,
-CG / GMRES / BiCGSTAB with Jacobi or none.
+Current scope: steady/transient heat, 2D rectangle / 3D box with optional cavities, constant or Gaussian
+body sources, moving slit surface fluxes, Dirichlet / Neumann / convection (Robin)
+BCs, and CG / GMRES / BiCGSTAB with Jacobi or none.
 """
 
 from __future__ import annotations
 
+from math import isclose, isfinite
 from typing import Annotated, Any, Literal, Union
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, FiniteFloat, field_validator, model_validator
 
 from agent_mfem.dsl.faces import FACES_BY_DIM
 
@@ -59,7 +60,7 @@ class Mesh(BaseModel):
     )
     geometry: Literal["generate", "file"] = Field(
         "generate",
-        description="gmsh only. 'generate' = build a .geo from physics.regions; "
+        description="gmsh only. 'generate' = build a .geo from physics.regions and optional domain.voids; "
         "'file' = mesh a user-provided .geo/.msh (see geo_file).",
     )
     geo_file: str | None = Field(
@@ -68,6 +69,36 @@ class Mesh(BaseModel):
     msh_file: str = Field(
         "mesh.msh", description="gmsh: path to the .msh the generated C++ loads."
     )
+
+
+# Absolute padding for OpenCASCADE surface bounding-box queries, in metres.
+# Keep features separated by more than twice this value to avoid ambiguous tags.
+VOID_BOUNDARY_TOLERANCE = 1e-6
+
+
+class BoxVoid(BaseModel):
+    """An axis-aligned enclosed cavity or z-through hole removed from the solid."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(
+        ..., pattern=r"^[A-Za-z][A-Za-z0-9_]*$",
+        description="Unique cavity wall physical-group name; must not be an exterior face name.",
+    )
+    min: list[FiniteFloat] = Field(
+        ..., min_length=3, max_length=3, description="Lower corner [x1,y1,z1], absolute metres."
+    )
+    max: list[FiniteFloat] = Field(
+        ..., min_length=3, max_length=3, description="Upper corner [x2,y2,z2], absolute metres (not sizes)."
+    )
+
+    @model_validator(mode="after")
+    def _check(self) -> "BoxVoid":
+        if self.name in FACES_BY_DIM[3]:
+            raise ValueError("void name must not reuse an exterior face name")
+        if any(hi - lo <= 2 * VOID_BOUNDARY_TOLERANCE for lo, hi in zip(self.min, self.max)):
+            raise ValueError("void max must exceed min by more than 2e-6 m on every axis")
+        return self
 
 
 class Domain(BaseModel):
@@ -82,6 +113,12 @@ class Domain(BaseModel):
         None, description="Lower corner; length must equal dim. Defaults to zeros."
     )
     mesh: Mesh
+    voids: list[BoxVoid] = Field(
+        default_factory=list,
+        description="Separated enclosed box cavities or bottom-to-top (z) through holes. "
+        "Requires 3D gmsh/generate with tet elements. "
+        "Cavity walls are exported as physical surfaces and currently remain adiabatic.",
+    )
 
     @model_validator(mode="after")
     def _check(self) -> "Domain":
@@ -102,6 +139,43 @@ class Domain(BaseModel):
             raise ValueError("dim=2 requires shape 'rectangle' and element in {quad,tri}")
         if dim == 3 and (self.shape != "box" or self.mesh.element not in ("hex", "tet")):
             raise ValueError("dim=3 requires shape 'box' and element in {hex,tet}")
+        if self.voids:
+            if dim != 3:
+                raise ValueError("domain.voids requires a 3D box")
+            if self.mesh.backend != "gmsh" or self.mesh.geometry != "generate":
+                raise ValueError("domain.voids requires gmsh backend with geometry='generate'")
+            if self.mesh.element != "tet":
+                raise ValueError("OpenCASCADE box voids require mesh.element='tet'")
+            if not all(isfinite(x) for x in [*self.origin, *self.size]):
+                raise ValueError("void geometry requires finite domain origin and size")
+            upper = [o + s for o, s in zip(self.origin, self.size)]
+            if not all(isfinite(x) for x in upper):
+                raise ValueError("void geometry requires finite domain upper bounds")
+            names = [v.name for v in self.voids]
+            if len(names) != len(set(names)):
+                raise ValueError("void names must be unique")
+            clearance = 2 * VOID_BOUNDARY_TOLERANCE
+            for i, void in enumerate(self.voids):
+                through_z = (isclose(void.min[2], self.origin[2], rel_tol=0, abs_tol=1e-12) and
+                             isclose(void.max[2], upper[2], rel_tol=0, abs_tol=1e-12))
+                # Snap only floating-point roundoff, not a thin remaining wall.
+                if through_z:
+                    void.min[2], void.max[2] = self.origin[2], upper[2]
+                axes = range(2) if through_z else range(3)
+                if any(void.min[a] - self.origin[a] <= clearance or
+                       upper[a] - void.max[a] <= clearance for a in axes):
+                    raise ValueError(
+                        f"void '{void.name}' must be strictly inside the domain with >2e-6 m wall thickness, "
+                        "or span exactly bottom to top in z with >2e-6 m x/y wall thickness; "
+                        "one-sided openings and x/y-through holes are not supported"
+                    )
+                for other in self.voids[:i]:
+                    if not any(void.min[a] - other.max[a] > clearance or
+                               other.min[a] - void.max[a] > clearance for a in range(3)):
+                        raise ValueError(
+                            f"voids '{other.name}' and '{void.name}' overlap, touch, or are too close; "
+                            "need separation >2e-6 m on at least one axis"
+                        )
         return self
 
 
@@ -169,6 +243,42 @@ class GaussianSource(BaseModel):
 Source = Annotated[Union[ConstantSource, GaussianSource], Field(discriminator="type")]
 
 
+class SlitSurfaceSource(BaseModel):
+    """Finite rectangular heat-flux slit moving tangentially over a 3D boundary face.
+
+    ``center`` and ``velocity`` use the face-local coordinate order documented in
+    ``faces.FACE_TANGENT_AXES``.  ``peak_flux`` is positive *into* the solid, unlike
+    ``NeumannBC.flux`` which follows the outward-flux sign convention.
+    """
+
+    type: Literal["slit"] = "slit"
+    face: str = Field(..., description="Named 3D face carrying the slit heat flux.")
+    peak_flux: float = Field(..., gt=0, description="Absorbed heat flux into the solid, W/m^2.")
+    length: float = Field(..., gt=0, description="Full slit length along its local major axis, m.")
+    width: float = Field(..., gt=0, description="Full slit width along its local minor axis, m.")
+    angle_deg: float = Field(
+        0.0,
+        description="Major-axis angle in the face-local plane, degrees from the first tangent axis.",
+    )
+    edge_smoothing: float = Field(
+        0.0,
+        ge=0,
+        description="Optional tanh edge-transition length, m. 0 gives an ideal hard-edged slit.",
+    )
+    center: list[float] = Field(
+        ...,
+        description="Initial center in face-local coordinates [u,v], m.",
+    )
+    velocity: list[float] = Field(
+        default_factory=lambda: [0.0, 0.0],
+        description="Constant face-local scan velocity [vu,vv], m/s. Nonzero requires transient_heat.",
+    )
+    active_time: list[float] | None = Field(
+        None,
+        description="Optional exposure window [t_start,t_end] in seconds; active at both endpoints.",
+    )
+
+
 class Region(BaseModel):
     """A named material block (gmsh backend). Becomes a gmsh physical group; its
     1-based order in physics.regions is its MFEM element attribute."""
@@ -220,6 +330,10 @@ class Physics(BaseModel):
         None, description="Single global material (builtin backend). Ignored when regions are set."
     )
     source: Source = Field(default_factory=ConstantSource)
+    surface_sources: list[SlitSurfaceSource] = Field(
+        default_factory=list,
+        description="Additive localized heat fluxes on exterior faces; independent of boundary cooling.",
+    )
     regions: list[Region] = Field(
         default_factory=list,
         description="Material blocks for the gmsh backend; each carries its own k and source. "
@@ -311,6 +425,31 @@ class HeatDSL(BaseModel):
     def _check_backend(self) -> "HeatDSL":
         mesh = self.domain.mesh
         regions = self.physics.regions
+
+        if self.domain.voids:
+            # Normalize a single global material into the representation already
+            # consumed by the gmsh C++ renderer. The removed volume has no material.
+            if not isinstance(self.physics.source, ConstantSource):
+                raise ValueError("box voids currently support only constant body sources, not gaussian")
+            if not regions:
+                material = self.physics.material
+                if material is None:
+                    raise ValueError("box voids need physics.material or one physics.regions entry")
+                regions = [Region(name="solid", source=self.physics.source.value, **material.model_dump())]
+                self.physics.regions = regions
+                self.physics.material = None
+                self.physics.source = ConstantSource()
+            if len(regions) != 1:
+                raise ValueError("box voids currently support a single material region only")
+            region = regions[0]
+            outer = [*self.domain.origin,
+                     *(o + s for o, s in zip(self.domain.origin, self.domain.size))]
+            if region.box is not None:
+                if len(region.box) != 6 or not all(
+                    isclose(a, b, rel_tol=1e-12, abs_tol=1e-12) for a, b in zip(region.box, outer)
+                ):
+                    raise ValueError("with box voids, the material region box must match the outer domain or be omitted")
+            return self
 
         if mesh.backend == "builtin":
             if regions:
@@ -439,6 +578,48 @@ class HeatDSL(BaseModel):
                 raise ValueError(
                     "a moving gaussian source (nonzero velocity) is time-varying "
                     "→ needs problem.type='transient_heat'"
+                )
+        return self
+
+    @model_validator(mode="after")
+    def _check_surface_sources(self) -> "HeatDSL":
+        """Moving rectangular slits are 3D face loads and must not overlap essential BCs."""
+        sources = self.physics.surface_sources
+        if not sources:
+            return self
+        if self.domain.dim != 3:
+            raise ValueError("slit surface heat sources require a 3D domain")
+
+        valid = FACES_BY_DIM[3]
+        for i, src in enumerate(sources):
+            prefix = f"physics.surface_sources.{i}"
+            if src.face not in valid:
+                raise ValueError(
+                    f"{prefix}.face={src.face!r} is invalid; valid 3D faces are {list(valid)}"
+                )
+            if len(src.center) != 2:
+                raise ValueError(f"{prefix}.center must have length 2 in face-local coordinates")
+            if len(src.velocity) != 2:
+                raise ValueError(f"{prefix}.velocity must have length 2 in face-local coordinates")
+            if src.edge_smoothing > 0.5 * min(src.length, src.width):
+                raise ValueError(
+                    f"{prefix}.edge_smoothing must not exceed half the smaller slit dimension"
+                )
+            if src.active_time is not None:
+                if len(src.active_time) != 2:
+                    raise ValueError(f"{prefix}.active_time must be [t_start,t_end]")
+                t0, t1 = src.active_time
+                if t0 < 0 or t1 <= t0:
+                    raise ValueError(f"{prefix}.active_time needs 0 <= t_start < t_end")
+            time_dependent = any(v != 0.0 for v in src.velocity) or src.active_time is not None
+            if time_dependent and self.problem.type != "transient_heat":
+                raise ValueError(
+                    f"{prefix} moves or has an exposure window and therefore needs transient_heat"
+                )
+            if isinstance(self.physics.boundary[src.face], DirichletBC):
+                raise ValueError(
+                    f"{prefix} cannot be applied on Dirichlet face {src.face!r}; "
+                    "use an adiabatic/neumann or convection boundary there"
                 )
         return self
 
