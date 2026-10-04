@@ -6,6 +6,8 @@
 Run:
     # 自然语言需求: NL → DSL → 闭环(全链, 需 LLM)
     python demo/flow_demo.py "二维 0.1m 见方钢板,左 200℃ 右 0℃,其余绝热"
+    # 从 UTF-8 文本文件读取自然语言需求
+    python demo/flow_demo.py --prompt case/case101/prompt.txt
     # 给一份现成 DSL: 直接进闭环
     python demo/flow_demo.py examples/steady_heat_multimat_2d.json
     # 只做 VALIDATE + SANITY_CHECK 并打印报告(仅 DSL 输入, 不需 LLM/MFEM) —— 验证 L1 规则最省事
@@ -55,7 +57,18 @@ from agent_mfem.runner import is_built, mfem_dir
 # ---------------------------------------------------------------------------
 
 
-def _parse_args() -> argparse.Namespace:
+def _read_prompt_file(filename: str) -> str:
+    """读取 UTF-8 需求文件(兼容 BOM), 保留多行内容。"""
+    try:
+        text = Path(filename).read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeError) as exc:
+        raise argparse.ArgumentTypeError(f"无法读取需求文件 {filename}: {exc}") from exc
+    if not text.strip():
+        raise argparse.ArgumentTypeError(f"需求文件不能为空: {filename}")
+    return text
+
+
+def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(
         prog="flow_demo.py",
         description=(
@@ -66,6 +79,7 @@ def _parse_args() -> argparse.Namespace:
         epilog=(
             "示例:\n"
             '  python demo/flow_demo.py "二维0.1m钢板,左200℃右0℃,其余绝热"\n'
+            "  python demo/flow_demo.py --prompt case/case101/prompt.txt\n"
             "  python demo/flow_demo.py examples/steady_heat_multimat_2d.json\n"
             "  python demo/flow_demo.py --sanity-only examples/steady_heat_2d.json\n"
             "  python demo/flow_demo.py --yes --repair-policy deterministic_only "
@@ -77,6 +91,10 @@ def _parse_args() -> argparse.Namespace:
         "input",
         nargs="*",
         help="自然语言需求(多词请加引号), 或 DSL JSON 文件路径; 省略 = 内置自愈演示",
+    )
+    p.add_argument(
+        "--prompt", type=_read_prompt_file, metavar="FILE",
+        help="从 UTF-8 文本文件(.txt)读取热仿真需求; 不可与位置参数或 --sanity-only 同用",
     )
     p.add_argument("--no-sanity", action="store_true", help="关闭运行前 SANITY_CHECK(消融)")
     p.add_argument(
@@ -110,7 +128,13 @@ def _parse_args() -> argparse.Namespace:
         "--max-attempts", type=int, default=5, metavar="N", help="修复循环预算(默认 5)"
     )
     p.add_argument("-q", "--quiet", action="store_true", help="降低日志噪音(只显示 WARNING+)")
-    return p.parse_args()
+    args = p.parse_args(argv)
+    if args.prompt is not None:
+        if args.input:
+            p.error("--prompt 不能与位置参数同时使用，请选择一种输入方式")
+        if args.sanity_only:
+            p.error("--sanity-only 仅支持 DSL JSON 输入，不能与 --prompt 同时使用")
+    return args
 
 
 def _resolve_input(tokens: list[str]) -> tuple[str, object]:
@@ -260,7 +284,7 @@ async def main() -> None:
     args = _parse_args()
     _load_env()
     _setup_logging(args.quiet)
-    mode, value = _resolve_input(args.input)
+    mode, value = ("intent", args.prompt) if args.prompt is not None else _resolve_input(args.input)
 
     # --sanity-only: 轻量路径, 只验证 L1/结构检查, 不碰 LLM / MFEM。
     if args.sanity_only:

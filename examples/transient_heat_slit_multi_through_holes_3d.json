@@ -1,0 +1,45 @@
+{
+  "problem": { "type": "transient_heat" },
+  "domain": {
+    "dim": 3,
+    "shape": "box",
+    "origin": [0, 0, 0],
+    "size": [0.2, 0.1, 0.02],
+    "voids": [
+      { "name": "hole1", "min": [0.04, 0.02, 0], "max": [0.06, 0.05, 0.02] },
+      { "name": "hole2", "min": [0.09, 0.055, 0], "max": [0.11, 0.085, 0.02] },
+      { "name": "hole3", "min": [0.14, 0.025, 0], "max": [0.16, 0.055, 0.02] }
+    ],
+    "mesh": {
+      "backend": "gmsh", "geometry": "generate", "element": "tet",
+      "resolution": [60, 30, 6], "msh_file": "holes.msh"
+    }
+  },
+  "physics": {
+    "material": { "conductivity": 50, "density": 7850, "specific_heat": 460 },
+    "source": { "type": "constant", "value": 0 },
+    "initial_temperature": 20,
+    "surface_sources": [
+      {
+        "type": "slit", "face": "top", "peak_flux": 100000,
+        "length": 0.08, "width": 0.015, "angle_deg": 90,
+        "edge_smoothing": 0.005, "center": [0.02, 0.05],
+        "velocity": [0.02, 0], "active_time": [0, 8]
+      }
+    ],
+    "boundary": {
+      "bottom": { "type": "neumann", "flux": 0 },
+      "front": { "type": "neumann", "flux": 0 },
+      "right": { "type": "neumann", "flux": 0 },
+      "back": { "type": "neumann", "flux": 0 },
+      "left": { "type": "neumann", "flux": 0 },
+      "top": { "type": "neumann", "flux": 0 }
+    }
+  },
+  "numerics": {
+    "fem": { "order": 1 },
+    "solver": { "type": "cg", "preconditioner": "jacobi", "tol": 1e-10, "max_iter": 3000 },
+    "time": { "t_end": 10, "dt": 0.1 }
+  },
+  "output": { "name": "case101", "save_every": 5 }
+}

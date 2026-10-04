@@ -1,5 +1,5 @@
 编译：
-cd /Users/ych/Desktop/GraduationProject/agent-mfem/case/case8 && M=$(cd ../.. && venv/bin/python -c "from agent_mfem.runner import mfem_dir; print(mfem_dir())") && c++ -std=c++11 -O3 -DNDEBUG -I $M/build -I $M reference.cpp $M/build/libmfem.a -o reference
+cd /Users/ych/Desktop/GraduationProject/agent-mfem/case/case101 && M=$(cd ../.. && venv/bin/python -c "from agent_mfem.runner import mfem_dir; print(mfem_dir())") && c++ -std=c++11 -O3 -DNDEBUG -I $M/build -I $M reference.cpp $M/build/libmfem.a -o reference
 
 
 用例重复运行测试：
@@ -183,3 +183,95 @@ case9 的独立参考几何/求解器与空间时间加密验证适用于本等�
 参考解是数值参考而非解析解，正式 NL 精度阈值须在开发数据上标定并冻结。
 现有 `repeat_case.py` 不会自动调用此契约判定器，也不是首轮/修复对照实验脚本。
 若 5 次都正确，就报告 5/5 的解析契约通过；修复率为 N/A（无故障样本），不能写 100%。
+
+## case101：三个贯穿孔长方体的移动窄缝面热流瞬态扫描
+
+沿用 case100/case9 的外形、三个孔和材料参数，但这是**不同的物理问题**：
+取消左右固定温度，所有基础边界及孔壁绝热，在顶面实际存在的固体表面叠加
+向内吸收的移动窄缝热流。孔口无受热面，孔壁不直接受照，孔内仍不求解空气。
+顶面局部加热产生厚度方向温差，不能用 z 无关的二维截面解代替。
+
+| 项目 | SI 参数 |
+| --- | --- |
+| 固体尺寸、孔位置 | 与 case100/case9 相同；体积 `0.000364 m³` |
+| 材料与初温 | `k=50 W/(m·K)`、`ρ=7850 kg/m³`、`c=460 J/(kg·K)`、`20 ℃` |
+| 窄缝 | 长边沿 y，长 `0.08 m`，沿 x 全宽 `0.015 m`，角度 `90°` |
+| 中心轨迹 | `(0.02+0.02t, 0.05) m`，8 秒内由 x=0.02 移到 x=0.18 |
+| 热流 | 幅度 `100000 W/m²`（`10 W/cm²`），tanh 边缘平滑 `ε=0.005 m` |
+| 开启与终止时间 | `0≤t≤8 s` 开启，之后关闭，计算到 `10 s` |
+| 候选离散化 | P1、Gmsh 四面体，密度 `[60,30,6]`，`h≈0.00333 m`，BE `dt=0.1 s` |
+| 默认参考 | 独立 P2、手写几何 `h≈0.005 m`，BE `dt=0.025 s` |
+
+开启时
+`q=q0·W(x−xc(t),0.015)·W(y−0.05,0.08)`，其中
+`W(s,a)=0.5·[tanh((s+a/2)/ε)−tanh((s−a/2)/ε)]`。
+这里的 `q0` 是平滑窗的幅度，不能把总功率直接写成 `q0×长×宽`：
+既有有限顶面裁剪，也有三个孔口扣除。正的窄缝热流表示**进入固体**，
+与基础 Neumann 边界的向外热流符号约定不同。
+
+- `case101/prompt.txt`：沿用 case100 的中心/全宽描述和混合单位，增加完整的扫描需求。
+- `case101/holes.geo`：引用 case9 的独立 Built-in 几何；不是从候选 DSL 生成参考几何。
+- `case101/reference.cpp`：独立瞬态 MFEM 程序。仅在属性 6 的顶面三角形上装配
+  `BoundaryLFIntegrator`，每步更新位置；边界积分使用 8 阶积分规则。
+  求解 `(M+dt·K)Tⁿ=M·Tⁿ⁻¹+dt·f(tⁿ)`，不把扫描热流变成体热源。
+- `examples/transient_heat_slit_multi_through_holes_3d.json`：对应候选 DSL；不修改现有 Agent 主流程。
+- `scripts/verify_case101.py`、`tests/test_case101.py`：物理/数值验证和回归测试。
+
+### 生成并验证参考解（不调用 LLM）
+
+从仓库根目录执行，需要已构建的 MFEM 和 Gmsh：
+
+```bash
+venv/bin/python scripts/verify_case101.py
+```
+
+脚本会验证：
+
+1. 独立参考网格和 DSL/OCC 网格的体积、边界编号/面积、孔位置与贯穿开口；孔内探针无温度值。
+2. 使用 tanh 窗的解析原函数，对“完整顶面减三个孔口”积分，与**每一步**有限元输入功率对比。
+   该解析量是热流积分，不是瞬态温度解析解；储热对照使用相同 BE 右端点时间求积。
+3. 输入热量与储热一致；8～10 s 平均温度不变且体积加权温度方差递减。
+   这是隔热固体内的温度均匀化，**不是整体向环境冷却**。
+4. 空间加密（h 乘 0.7）、时间加密（dt 降至 0.0125 s）及联合加密，
+   然后在 t=10 s 比较候选 P1 场与联合加密 P2 场；另检查上下表面有实际温差。
+5. 候选输出 0～10 s 共 21 帧；“窄缝不移动”的负例必须被温度场判定器拒绝。
+   单元测试还验证“虚构孔口封盖吸热但能量自洽”的错误会被解析热流积分判定器拒绝。
+
+空间、时间、联合加密的 Max 回归预算分别为参考采样量程的 `1% / 1% / 2%`，
+候选与联合加密参考解为 `5%`。默认每轴 25 个探针；这些是预设工程检查限值，
+**不是已标定的 NL 精度阈值，也不是严格误差上界**。默认参考 dt 已由首轮的
+0.05 s 收紧至 0.025 s，因为首轮时间加密 Max 为 1.19%，超过原定 1% 限值，未放宽预算。
+单个最终快照误差也不能替代完整的需求语义核对或全时域温度误差评估。
+一致质量矩阵与 P2 离散不保证节点温度单调：扫描期间可能出现轻微低于初温的
+数值欠冲，并非负热源或物理冷却；逐步极值保留在历史文件中。这里没有宣称
+全时域满足离散最大值原理，若研究扫描时的局部峰值，还需逐时刻做加密对比。
+
+2026-09-15 本地离线验证通过：参考空间/时间/联合加密 Max 为
+`0.5738% / 0.5973% / 0.9341%`，候选与联合加密参考解 Max 为 `4.4901%`
+（RMS `0.8640%`）；静止窄缝负例 Max 为 `358.2911%`，被拒绝。
+默认参考吸收约 `824.4433 J`，最终平均温度约 `20.62724 ℃`。
+这些数字来自上述固定 DSL 和 25³ 探针验证，不是 LLM 重复实验结果。
+
+默认参考场保存在 `case/case101/ref.gf`、`ref.mesh`、`ref.meta`，时刻为 **10 s**；
+`history.csv` 保存功率、累计输入热量、储热、平均温度、方差和节点温度范围。
+用 ParaView 打开 `case/case101/reference_series/reference_series.pvd` 可播放参考时间序列。
+验证摘要位于 `out/case101/verification.json`，候选结果在 `out/case101/dsl/`。
+查看候选的交互网页：
+
+```bash
+venv/bin/python display/paraview_to_html.py out/case101/dsl/case101/case101.pvd \
+  -o out/case101/result.html --title "case101: moving slit over three through holes" --workers 2
+```
+
+已有参考场后，可沿用既有 `8.34%` 示例阈值运行自然语言重复测试；
+该阈值尚未针对 case101 标定，正式实验应在开发集上标定并冻结：
+
+```bash
+venv/bin/python scripts/repeat_case.py case/case101 -k 5 \
+  --tol 0.0834 --temperature 1.0 --probe 25
+```
+
+本次离线验证不调用 LLM，不宣称已经获得 case101 的 NL 成功率。
+case101 与 case100 共享几何模板，实验划分时需说明这种关联。
+所有网格、可执行文件、GF、CSV、VTK 和网页产物均由现有 `.gitignore` 排除，
+case101 目录仍只跟踪 `prompt.txt`、`holes.geo`、`reference.cpp`。

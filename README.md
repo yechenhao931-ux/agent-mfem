@@ -104,6 +104,14 @@ python demo/flow_demo.py --yes --dump-solution \
   "一块0.2米乘0.1米的二维矩形板，导热系数50 W/(m·K)，无热源，左边100℃、右边20℃、上下绝热，求稳态温度分布。"
 ```
 
+也可以通过 `--prompt` 读取 UTF-8 编码的需求文本文件（支持多行）：
+
+```bash
+python demo/flow_demo.py --yes --dump-solution --prompt case/case101/prompt.txt
+```
+
+`--prompt` 不可与位置参数或 `--sanity-only` 同时使用；相对文件路径以当前工作目录为准。
+
 `--yes` 自动采纳修复建议；去掉该参数可人工确认。使用现成 DSL，可以先进行不调用 LLM / MFEM 的检查：
 
 ```bash
@@ -182,6 +190,20 @@ case9 另外保存了独立手写几何、P2 参考程序以及空间、时间�
 四项归一化 Max 误差约为 **0.549%、0.0209%、0.534% 和 1.682%**。该次记录还显示缺孔、封闭孔冒充贯穿孔、孔位置错误与比较时刻不一致四类负例被拒绝。
 
 图中预算是预设工程回归检查限值，尚不是标定后的 NL 实验判错阈值。完整数值见 [case9_verification.json](docs/results/case9_verification.json)。
+
+### case101：多贯穿孔 + 窄缝扫描瞬态加热
+
+新增 [case101 自然语言用例](case/case101/prompt.txt)，沿用 case100 的三个贯穿孔，
+改为顶面窄缝热流扫描 8 秒、计算到 10 秒。基础边界与孔壁绝热，孔口不吸热，
+关闭热源后观察内部温度均匀化。它有厚度方向温差，不再是 z 无关的热场。
+
+```bash
+python scripts/verify_case101.py
+```
+
+该命令运行独立 MFEM 参考程序、解析热流积分/能量检查、空间与时间加密，
+并对照候选 DSL；不调用 LLM，不代表自然语言测试成功率。
+参数、21 帧时间序列和网页导出命令见 [case101 用例说明](case/README.md#case101三个贯穿孔长方体的移动窄缝面热流瞬态扫描)。
 
 ### 复现实验
 

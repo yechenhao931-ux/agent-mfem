@@ -3,8 +3,56 @@
 这里放**故意注入错误**的 NL / DSL 样例，用 `demo/flow_demo.py` 跑完整闭环，
 检验强流程 Agent 能否**检测 → 修复 → 重跑 → DONE**。每个样例对应一条检测规则。
 
-完整闭环需要 `.env`（LLM 凭据，用于 PARSE / SANITY_REPAIR）+ 本机 MFEM（RUN）。
-只想看**检测**是否触发时，用 `--sanity-only`（不需 LLM/MFEM）。
+含自然语言解析或 LLM 修复的闭环需要 `.env` 凭据，以及本机 MFEM（RUN）；
+下面的 L2 三组验证只需 MFEM，不调用 LLM。
+只想看 L1 **运行前检测**是否触发时，用 `--sanity-only`（不需 LLM/MFEM）。
+
+## L2 · 求解器迭代预算耗尽（正确需求 + 受控故障注入）
+
+此例的[自然语言需求](L2_solver_budget.prompt.txt)是正确的：0.1 m 见方均匀板，
+左侧 100℃、右侧 20℃、上下绝热，无热源。需求并未限制求解器只能迭代两次。
+解析解为 `T(x,y)=100-800*x`（x 单位为米）；一阶四边形有限元可表达该线性场。
+
+[故障 DSL](L2_solver_budget.json)只把正常配置的 `numerics.solver.max_iter=1000`
+改成 `2`，模拟解析后配置污染或错误数值配置。该值合法且不触发本例的运行前检查，
+预期实际求解后出现 `not_converged`，由 H 层 `raise_iteration_budget` 修复。
+不关闭 sanity，不降低模型质量，不要求 LLM 故意犯错。
+
+完整三组实验（不调用 LLM，需要本地 MFEM）：
+
+```bash
+venv/bin/python scripts/verify_solver_budget_repair.py
+```
+
+脚本分别运行正常配置、故障且关闭运行后修复、故障且允许一次修复。
+必须同时满足：正常配置直接成功；故障组实际运行、不收敛、被诊断后停止；
+修复组经一次 H 层修复成功；全部配置除迭代上限外不变；修复后的 25×25 个采样点
+相对解析解最大绝对误差不超过 `1e-5 K`。故障场还必须被同一解析解判定器拒绝。
+该限值针对可精确表达的线性验证问题，不是复杂仿真的通用阈值。
+
+每次使用新的 `workspace/repair_solver_budget/run_*/`，保存三组输入/最终 DSL、
+轨迹、诊断、求解器报告、场误差及 `summary.json`。所有运行产物已由现有规则排除。
+
+2026-09-28 本地实测：正常组 `done`、0 次修复；故障无修复组 `halt`、
+最大绝对温差 `92 K`；故障修复组 `done`、1 次 H 层修复，迭代上限 `2→1000`。
+正常组和修复组的最大绝对温差均约 `9.095e-13 K`，12 项判据全部通过。
+此处极小误差源于线性解析解可被 Q1 精确表达，不代表复杂任务的普遍数值精度。
+
+在交互 demo 中观察同一修复过程：
+
+```bash
+venv/bin/python demo/flow_demo.py --yes --dump-solution \
+  --repair-policy deterministic_only --no-llm-diagnose \
+  demo/faulty/L2_solver_budget.json
+```
+
+单独运行正确需求可用 `--prompt demo/faulty/L2_solver_budget.prompt.txt`，但这不保证
+产生故障。若研究 LLM 修复对照，可使用同一故障 DSL 配合
+`--repair-policy llm_only --no-llm-diagnose`；该路径需要 LLM，三组离线验证不包含这一对照。
+
+**实验定位：受控故障恢复测试，不是 LLM 自然错误率或真实任务成功率实验。**
+它验证现有规则阶梯对迭代预算不足的恢复能力，不能单独证明 LLM 修复有效，
+也不能证明该阶梯优于简单的重试策略。这里的故障是实验装置注入的，不是用户需求错误。
 
 ---
 
