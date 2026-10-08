@@ -194,6 +194,38 @@ case9 的独立参考几何/求解器与空间时间加密验证适用于本等�
 现有 `repeat_case.py` 不会自动调用此契约判定器，也不是首轮/修复对照实验脚本。
 若 5 次都正确，就报告 5/5 的解析契约通过；修复率为 N/A（无故障样本），不能写 100%。
 
+## case102：case100 的自由空间离散化变体
+
+与 case100 的几何、物性、热源、初温、边界和计算时间完全相同，仍使用后向欧拉、
+`dt=1 s`、每 `10 s` 保存一次、计算到 `200 s`。区别是 **不指定初始网格密度或
+有限元阶次**，明确允许均匀加密和升阶。只把 `case102/prompt.txt` 交给 Agent；
+参考源文件和参考场不作为解析或 ZZ 修复的输入。
+
+`holes.geo` 和 `reference.cpp` 引用 case9 的独立参考实现。由于物理问题和比较时刻
+未变，可以复用 case100 的冻结数值参考场（不是解析真值）。已有参考场时，从仓库
+根目录准备本地副本；`-n` 避免覆盖已有文件：
+
+```bash
+cp -n case/case100/ref.gf case/case100/ref.mesh case/case100/ref.meta case/case102/
+venv/bin/python scripts/repeat_case.py case/case102 -k 5 \
+  --tol 0.0834 --temperature 1.0 --accuracy-mode adaptive
+```
+
+若缺少参考场，先按上面的 case9 流程运行 `scripts/verify_case9.py`，再把其
+`ref.gf/ref.mesh/ref.meta` 复制到 case102。生成文件仍被 `.gitignore` 排除。
+
+这里必须显式使用 `--accuracy-mode adaptive`；默认 `report` 只报告 ZZ。
+允许自适应并不保证一定加密：初始解可能已达标，也可能选择升阶，或因默认
+两次尝试/自由度预算耗尽而 HALT。查看每轮 `accuracy_report.json` 的 `history`
+和 `attempts`，比较 `domain.mesh.refine`、阶次及 ZZ，不能只看最终 PASS。
+ZZ 仅评估空间指标，不评估时间离散误差；`--tol` 的参考场阈值与 ZZ 目标独立，
+`8.34%` 仍是未标定的示例阈值。
+
+不要直接用 `benchmark/contracts/case100.json` 验收 case102：它还固定了原用例的
+网格密度、加密次数与阶次。当前未新增 case102 的完整验收契约，重复测试的参考
+场比较也不能代替完整需求/几何验收。case9、case100、case102 是同一基础物理问题
+的关联变体，不能作为三个独立物理用例统计或拆到互相独立的训练/测试集合。
+
 ## case101：三个贯穿孔长方体的移动窄缝面热流瞬态扫描
 
 沿用 case100/case9 的外形、三个孔和材料参数，但这是**不同的物理问题**：
