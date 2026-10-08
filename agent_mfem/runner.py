@@ -70,6 +70,7 @@ class RunReport:
     stdout: str
     stderr: str  # runtime stderr (e.g. MFEM_ABORT message)
     diag: dict | None  # parsed DIAG-JSON, or None
+    field_map: dict | None = None  # exact generated source, including optional diagnostics
 
 
 def parse_diag(stdout: str) -> dict | None:
@@ -164,6 +165,8 @@ def probe_dsl(
     timeout: float = 1200,
     mfem: Path | None = None,
     dump_solution: bool = False,
+    estimate_error: bool = False,
+    max_dofs: int | None = None,
 ) -> RunReport:
     """RENDER + MESH + COMPILE + RUN a DSL end to end — the flow's runner node.
 
@@ -174,7 +177,11 @@ def probe_dsl(
     workdir = Path(workdir)
     workdir.mkdir(parents=True, exist_ok=True)
     cpp = workdir / f"{name}.cpp"
-    cpp.write_text(render(dsl, dump_solution=dump_solution).code)
+    rendered = render(dsl, dump_solution=dump_solution,
+                      estimate_error=estimate_error, max_dofs=max_dofs)
+    cpp.write_text(rendered.code)
     if dsl.domain.mesh.backend == "gmsh":
         build_mesh(dsl, workdir)
-    return compile_and_run(cpp, mfem=mfem, cwd=workdir, timeout=timeout)
+    report = compile_and_run(cpp, mfem=mfem, cwd=workdir, timeout=timeout)
+    report.field_map = rendered.field_map
+    return report

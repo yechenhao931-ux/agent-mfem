@@ -151,6 +151,20 @@ class ClientUsageTest(unittest.IsolatedAsyncioTestCase):
         client._client = sdk
         return client
 
+    async def test_provider_options_and_omitted_temperature_survive_binding(self):
+        bodies = []
+
+        def handler(request):
+            bodies.append(json.loads(request.content))
+            return httpx.Response(200, json=_completion({"total_tokens": 1}))
+
+        client = self._client(handler)
+        client.temperature = None
+        client.extra_body = {"thinking": {"type": "disabled"}}
+        await client.bind_tools([]).invoke("test")
+        self.assertNotIn("temperature", bodies[0])
+        self.assertEqual(bodies[0]["thinking"], {"type": "disabled"})
+
     async def test_http_usage_survives_tool_binding_and_multiple_rounds(self):
         bodies = []
         usages = [{"prompt_tokens": 186, "completion_tokens": 21, "total_tokens": 207},

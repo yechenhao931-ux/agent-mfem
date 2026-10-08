@@ -282,7 +282,8 @@ def _dump_lines(name: str, *, time_expr: str | None = None) -> list[str]:
 
 
 def render(
-    dsl: HeatDSL, *, exact: str | None = None, dump_solution: bool = False
+    dsl: HeatDSL, *, exact: str | None = None, dump_solution: bool = False,
+    estimate_error: bool = False, max_dofs: int | None = None,
 ) -> RenderResult:
     """Render a validated heat DSL to MFEM C++ + field_map.
 
@@ -301,12 +302,72 @@ def render(
                 "exact= is only wired for steady_heat; the transient path needs the "
                 "closed-form solution evaluated at the final step, nsteps*dt"
             )
-        return _render_transient(dsl, dump_solution=dump_solution)
-    return _render_steady(dsl, exact=exact, dump_solution=dump_solution)
+        return _render_transient(dsl, dump_solution=dump_solution,
+                                 estimate_error=estimate_error, max_dofs=max_dofs)
+    return _render_steady(dsl, exact=exact, dump_solution=dump_solution,
+                          estimate_error=estimate_error, max_dofs=max_dofs)
+
+
+def _zz_lines(order: int) -> list[str]:
+    """MFEM ZZ recovered-gradient indicator, weighted by scalar conductivity.
+
+    Keep with_coeff=false: DiffusionIntegrator.ComputeFluxEnergy already weights
+    by k. Multiplying gradients by k again would give the wrong energy scaling.
+    No exact solution, reference field, or additional PDE solve is used.
+    """
+    return [
+        '   ostringstream zz_json; zz_json << setprecision(17);',
+        '   double zz_relative = -1.0;',
+        '   if (!solver.GetConverged() || T.CheckFinite()) {',
+        '      zz_json << "{\\"status\\":\\"invalid_solution\\"}";',
+        '   } else {',
+        f'      H1_FECollection flux_fec({order}, dim);',
+        '      FiniteElementSpace flux_space(&mesh, &flux_fec, dim);',
+        '      DiffusionIntegrator zz_integrator(k_coef);',
+        '      ZienkiewiczZhuEstimator zz(zz_integrator, T, flux_space);',
+        '      zz.SetWithCoeff(false);',
+        '      zz.SetFluxAveraging(1);',
+        '      const Vector &local_errors = zz.GetLocalErrors();',
+        '      const double eta = zz.GetTotalError();',
+        '      double energy = 0.0;',
+        '      Vector grad(dim);',
+        '      vector<pair<double, int> > hotspots;',
+        '      for (int e = 0; e < mesh.GetNE(); ++e) {',
+        '         hotspots.push_back(make_pair(local_errors[e], e));',
+        '         ElementTransformation *tr = mesh.GetElementTransformation(e);',
+        f'         const IntegrationRule &ir = IntRules.Get(mesh.GetElementBaseGeometry(e), {2 * order + 2});',
+        '         for (int j = 0; j < ir.GetNPoints(); ++j) {',
+        '            const IntegrationPoint &ip = ir.IntPoint(j);',
+        '            tr->SetIntPoint(&ip); T.GetGradient(*tr, grad);',
+        '            energy += ip.weight * tr->Weight() * k_coef.Eval(*tr, ip) * (grad * grad);',
+        '         }',
+        '      }',
+        '      if (!isfinite(eta) || !isfinite(energy) || eta < 0 || energy < 0 || local_errors.CheckFinite()) {',
+        '         zz_json << "{\\"status\\":\\"invalid_estimate\\"}";',
+        '      } else if (sqrt(energy) <= 1e-12 && eta > 0) {',
+        '         zz_json << "{\\"status\\":\\"indeterminate_scale\\"}";',
+        '      } else {',
+        '         zz_relative = energy > 0 ? eta / sqrt(energy) : 0.0;',
+        '         sort(hotspots.rbegin(), hotspots.rend());',
+        '         zz_json << "{\\"status\\":\\"ok\\",\\"estimator\\":\\"ZZ_gradient_energy\\""',
+        '                 << ",\\"interface_averaging\\":\\"within_material_attribute\\""',
+        '                 << ",\\"error_estimate\\":" << eta',
+        '                 << ",\\"energy_norm\\":" << sqrt(energy)',
+        '                 << ",\\"hotspots\\":[";',
+        '         for (int i = 0; i < min(5, (int)hotspots.size()); ++i) {',
+        '            if (i) { zz_json << ","; }',
+        '            zz_json << "{\\"element\\":" << hotspots[i].second',
+        '                    << ",\\"indicator\\":" << hotspots[i].first << "}";',
+        '         }',
+        '         zz_json << "]}";',
+        '      }',
+        '   }',
+    ]
 
 
 def _render_steady(
-    dsl: HeatDSL, *, exact: str | None = None, dump_solution: bool = False
+    dsl: HeatDSL, *, exact: str | None = None, dump_solution: bool = False,
+    estimate_error: bool = False, max_dofs: int | None = None,
 ) -> RenderResult:
     """Render a validated steady-heat DSL to MFEM C++ source + field_map."""
     dom = dsl.domain
@@ -326,8 +387,11 @@ def _render_steady(
         "#include <fstream>",
         "#include <iostream>",
     ]
-    if gaussian or surface_sources:
+    if gaussian or surface_sources or estimate_error:
         header.append("#include <cmath>")   # exp/cos/sin/fabs for localized sources
+    if estimate_error:
+        header += ['#include <sstream>', '#include <iomanip>', '#include <algorithm>',
+                   '#include <vector>', '#include <utility>']
     header += [
         "",
         "using namespace std;",
@@ -389,6 +453,14 @@ def _render_steady(
         "   FiniteElementSpace fespace(&mesh, &fec);",
         '   cout << "ndofs = " << fespace.GetTrueVSize() << endl;',
     )
+    if estimate_error and max_dofs is not None:
+        b.add(
+            f'   if (fespace.GetTrueVSize() > {int(max_dofs)}) {{',
+            '      cout << "===DIAG_BEGIN===\\n{\\"zz_budget_exceeded\\":true,\\"ndofs\\":"',
+            '           << fespace.GetTrueVSize() << "}\\n===DIAG_END===" << endl;',
+            '      return 0;',
+            '   }',
+        )
     b.blank()
 
     dirichlet = [(f, bc[f]) for f in faces if isinstance(bc[f], DirichletBC)]
@@ -545,6 +617,9 @@ def _render_steady(
     if exact is not None:
         b.add(*_verification_lines(exact))
         b.blank()
+    if estimate_error:
+        b.add(*_zz_lines(dsl.numerics.fem.order))
+        b.blank()
 
     # ---------- Diagnostics (machine-readable; for the agent's diagnose→fix loop) ----------
     # A single JSON line between stable markers so a downstream parser can
@@ -564,6 +639,7 @@ def _render_steady(
         '        << ", \\"T_min\\": "         << T.Min()',
         '        << ", \\"T_max\\": "         << T.Max()',
         '        << ", \\"T_mean\\": "        << (T.Sum() / T.Size())',
+        *(['        << ", \\"zz\\": " << zz_json.str()'] if estimate_error else []),
         *(_VERIFY_DIAG_LINES if exact is not None else ()),
         '        << "}" << endl;',
         '   cout << "===DIAG_END===" << endl;',
@@ -594,7 +670,10 @@ def _render_steady(
     return b.result()
 
 
-def _render_transient(dsl: HeatDSL, *, dump_solution: bool = False) -> RenderResult:
+def _render_transient(
+    dsl: HeatDSL, *, dump_solution: bool = False,
+    estimate_error: bool = False, max_dofs: int | None = None,
+) -> RenderResult:
     """Render a validated transient-heat DSL: ρc ∂T/∂t = ∇·(k∇T) + f (Backward Euler).
 
     Split T = w + T_D with T_D the constant Dirichlet lift and w ≡ 0 on essential
@@ -627,8 +706,11 @@ def _render_transient(dsl: HeatDSL, *, dump_solution: bool = False) -> RenderRes
         "#include <fstream>",
         "#include <iostream>",
     ]
-    if gaussian or surface_sources:
+    if gaussian or surface_sources or estimate_error:
         header.append("#include <cmath>")   # exp/cos/sin/fabs for localized sources
+    if estimate_error:
+        header += ['#include <sstream>', '#include <iomanip>', '#include <algorithm>',
+                   '#include <vector>', '#include <utility>']
     header += [
         "",
         "using namespace std;",
@@ -685,6 +767,14 @@ def _render_transient(dsl: HeatDSL, *, dump_solution: bool = False) -> RenderRes
         "   FiniteElementSpace fespace(&mesh, &fec);",
         '   cout << "ndofs = " << fespace.GetTrueVSize() << endl;',
     )
+    if estimate_error and max_dofs is not None:
+        b.add(
+            f'   if (fespace.GetTrueVSize() > {int(max_dofs)}) {{',
+            '      cout << "===DIAG_BEGIN===\\n{\\"zz_budget_exceeded\\":true,\\"ndofs\\":"',
+            '           << fespace.GetTrueVSize() << "}\\n===DIAG_END===" << endl;',
+            '      return 0;',
+            '   }',
+        )
     b.blank()
 
     dirichlet = [(f, bc[f]) for f in faces if isinstance(bc[f], DirichletBC)]
@@ -928,6 +1018,13 @@ def _render_transient(dsl: HeatDSL, *, dump_solution: bool = False) -> RenderRes
         "   const int nsteps = (int)(t_final / dt + 0.5);",
     )
     b.add(f"   const int save_every = {_effective_save_every(dsl)};", field="output.save_every")
+    if estimate_error:
+        b.add(
+            '   ofstream zz_samples("zz_samples.jsonl"); zz_samples << setprecision(17);',
+            '   string zz_worst = "{}", zz_final = "{}";',
+            '   double zz_max_relative = -1.0, zz_worst_time = 0.0;',
+            '   int zz_count = 0, zz_invalid = 0;',
+        )
     b.add(
         "   Vector r(w.Size()), Mw(w.Size());",
         "   bool all_converged = true;",
@@ -956,6 +1053,25 @@ def _render_transient(dsl: HeatDSL, *, dump_solution: bool = False) -> RenderRes
         "      if (!solver.GetConverged()) { all_converged = false; }",
         "      last_iters = solver.GetNumIterations();",
         "      last_res = solver.GetFinalNorm();",
+    )
+    if estimate_error:
+        b.add("      T = w; T += Td;", "      {")
+        # Recreate the estimator for each new field: MFEM's cached estimates
+        # otherwise only invalidate on mesh updates, not time/solution changes.
+        b.add(*_zz_lines(dsl.numerics.fem.order))
+        b.add(
+            '         ++zz_count;',
+            '         zz_final = zz_json.str();',
+            '         if (zz_relative < 0 || !isfinite(zz_relative)) { ++zz_invalid; }',
+            '         else if (zz_relative > zz_max_relative) {',
+            '            zz_max_relative = zz_relative; zz_worst_time = n * dt;',
+            '            zz_worst = zz_final;',
+            '         }',
+            '         zz_samples << "{\\"step\\":" << n << ",\\"time\\":" << n * dt',
+            '                    << ",\\"zz\\":" << zz_final << "}\\n";',
+            '      }',
+        )
+    b.add(
         "      if (n % save_every == 0 || n == nsteps)",
         "      {",
         "         T = w; T += Td;",
@@ -967,6 +1083,19 @@ def _render_transient(dsl: HeatDSL, *, dump_solution: bool = False) -> RenderRes
         "   T = w; T += Td;",
     )
     b.blank()
+
+    if estimate_error:
+        b.add(
+            '   zz_samples.flush();',
+            '   ostringstream zz_json; zz_json << setprecision(17);',
+            '   zz_json << "{\\"status\\":\\""',
+            '           << ((zz_invalid == 0 && zz_count == nsteps && zz_count > 0 && zz_samples.good()) ? "ok" : "invalid_samples")',
+            '           << "\\",\\"sampling\\":\\"all_solved_steps\\",\\"sample_count\\":" << zz_count',
+            '           << ",\\"invalid_samples\\":" << zz_invalid',
+            '           << ",\\"temporal_error_assessed\\":false,\\"worst_time\\":" << zz_worst_time',
+            '           << ",\\"worst_sample\\":" << zz_worst',
+            '           << ",\\"final_sample\\":" << zz_final << "}";',
+        )
 
     # ---------- Diagnostics (machine-readable JSON for the agent) ----------
     b.add("   // ---------- Diagnostics (machine-readable JSON for the agent) ----------")
@@ -986,6 +1115,7 @@ def _render_transient(dsl: HeatDSL, *, dump_solution: bool = False) -> RenderRes
         '        << ", \\"T_min\\": "           << T.Min()',
         '        << ", \\"T_max\\": "           << T.Max()',
         '        << ", \\"T_mean\\": "          << (T.Sum() / T.Size())',
+        *(['        << ", \\"zz\\": " << zz_json.str()'] if estimate_error else []),
         '        << "}" << endl;',
         '   cout << "===DIAG_END===" << endl;',
     )

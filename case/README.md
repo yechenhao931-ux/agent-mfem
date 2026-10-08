@@ -172,6 +172,16 @@ DSL 通过后仍需检查实际生成的几何、边界和数值场，不能仅�
 
 ### 后续修复实验的判据
 
+case100 已提供[统一验收示例](../benchmark/contracts/README.md)：
+
+```bash
+venv/bin/python scripts/accept_case.py --dsl examples/transient_heat_multi_through_holes_3d.json --run
+```
+
+它在新目录重新求解 DSL，并统一报告需求、运行、时间序列和终态场检查；
+不调用 LLM，不执行修复。省略 `--run` 只检查需求，正确 DSL 的整体状态为
+`incomplete`。数值阈值目前仍是未标定的示例值，详见验收文档。
+
 保存真实失败现场后，再让不同修复策略面对同一个错误 DSL 和相同可用信息。
 语义修复必须能访问原始 NL 或明确的需求约束；现有 DSL+诊断修复入口不能凭空知道
 漏掉的孔，当前脚本没有新增这种能力。还应保留首次正确的样本，检查是否被误修。

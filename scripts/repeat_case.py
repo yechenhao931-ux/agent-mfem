@@ -1,4 +1,4 @@
-"""Run one benchmark case through the agent k times and report the success rate.
+"""Repeat a benchmark; report flow completion, reference error and ZZ separately.
 
 A single run tells you almost nothing. "Success rate" is a frequency, and the
 claim this project actually makes — that constraining the LLM to fill a DSL and
@@ -11,12 +11,12 @@ things:
 
   * **物理字段** (k, source, boundary values, geometry, problem type) differing
     between runs is a defect: the same sentence was understood two ways.
-  * **数值字段** (mesh resolution, FE order, solver tolerance) differing is not.
-    Those are free choices the NL deliberately leaves open, and the scoring
-    threshold is set wide enough not to punish a reasonable one.
+  * **数值字段** (mesh resolution, FE order, solver tolerance) may vary only
+    when the requirement leaves them open; agreement alone does not prove compliance.
 
     python scripts/repeat_case.py case/case1 -k 5
-    python scripts/repeat_case.py case/case1 -k 10 --tol 0.02 --keep
+    python scripts/repeat_case.py case/case1 -k 10 --tol 0.02 --accuracy-mode adaptive
+    python scripts/repeat_case.py --report-only workspace/repeat_case100/RUN --tol 0.0834
 
 The case directory needs `prompt.txt` plus the frozen `ref.mesh` / `ref.gf`.
 """
@@ -25,19 +25,27 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+from contextlib import redirect_stdout
+import copy
+from dataclasses import asdict
+import hashlib
+import io
 import json
+import math
 import os
 import re
 import sys
 import time
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from agent_mfem.flow.pipeline import run_from_intent  # noqa: E402
+from agent_mfem.accuracy import AccuracyPolicy  # noqa: E402
 from agent_mfem.llm import LLMClient  # noqa: E402
 from agent_mfem.observability import RunLogger  # noqa: E402
 from agent_mfem.runner import is_built, mfem_dir  # noqa: E402
@@ -78,6 +86,106 @@ def _split(flat: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
     return phys, {k: v for k, v in flat.items() if k not in phys}
 
 
+def _canonical_dsl(dsl: dict) -> dict:
+    """Ignore unreferenced void labels for comparison only; never rewrite a DSL.
+
+    Coordinates/other properties remain significant. Referenced labels are kept
+    conservatively so a future per-cavity boundary condition cannot be hidden.
+    """
+    result = copy.deepcopy(dsl)
+    voids = result.get("domain", {}).get("voids", [])
+    if not voids or not all(isinstance(v, dict) and isinstance(v.get("name"), str) for v in voids):
+        return result
+    rest = copy.deepcopy(result)
+    rest["domain"].pop("voids", None)
+    labels = [v["name"] for v in voids]
+    # Include any non-name void property, too, in the reference search.
+    serialized = json.dumps([rest, [{k: v for k, v in item.items() if k != "name"}
+                                   for item in voids]], ensure_ascii=False)
+    if any(label in serialized for label in labels):
+        return result
+    for item in voids:
+        item.pop("name")
+    voids.sort(key=lambda v: json.dumps(v, sort_keys=True))
+    return result
+
+
+def _score_dict(value) -> dict | None:
+    if value is None:
+        return None
+    data = {**asdict(value), "rel_max": value.rel_max} if isinstance(value, Score) else dict(value)
+    # Zero reference range/NaN is unassessable, not PASS and not JSON NaN.
+    return {k: None if isinstance(v, float) and not math.isfinite(v) else v for k, v in data.items()}
+
+
+def _reference_status(run: dict, tol: float) -> str:
+    # A valid last solve may stop at the later accuracy gate. Runtime failures
+    # must not pass by accidentally scoring a stale GF left in the directory.
+    accuracy_halt = (run.get("status") == "halt"
+                     and str(run.get("halt_reason", "")).startswith("accuracy_")
+                     and run.get("solver_phase") == "done"
+                     and (run.get("accuracy") or {}).get("status") in
+                         ("satisfied", "needs_refinement", "unavailable"))
+    if (run.get("status") != "done" and not accuracy_halt
+            or run.get("solver_ok") is False or run.get("phys_check_ok") is False):
+        return "ERROR" if run.get("status") == "error" else "N/A"
+    data = _score_dict(run.get("score"))
+    value = (data or {}).get("rel_max")
+    metrics = [(data or {}).get(k) for k in ("rms", "max", "span")]
+    if (type(value) not in (int, float) or not math.isfinite(value) or value < 0
+            or any(type(v) not in (int, float) or not math.isfinite(v) or v < 0 for v in metrics)
+            or metrics[-1] == 0):
+        return "ERROR" if run.get("score_error") else "N/A"
+    return "PASS" if value <= tol else "FAIL"
+
+
+def _serializable_runs(runs: list[dict], tol: float) -> list[dict]:
+    return [{**r, "score": _score_dict(r.get("score")),
+             "reference_status": _reference_status(r, tol)} for r in runs]
+
+
+def _save_report(out: Path, runs: list[dict], tol: float, *, source: dict | None = None) -> None:
+    buffer = io.StringIO()
+    with redirect_stdout(buffer):
+        _report(runs, tol)
+    (out / "report.txt").write_text(buffer.getvalue(), encoding="utf-8")
+    data = {"reference_tolerance": tol, "source": source,
+            "counts": {"runs": len(runs), "flow_done": sum(r.get("status") == "done" for r in runs),
+                       "reference_pass": sum(_reference_status(r, tol) == "PASS" for r in runs),
+                       "zz_satisfied": sum((r.get("accuracy") or {}).get("status") == "satisfied" for r in runs)},
+            "runs": _serializable_runs(runs, tol)}
+    (out / "report.json").write_text(json.dumps(data, ensure_ascii=False, indent=2, allow_nan=False), encoding="utf-8")
+    print(buffer.getvalue(), end="")
+
+
+def _replay(directory: Path, tol: float) -> Path:
+    """Reclassify saved scores, never rerun models/solvers or rewrite source logs."""
+    summary = directory / "summary.json"
+    raw = summary.read_bytes()
+    runs = json.loads(raw)
+    if not isinstance(runs, list) or not runs or not all(isinstance(r, dict) for r in runs):
+        raise ValueError("summary.json 必须是非空的逐轮记录数组")
+    sources = {str(summary.resolve()): hashlib.sha256(raw).hexdigest()}
+    for i, run in enumerate(runs, 1):
+        path = directory / f"run{i:02d}" / "accuracy_report.json"
+        if path.is_file():
+            contents = path.read_bytes()
+            saved = json.loads(contents)
+            sources[str(path.resolve())] = hashlib.sha256(contents).hexdigest()
+            # Historical mode absence means the legacy adaptive behavior.
+            run.setdefault("accuracy", saved.get("result"))
+            run.setdefault("accuracy_mode", saved.get("policy", {}).get("mode", "adaptive"))
+            run.setdefault("accuracy_attempts", saved.get("attempts", 0))
+            run.setdefault("accuracy_warning", saved.get("warning"))
+            run.setdefault("solver_phase", saved.get("latest_run_phase"))
+    out = directory / "reports" / (time.strftime("%Y%m%d_%H%M%S") + "_" + uuid4().hex[:8])
+    out.mkdir(parents=True)
+    print("离线重报：沿用已有分数、原始模式与流程状态；不调用模型、不求解、不改写旧 summary。")
+    _save_report(out, runs, tol, source={"kind": "offline_reclassification", "files_sha256": sources})
+    print(f"\n新报告 → {out.resolve()}")
+    return out
+
+
 def _tool_calls(jsonl: Path) -> list[str] | None:
     """The ordered `name(arguments)` the model emitted, straight from the log."""
     if not jsonl.is_file():
@@ -96,13 +204,14 @@ def _tool_calls(jsonl: Path) -> list[str] | None:
 
 
 async def _one(intent: str, workdir: Path, temperature: float | None,
-               timeout: float) -> dict[str, Any]:
+               timeout: float, accuracy_policy: AccuracyPolicy | None = None) -> dict[str, Any]:
     """One independent NL → … → solution run. Never blocks on the console.
 
     Each run gets its own LLM client and log, so the tool calls below can be
     attributed to this run and nothing leaks between repeats.
     """
     asked: list[str] = []
+    policy = accuracy_policy or AccuracyPolicy(mode="report")
 
     def ask_user(questions: list[str]) -> str:
         asked.extend(questions)
@@ -120,6 +229,7 @@ async def _one(intent: str, workdir: Path, temperature: float | None,
                 intent, llm, workdir,
                 ask_user=ask_user, ask_confirm=ask_confirm,
                 name="run", timeout=timeout, dump_solution=True,
+                accuracy_policy=policy,
             )
         except Exception as exc:  # Keep usage from completed calls even if a later call fails.
             return {
@@ -127,6 +237,7 @@ async def _one(intent: str, workdir: Path, temperature: float | None,
                 "attempts": 0, "parse_rounds": None, "asked": asked,
                 "tool_calls": _tool_calls(workdir / "llm.jsonl"),
                 "assumptions": [], "dsl": None, "seconds": time.time() - t0,
+                "accuracy_mode": policy.mode, "accuracy": None,
                 **rl.usage_summary(),
             }
     elapsed = time.time() - t0
@@ -140,6 +251,13 @@ async def _one(intent: str, workdir: Path, temperature: float | None,
     return {
         "status": state["status"],
         "halt_reason": state.get("halt_reason"),
+        "accuracy_mode": policy.mode,
+        "accuracy": state["accuracy"].as_dict() if state.get("accuracy") else None,
+        "accuracy_attempts": state.get("accuracy_attempts", 0),
+        "accuracy_warning": state.get("accuracy_warning"),
+        "solver_phase": state["report"].phase if state.get("report") else None,
+        "solver_ok": state["report"].ok if state.get("report") else None,
+        "phys_check_ok": state["phys"].ok if state.get("phys") else None,
         "attempts": state.get("attempts", 0),
         "parse_rounds": rounds,
         "asked": asked,
@@ -160,14 +278,15 @@ def _report(runs: list[dict[str, Any]], tol: float) -> None:
     transient = any((r.get("dsl") or {}).get("numerics", {}).get("time")
                     for r in runs)
 
-    print(f"\n{'=' * (105 if transient else 96)}")
+    print(f"\n{'=' * 140}")
     dt_head = f"{'dt':>9}" if transient else ""
-    print(f"  {'#':<3}{'状态':<7}{'解析轮':>7}{'修复':>5}{'追问':>5}{'阶':>4}"
-          f"{'网格':>10}{dt_head}{'RMS(K)':>12}{'Max 相对':>11}{'判定':>7}{'耗时(s)':>9}")
-    print(f"  {'-' * (101 if transient else 92)}")
+    print(f"  {'#':<3}{'流程':<7}{'解析轮':>7}{'修复':>5}{'追问':>5}{'阶':>4}"
+          f"{'网格':>10}{dt_head}{'RMS(K)':>12}{'Max 相对':>11}{'参考判定':>9}"
+          f"{'ZZ 状态':>18}{'ZZ 相对':>11}{'模式':>10}{'耗时(s)':>9}")
+    print(f"  {'-' * 136}")
 
     for i, r in enumerate(runs, 1):
-        s: Score | None = r.get("score")
+        s = _score_dict(r.get("score"))
         d = r.get("dsl") or {}
         order = str(d.get("numerics", {}).get("fem", {}).get("order", "-"))
         res = d.get("domain", {}).get("mesh", {}).get("resolution")
@@ -177,18 +296,26 @@ def _report(runs: list[dict[str, Any]], tol: float) -> None:
             tcfg = d.get("numerics", {}).get("time") or {}
             dt = tcfg.get("dt")
             dt_col = f"{dt:>9g}" if isinstance(dt, (int, float)) else f"{'-':>9}"
-        if s is None:
-            verdict, rms, rel = "FAIL", "-", "-"
-        else:
-            ok = r.get("status") == "done" and s.rel_max <= tol
-            verdict = "PASS" if ok else "FAIL"
-            rms, rel = f"{s.rms:.3e}", f"{s.rel_max:.4%}"
-        print(f"  {i:<3}{r['status']:<7}{r['parse_rounds'] or '-':>7}{r['attempts']:>5}"
-              f"{len(r['asked']):>5}{order:>4}{mesh:>10}{dt_col}{rms:>12}{rel:>11}"
-              f"{verdict:>7}{r['seconds']:>9.1f}")
+        verdict = _reference_status(r, tol)
+        rms = f"{s['rms']:.3e}" if s and s.get("rms") is not None else "-"
+        rel = f"{s['rel_max']:.4%}" if s and s.get("rel_max") is not None else "-"
+        accuracy = r.get("accuracy") or {}
+        zz_status = accuracy.get("status", "N/A")
+        zz = accuracy.get("relative_indicator")
+        zz_text = f"{zz:.4%}" if isinstance(zz, (int, float)) and math.isfinite(zz) else "-"
+        print(f"  {i:<3}{r.get('status', 'unknown'):<7}{r.get('parse_rounds') or '-':>7}{r.get('attempts', 0):>5}"
+              f"{len(r.get('asked', [])):>5}{order:>4}{mesh:>10}{dt_col}{rms:>12}{rel:>11}"
+              f"{verdict:>9}{zz_status:>18}{zz_text:>11}{r.get('accuracy_mode', 'unknown'):>10}{r.get('seconds', 0):>9.1f}")
 
-    ok = [r for r in runs if r.get("status") == "done" and r.get("score") and r["score"].rel_max <= tol]
-    print(f"\n  成功率   : {len(ok)}/{len(runs)}   (判据: Max 误差 ≤ 参考量程的 {tol:.1%})")
+    reference_pass = sum(_reference_status(r, tol) == "PASS" for r in runs)
+    done = sum(r.get("status") == "done" for r in runs)
+    zz_pass = sum((r.get("accuracy") or {}).get("status") == "satisfied" for r in runs)
+    zz_assessed = sum((r.get("accuracy") or {}).get("status") in ("satisfied", "needs_refinement") for r in runs)
+    ref_unknown = sum(_reference_status(r, tol) in ("ERROR", "N/A") for r in runs)
+    print(f"\n  参考误差阈值通过 : {reference_pass}/{len(runs)}  (Max ≤ 参考量程的 {tol:.2%}；无有效评分 {ref_unknown})")
+    print(f"  ZZ 空间指标达标 : {zz_pass}/{len(runs)}  (有效判断 {zz_assessed}/{len(runs)}；不是温度误差)")
+    print(f"  流程正常完成   : {done}/{len(runs)}  (原始 status=done；不改写历史 HALT)")
+    print("  三项独立报告；参考误差达标不代表完整物理验收，ZZ N/A/disabled 不算达标。")
 
     print("\n  ── Token 用量（API usage）──")
     for i, r in enumerate(runs, 1):
@@ -201,8 +328,12 @@ def _report(runs: list[dict[str, Any]], tol: float) -> None:
             print(f"  第 {i} 次: {total} tokens（{coverage}）")
 
     for i, r in enumerate(runs, 1):
-        if r["status"] != "done":
-            print(f"  ⛔ 第 {i} 次 {r['status'].upper()}: {r['halt_reason']}")
+        if r.get("status") != "done":
+            print(f"  ⛔ 第 {i} 次 {r.get('status', 'unknown').upper()}: {r.get('halt_reason')}")
+        if r.get("accuracy_warning"):
+            print(f"  ⚠ 第 {i} 次 ZZ: {r['accuracy_warning']}")
+        if r.get("score_error"):
+            print(f"  ⚠ 第 {i} 次参考评分: {r['score_error']}")
 
     # ---- Where the variance goes -------------------------------------------
     # Three levels, and only the first two carry evidence. Reporting them apart
@@ -222,7 +353,7 @@ def _report(runs: list[dict[str, Any]], tol: float) -> None:
     llm_out = [json.dumps(r["tool_calls"], ensure_ascii=False)
                for r in parsed if r.get("tool_calls") is not None]
     n_llm = len(set(llm_out))
-    phys, nums = zip(*(_split(_flatten(r["dsl"])) for r in parsed))
+    phys, nums = zip(*(_split(_flatten(_canonical_dsl(r["dsl"]))) for r in parsed))
     n_phys, phys_var = _distinct(phys)
     n_num, num_var = _distinct(nums)
 
@@ -231,17 +362,17 @@ def _report(runs: list[dict[str, Any]], tol: float) -> None:
         print(f"  ① LLM 原始工具调用 : {n_llm} 种"
               + ("   (模型本身就没波动, 这轮测不出吸收效果)" if n_llm == 1
                  else f"   模型确实产生了 {n_llm} 种不同输出"))
-    print(f"  ② 归一化后 DSL 物理 : {n_phys} 种"
-          + ("   ✓ 同一句话每次理解一致" if n_phys == 1 else "   ✗ 被读出多种物理"))
+    print(f"  ② 物理字段签名     : {n_phys} 种（忽略未被引用的孔名称与排列，不改动原 DSL）"
+          + ("   ✓ 字段一致，不等于已证明需求理解正确" if n_phys == 1 else "   ⚠ 存在字段差异，需核验"))
     for k, vals in phys_var.items():
         print(f"        ⚠ {k} = {' | '.join(sorted(vals))}")
     if llm_out and n_llm > 1 and n_phys == 1:
-        print(f"        ↑ {n_llm} 种 LLM 输出被 DSL 默认值/归一化吸收成 1 种")
+        print(f"        ↑ {n_llm} 种 LLM 输出对应 1 种比较签名（含命名规范化，不能全归因于 DSL）")
 
     # Assumptions are fields the code filled in, not choices the model made, so
     # their stability is arithmetic rather than evidence. Say so rather than
     # letting a row of "1 种取值" read as a result.
-    filled = sorted({a for r in parsed for a in r["assumptions"]})
+    filled = sorted({a for r in parsed for a in r.get("assumptions", [])})
     print(f"  ③ 数值字段         : {n_num} 种"
           + ("   ⚠ 主要由代码兜底填充, 非模型选择, 不作为证据" if filled else ""))
     for k, vals in num_var.items():
@@ -251,11 +382,16 @@ def _report(runs: list[dict[str, Any]], tol: float) -> None:
 
 
 async def main() -> int:
-    p = argparse.ArgumentParser(description="同一用例重复跑 k 次, 统计成功率与复现性")
-    p.add_argument("case", type=Path, help="用例目录 (含 prompt.txt + ref.mesh/ref.gf)")
+    p = argparse.ArgumentParser(description="重复仿真，分别报告流程、参考误差、ZZ 与复现性")
+    p.add_argument("case", type=Path, nargs="?", help="用例目录 (含 prompt.txt + ref.mesh/ref.gf)")
+    p.add_argument("--report-only", type=Path, help="从已有实验目录离线生成新报告；不调用模型/求解器")
     p.add_argument("-k", "--repeats", type=int, default=5, help="重复次数 (默认 5)")
-    p.add_argument("--tol", type=float, default=0.02,
-                   help="通过判据: Max 误差占参考量程的比例上限 (默认 0.02 = 2%%)")
+    p.add_argument("--tol", type=float, default=None,
+                   help="参考误差阈值（新运行默认 0.02）；旧数据重报须指定或有实验配置")
+    p.add_argument("--accuracy-mode", choices=("report", "adaptive"), default="report",
+                   help="ZZ report 仅诊断（默认）；adaptive 允许受约束的精度改进")
+    p.add_argument("--no-accuracy-check", action="store_true", help="关闭 ZZ（消融），不记作 ZZ 达标")
+    p.add_argument("--accuracy-target", type=float, default=.02, help="ZZ 目标，与 --tol 独立")
     p.add_argument("--probe", type=int, default=None, help="每轴探针点数")
     p.add_argument("--timeout", type=float, default=1200, help="单次编译+运行超时(秒)")
     # Variance measured at near-greedy decoding says little: any pipeline looks
@@ -264,6 +400,34 @@ async def main() -> int:
     p.add_argument("--temperature", type=float, default=None,
                    help="采样温度 (默认用 LLMClient 的 0.1)。与对照 agent 比方差时须调成一致")
     args = p.parse_args()
+
+    if args.tol is not None and (not math.isfinite(args.tol) or args.tol <= 0):
+        p.error("--tol 必须为有限正数")
+    if args.report_only:
+        if args.case:
+            p.error("--report-only 不接受用例目录位置参数")
+        try:
+            if args.tol is None:
+                metadata = args.report_only / "experiment.json"
+                if not metadata.is_file():
+                    p.error("旧实验未保存阈值，请显式指定 --tol（不会猜测原实验阈值）")
+                args.tol = json.loads(metadata.read_text())["reference_tolerance"]
+            if type(args.tol) not in (int, float) or not math.isfinite(args.tol) or args.tol <= 0:
+                p.error("实验中的参考阈值无效，请显式指定 --tol")
+            _replay(args.report_only, args.tol)
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            p.error(f"无法离线重报: {error}")
+        return 0
+    if not args.case:
+        p.error("必须提供用例目录，或使用 --report-only")
+    if args.repeats < 1 or not math.isfinite(args.timeout) or args.timeout <= 0:
+        p.error("重复次数和超时必须为正数")
+    args.tol = .02 if args.tol is None else args.tol
+    try:
+        policy = AccuracyPolicy(mode=args.accuracy_mode, enabled=not args.no_accuracy_check,
+                                relative_target=args.accuracy_target)
+    except ValueError as error:
+        p.error(str(error))
 
     prompt = args.case / "prompt.txt"
     if not prompt.is_file():
@@ -277,14 +441,20 @@ async def main() -> int:
     intent = prompt.read_text().strip()
     # One directory per session, so a second k-run never overwrites the first's
     # artifacts and the runNN numbering stays unambiguous.
-    out = ROOT / "workspace" / f"repeat_{args.case.name}" / time.strftime("%Y%m%d_%H%M%S")
-    out.mkdir(parents=True, exist_ok=True)
+    out = ROOT / "workspace" / f"repeat_{args.case.name}" / (time.strftime("%Y%m%d_%H%M%S") + "_" + uuid4().hex[:8])
+    out.mkdir(parents=True)
+    (out / "experiment.json").write_text(json.dumps({
+        "case": str(args.case.resolve()), "reference_tolerance": args.tol,
+        "accuracy_policy": policy.model_dump(), "repeats": args.repeats,
+        "temperature": args.temperature, "probe": args.probe,
+    }, indent=2, ensure_ascii=False), encoding="utf-8")
 
     print(f"用例     : {args.case}")
     print(f"NL       : {intent[:60]}{'…' if len(intent) > 60 else ''}")
-    print(f"重复     : {args.repeats} 次   通过判据 Max ≤ {args.tol:.1%} 量程")
+    print(f"重复     : {args.repeats} 次   参考误差判据 Max ≤ {args.tol:.2%} 量程")
 
     print(f"温度     : {args.temperature if args.temperature is not None else 'LLMClient 默认'}")
+    print(f"ZZ       : {'关闭' if not policy.enabled else policy.mode}；目标 {policy.relative_target:.2%}，与参考误差判据独立")
 
     runs: list[dict[str, Any]] = []
     for i in range(1, args.repeats + 1):
@@ -292,11 +462,12 @@ async def main() -> int:
         workdir.mkdir(exist_ok=True)
         print(f"\n  ── 第 {i}/{args.repeats} 次 ──", flush=True)
         try:
-            r = await _one(intent, workdir, args.temperature, args.timeout)
+            r = await _one(intent, workdir, args.temperature, args.timeout, accuracy_policy=policy)
         except Exception as e:  # noqa: BLE001  一次崩溃不该带走整轮统计
             r = {"status": "error", "halt_reason": f"{type(e).__name__}: {e}",
                  "attempts": 0, "parse_rounds": None, "asked": [],
-                 "tool_calls": None, "assumptions": [], "dsl": None, "seconds": 0.0}
+                 "tool_calls": None, "assumptions": [], "dsl": None, "seconds": 0.0,
+                 "accuracy_mode": policy.mode, "accuracy": None}
         # Scoring is separate from running: a run can finish yet be unscorable
         # (nothing dumped, or a mesh that does not overlap the reference).
         try:
@@ -306,14 +477,12 @@ async def main() -> int:
             r["score_error"] = str(e)
             print(f"    (无法打分: {e})")
         runs.append(r)
+        (out / "summary.json").write_text(json.dumps(_serializable_runs(runs, args.tol),
+                                          indent=2, ensure_ascii=False, allow_nan=False), encoding="utf-8")
         print(f"    {r['status']}  "
               + (f"Max {r['score'].rel_max:.4%}" if r.get("score") else "无分数"))
 
-    _report(runs, args.tol)
-    (out / "summary.json").write_text(json.dumps(
-        [{k: (v if k != "score" else (None if v is None else
-              {"rms": v.rms, "max": v.max, "span": v.span, "rel_max": v.rel_max}))
-          for k, v in r.items()} for r in runs], indent=2, ensure_ascii=False))
+    _save_report(out, runs, args.tol)
     print(f"\n  明细 → {(out / 'summary.json').relative_to(ROOT)}")
     print(f"  各次产物 → {out.relative_to(ROOT)}/runNN/")
     return 0

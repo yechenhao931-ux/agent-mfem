@@ -41,6 +41,29 @@ class FlowDemoPromptTest(unittest.TestCase):
         self.prompt.write_text(self.text, encoding="utf-8-sig")
         self.assertEqual(flow_demo._parse_args(["--prompt", str(self.prompt)]).prompt, self.text)
 
+    def test_snapshot_flag_is_opt_out(self):
+        self.assertFalse(flow_demo._parse_args([]).no_state_snapshot)
+        self.assertTrue(flow_demo._parse_args(["--no-state-snapshot"]).no_state_snapshot)
+
+    def test_accuracy_defaults_overrides_and_validation(self):
+        args = flow_demo._parse_args([])
+        self.assertTrue(args.accuracy_policy.enabled)
+        self.assertEqual(args.accuracy_policy.relative_target, .02)
+        args = flow_demo._parse_args(["--no-accuracy-check", "--accuracy-target", ".01",
+                                     "--max-accuracy-attempts", "1"])
+        self.assertFalse(args.accuracy_policy.enabled)
+        self.assertEqual(args.accuracy_policy.max_attempts, 1)
+        self.assertEqual(args.accuracy_policy.relative_target, .01)
+        args = flow_demo._parse_args(["--accuracy-lock-order", "--accuracy-lock-mesh"])
+        self.assertTrue(args.accuracy_policy.enabled)
+        self.assertFalse(args.accuracy_policy.allow_order_increase)
+        self.assertFalse(args.accuracy_policy.allow_mesh_refinement)
+        self.assertEqual(flow_demo._parse_args([]).accuracy_policy.mode, "adaptive")
+        self.assertEqual(flow_demo._parse_args(["--accuracy-mode", "report"]).accuracy_policy.mode, "report")
+        for value in ("nan", "0", "1"):
+            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                flow_demo._parse_args(["--accuracy-target", value])
+
     def test_bad_files(self):
         for path in (self.directory / "missing.txt", self.directory):
             with self.subTest(path=path):

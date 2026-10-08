@@ -44,6 +44,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from agent_mfem.agent.console_input import read_line
+from agent_mfem.accuracy import AccuracyPolicy
 from agent_mfem.dsl import HeatDSL
 from agent_mfem.dsl.sanity import sanity_check
 from agent_mfem.flow.pipeline import run_from_intent, run_repair_loop
@@ -127,8 +128,29 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument(
         "--max-attempts", type=int, default=5, metavar="N", help="修复循环预算(默认 5)"
     )
+    p.add_argument("--no-state-snapshot", action="store_true", help="解析阶段不附加已填写 DSL 快照（消融实验）")
+    p.add_argument("--no-accuracy-check", action="store_true", help="关闭无参考解 ZZ 精度检查（消融）")
+    p.add_argument("--accuracy-mode", choices=("report", "adaptive"), default="adaptive",
+                   help="report 仅记录 ZZ 风险；adaptive 未达标尝试改进（默认）")
+    p.add_argument("--accuracy-target", type=float, default=0.02, help="相对 ZZ 指标目标，默认 0.02；不是温度 RMS")
+    p.add_argument("--max-accuracy-attempts", type=int, default=2, help="精度改进次数，默认 2，与错误修复预算独立")
+    p.add_argument("--accuracy-max-order", type=int, default=4, help="精度改进允许的最高阶次，默认 4")
+    p.add_argument("--accuracy-max-dofs", type=int, default=200000, help="ZZ 检查路径求解前的自由度上限")
+    p.add_argument("--accuracy-lock-order", action="store_true", help="仅诊断或加密；禁止 ZZ 补丁升阶")
+    p.add_argument("--accuracy-lock-mesh", action="store_true", help="仅诊断或升阶；禁止 ZZ 补丁加密")
     p.add_argument("-q", "--quiet", action="store_true", help="降低日志噪音(只显示 WARNING+)")
     args = p.parse_args(argv)
+    try:
+        args.accuracy_policy = AccuracyPolicy(
+            enabled=not args.no_accuracy_check, relative_target=args.accuracy_target,
+            mode=args.accuracy_mode,
+            max_attempts=args.max_accuracy_attempts, max_order=args.accuracy_max_order,
+            max_dofs=args.accuracy_max_dofs,
+            allow_order_increase=not args.accuracy_lock_order,
+            allow_mesh_refinement=not args.accuracy_lock_mesh,
+        )
+    except ValueError as exc:
+        p.error(str(exc))
     if args.prompt is not None:
         if args.input:
             p.error("--prompt 不能与位置参数同时使用，请选择一种输入方式")
@@ -238,6 +260,29 @@ def _print_trace(trace: list) -> None:
         print(f"  {i:2}. {t}")
 
 
+def _print_accuracy(state: dict) -> None:
+    print(f"\n{_RULE}\nACCURACY_CHECK (无参考解 ZZ 空间指标，不是真实 RMS)")
+    result = state.get("accuracy")
+    if result is None:
+        print("  未完成精度检查；不能据此宣称精度达标。")
+        return
+    print(f"  状态     : {result.status} — {result.reason}")
+    if result.relative_indicator is not None:
+        print(f"  相对指标 : {result.relative_indicator:.6%}，目标 ≤ {result.target:.4%}")
+    print(f"  改进次数 : {state.get('accuracy_attempts', 0)}")
+    if state.get("accuracy_warning"):
+        print(f"  风险提示 : {state['accuracy_warning']}")
+    if result.temporal_status == "not_assessed":
+        print(f"  瞬态覆盖 : {result.sample_count} 个求解步；最差指标时刻 {result.worst_time} s；时间误差未评估")
+    for i, item in enumerate(state.get("accuracy_history", []), 1):
+        fem = item["dsl"]["numerics"]["fem"]["order"]
+        print(f"    第 {i} 次: p={fem}, dofs={item['ndofs']}, "
+              f"ZZ={item['accuracy']['relative_indicator']}")
+    if state.get("accuracy_stop_reason"):
+        print(f"  停止原因 : {state['accuracy_stop_reason']}")
+    print("  范围     : 仅空间离散指标；不验证需求语义、真实温度 RMS 或瞬态时间误差。")
+
+
 def _console_confirm(changes: list, rationale: str) -> bool:
     """CONFIRM 节点: 把 Agent 提的修改给用户过目再决定是否采纳。"""
     print("\n  ── Agent 建议修改 ──")
@@ -281,6 +326,7 @@ def _load_demo_dsl() -> HeatDSL:
 
 
 async def main() -> None:
+    started = time.monotonic()
     args = _parse_args()
     _load_env()
     _setup_logging(args.quiet)
@@ -309,9 +355,11 @@ async def main() -> None:
             ask_confirm=confirm, max_attempts=args.max_attempts, name="flow",
             llm_diagnose=not args.no_llm_diagnose, enable_sanity=not args.no_sanity,
             repair_policy=args.repair_policy, dump_solution=args.dump_solution,
+            accuracy_policy=args.accuracy_policy,
         )
         if mode == "intent":
-            state = await run_from_intent(str(value), llm, workdir, **common)
+            state = await run_from_intent(str(value), llm, workdir,
+                                          include_state_snapshot=not args.no_state_snapshot, **common)
         else:
             dsl = HeatDSL.from_dict(json.loads(Path(value).read_text())) if mode == "dsl" else _load_demo_dsl()
             state = await run_repair_loop(dsl, llm, workdir, **common)
@@ -319,6 +367,7 @@ async def main() -> None:
     # ---- 结果 ----
     _print_sanity(state.get("sanity"))
     _print_trace(state["trace"])
+    _print_accuracy(state)
 
     status = state["status"]
     print(f"\n{_RULE}")
@@ -331,6 +380,11 @@ async def main() -> None:
         _make_viewer(state["dsl"], workdir, title=str(value) if mode == "intent" else "")
     else:
         print(f"最终状态 : HALT ⛔ ({state.get('halt_reason')})")
+    if (workdir / "accuracy_report.json").is_file():
+        print(f"  精度记录 → {workdir / 'accuracy_report.json'}")
+    usage = runlog.usage_summary()
+    print(f"  总耗时   : {time.monotonic() - started:.2f} 秒")
+    print(f"  总 token : {usage.get('total_tokens')} (完整={usage.get('usage_complete')})")
     print(f"  LLM 日志 → {runlog.log_path.relative_to(ROOT)}")
 
 

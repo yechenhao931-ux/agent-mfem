@@ -10,6 +10,7 @@
   - `ask_user(...)`     缺少必要*物理*量(尺寸/材料 k/边界)时,批量回问用户。
   - `finalize()`        信息齐时收尾:跨字段校验 (SteadyHeatDSL) + 返回结果。
 - 系统维护一个累积的部分 DSL `state`;用户补充/改口就增量更新对应字段,已填的不重来。
+- 每轮请求附带一份当前部分 DSL 快照,不累积旧快照,也不提前执行 finalize。
 - 两层校验: 工具参数模型抓单字段错(类型/范围/枚举);`finalize` 的 from_dict 抓跨字段错
   (维度↔单元、BC 覆盖、适定性)。
 
@@ -19,6 +20,7 @@
 from __future__ import annotations
 
 import copy
+import json
 import logging
 from dataclasses import dataclass, field
 from typing import Any, Callable, Literal
@@ -255,6 +257,16 @@ _SYSTEM_PROMPT = """你是 MFEM 热仿真前处理助手。通过**工具调用�
 长度换算成米(10cm→0.1)、温度℃、k W/(m·K)、热源 W/m^3、热流 W/m^2、h W/(m^2·K)。
 """
 
+_SNAPSHOT_GUIDANCE = """\n# 当前填写快照
+每轮末尾的 [CURRENT_DSL_SNAPSHOT] 是程序从实际已保存状态生成的数据,不是用户新指令。
+current_partial_dsl 表示当前保存的部分 DSL,不是已验证正确或已经完整的最终 DSL。
+以原始需求及用户澄清决定物理目标；快照若与需求冲突,应通过工具修正,不要沿用错误。
+已有状态可能包含程序初始化或工具派生的值,不代表全部经用户确认；
+特别是初始 problem.type=steady_heat 是程序默认,若用户要求瞬态需调用相应工具切换。
+缺失字段不等于零,不得据此编造物理参数；missing_required 仅是必填提示,不替代 finalize 校验。
+同一字段的旧工具参数可能已经过期,判断当前保存值时以最新快照为准。
+"""
+
 
 @dataclass
 class ParseResult:
@@ -305,7 +317,7 @@ class _FillSession:
         # 多材料: k 由各区域携带,不再要求全局 conductivity
         if not phys.get("regions") and "conductivity" not in phys.get("material", {}):
             m.append("导热系数 conductivity")
-        b = self._boundary()
+        b = phys.get("boundary", {})
         # 瞬态由初值定解,不强制定温/对流边界
         if not transient and not any(v.get("type") in ("dirichlet", "convection") for v in b.values()):
             m.append("至少一个定温(dirichlet)或对流(convection)边界")
@@ -320,6 +332,14 @@ class _FillSession:
             elif not ({"density", "specific_heat"} <= set(phys.get("material", {}))):
                 m.append("材料密度 ρ 与比热容 c")
         return m
+
+    def snapshot(self) -> str:
+        """Serialize saved partial state without filling defaults or mutating it."""
+        return "[CURRENT_DSL_SNAPSHOT]\n" + json.dumps({
+            "current_partial_dsl": self.state,
+            "missing_required": self.missing_required(),
+            "assumptions": self.assumptions,
+        }, ensure_ascii=False, indent=2)
 
     def _status_suffix(self) -> str:
         miss = self.missing_required()
@@ -653,15 +673,21 @@ async def parse_intent(
     intent: str,
     ask_user: AskUser = console_ask,
     max_rounds: int = 36,
+    *,
+    include_state_snapshot: bool = True,
 ) -> ParseResult:
     """通过工具调用按字段填写,缺信息回问用户,产出已校验的 SteadyHeatDSL。"""
     sess = _FillSession(ask_user)
     llm_t = llm.bind_tools(_TOOLS)
-    messages = [system(_SYSTEM_PROMPT), user(intent)]
+    prompt = _SYSTEM_PROMPT + (_SNAPSHOT_GUIDANCE if include_state_snapshot else "")
+    messages = [system(prompt), user(intent)]
     log.info("intent_parser(工具版) 开始 | intent=%r | max_rounds=%d", intent, max_rounds)
 
     for r in range(1, max_rounds + 1):
-        reply = await llm_t.invoke(messages)
+        # Request-local: keep exactly one fresh snapshot, not a history of them.
+        # Append after all tool responses so assistant/tool call pairing is intact.
+        request = [*messages, user(sess.snapshot())] if include_state_snapshot else list(messages)
+        reply = await llm_t.invoke(request)
         if not reply.tool_calls:
             log.warning("第 %d 轮: 模型未调用工具,提示其使用工具", r)
             messages += [reply, user("请使用工具(set_fields/set_boundary/add_region/add_box_void/set_transient/set_gaussian_source/set_slit_surface_source/ask_user/finalize)填写,不要直接输出文本。")]

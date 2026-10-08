@@ -20,7 +20,11 @@ flowchart LR
     Parse --> Sanity[物理与数值参数检查]
     Sanity --> Run[生成 GEO / C++<br/>网格、编译与求解]
     Run --> Check[运行与物理结果检查]
-    Check -->|通过| Done[保存结果]
+    Check -->|通过| Accuracy[无参考解 ZZ 空间指标]
+    Accuracy -->|指标满足 / 明确未覆盖| Done[保存结果与检查范围]
+    Accuracy -->|未满足| AccuracyRepair[LLM 受限升阶 / 均匀加密]
+    AccuracyRepair --> Confirm
+    Accuracy -->|证据无效 / 预算耗尽| Halt
     Done --> View[交互式 HTML 网页]
     Check -->|失败| Diagnose[规则诊断 / LLM 辅助诊断]
     Diagnose --> Repair[D / H / L / U 分层修复]
@@ -30,6 +34,112 @@ flowchart LR
 ```
 
 图中省略了运行前检查的独立修复分支；实际路由见 [pipeline.py](agent_mfem/flow/pipeline.py)。
+
+### 无参考解的空间精度检查（ZZ）
+
+`run_from_intent` / `run_repair_loop` 默认在物理检查后执行 `ACCURACY_CHECK`。
+`AccuracyPolicy.mode` 区分 `report`（只记录风险）和 `adaptive`（尝试精度改进）。
+流程 API / `flow_demo.py` 保留默认 `adaptive`；`repeat_case.py` 默认 `report`，适合固定离散实验。
+两种实验模式必须分开统计；Codex 双组脚本仍沿用其自适应 Agent 配置，不受 repeat 默认值影响。
+`report` 模式下，ZZ 超标或无有效指标会保留 `needs_refinement` / `unavailable` 和 warning，
+不调用精度修复 LLM、不修改 DSL，求解与原有物理检查通过即可 `done`；`done` 不等于 ZZ 达标。
+编译失败、不收敛、原有物理检查失败仍走原有处理；求解前自由度安全上限仍会停止执行。
+当前 v2 覆盖 HeatDSL 已支持的 **稳态/瞬态、单材料/多材料、标量导热**
+（2D/3D，builtin 或 Gmsh，包括带孔、对流边界、移动体热源/面热源）。
+这不是对辐射、相变、非线性或任意热方程的通用误差保证；仍以当前 DSL 的能力为边界。
+
+检查不读取参考 GF 或解析温度公式：MFEM 从当前解恢复梯度，计算导热系数加权的
+ZZ 能量型指标，除以当前解的导热能量半范数得到相对指标。默认目标为 `0.02`，
+是尚未跨用例标定的工程策略，不是“真实温度 RMS 小于 2%”或严格误差上界。
+**指示器通过不证明物理需求、边界条件或几何建模正确，也不覆盖时间误差。**
+
+多材料使用 `SetFluxAveraging(1)`，按材料网格属性分别恢复梯度，不跨材料界面平滑。
+这依赖网格与材料界面对齐且属性正确；它不是界面热流连续性或整体能量守恒的独立验收。
+当前使用 `SetWithCoeff(false)`：恢复梯度，能量积分再乘导热系数，避免重复加权。
+
+瞬态在**每个已求解时间步**重新计算 ZZ，与可视化保存频率无关；不是仅检查最终场，
+也不检查求解前的初始投影。取所有步的最大相对指标作为本轮判断，保存最差时刻、
+最差步与最终步的证据；每步详细记录写入 `zz_samples.jsonl`，聚合诊断保持固定大小。
+每步重新创建估计器以避免 MFEM 对未变网格的缓存复用。所有步必须有效，否则为 `unavailable`。
+`temporal_status=not_assessed` 明确表示**尚未判断时间步长是否足够小**；不自动改时间步。
+每步计算增加开销，依然受单次求解超时约束。瞬态加密/升阶后从头重算整个时间区间。
+
+在 `adaptive` 模式未达到目标时，现有 LLM 补丁工具只能从控制器给出的候选动作中选择一个：
+全局阶次增加 1，或 `domain.mesh.refine` 增加 1（均匀加密，不是局部 AMR）。
+代码同时校验白名单与整个候选 DSL，拒绝改材料、热源、边界、求解器容差、
+输出路径、验收目标，以及降阶/粗化/无效修改。用户确认后才应用并重算；`--yes` 自动确认。
+自然语言入口对阶次/网格描述进行保守锁定：提到相关设置时冻结对应动作，除非识别到
+明确的升阶/加密许可；否定优先。例如 case8 保持一阶、允许加密，case100/101 不自动调整。
+这是中英文常见表达的确定性防护，不是完整语义解析，复杂表述应人工核对最终策略。
+JSON/DSL 入口没有原始需求，需用 `--accuracy-lock-order` / `--accuracy-lock-mesh` 或
+`AccuracyPolicy(allow_order_increase=False, allow_mesh_refinement=False)` 显式锁定。
+锁定只约束 ZZ 精度补丁，不改变其他已有修复阶段；两项均锁定时仍计算指标，adaptive 未达标则 HALT，
+保留仿真产物和风险证据，不偷偷改变数值设置，也不标记为精度通过。
+
+```sh
+# 默认开启；case1 可触发升阶或加密。不把解析解反馈给 LLM。
+venv/bin/python demo/flow_demo.py --prompt case/case1/prompt.txt --yes --dump-solution
+
+# 自定义空间指标目标和改进预算
+venv/bin/python demo/flow_demo.py --prompt case/case1/prompt.txt --yes \
+  --accuracy-target 0.01 --max-accuracy-attempts 2 \
+  --accuracy-max-order 4 --accuracy-max-dofs 200000
+
+# 恢复旧版“物理检查通过即结束”的行为（消融）
+venv/bin/python demo/flow_demo.py --prompt case/case1/prompt.txt --no-accuracy-check
+
+# 固定离散设置：保留 ZZ 判断，禁止自动升阶/加密
+venv/bin/python demo/flow_demo.py examples/transient_heat_multi_through_holes_3d.json \
+  --accuracy-mode report --accuracy-lock-order --accuracy-lock-mesh --dump-solution
+```
+
+重复实验分别显示流程状态、参考误差判定、ZZ 状态/指标/模式，分别统计通过数，不再将它们合成
+一个含糊的“成功率”。`--tol` 仅控制参考误差；`--accuracy-target` 仅控制 ZZ 阈值。
+关闭/缺失 ZZ 不计达标；评分缺失、零参考量程等不可评估情况显示 N/A/ERROR，不填零。
+参考误差判定仍要求有效求解来源：正常完成，或有成功求解证据且仅停在后续 ZZ 阶段。
+编译/运行/物理检查失败不能借用目录中残留的旧 GF 获得参考误差 PASS。
+
+```sh
+# 默认 report：ZZ 风险不会一票否决固定离散任务
+venv/bin/python scripts/repeat_case.py case/case100 -k 5 --tol 0.0834 --temperature 1.0
+
+# 专门研究自动精度改进（仍遵守原始需求限制）
+venv/bin/python scripts/repeat_case.py case/case1 -k 5 --accuracy-mode adaptive
+
+# 离线重报已有结果：不调用模型、不求解，不修改原 summary.json 或 HALT
+venv/bin/python scripts/repeat_case.py \
+  --report-only workspace/repeat_case100/20261008_100400 --tol 0.0834
+```
+
+新实验保存 `experiment.json`（两种阈值/模式）、逐轮 `summary.json` 以及 `report.txt/report.json`。
+离线重报写入原目录下新的 `reports/<id>/`，记录源文件 SHA256；旧实验无配置时必须显式给 `--tol`。
+DSL 物理签名比较忽略未被引用的孔名称与排列，但保留孔坐标等物理字段；不改写原始 DSL。
+这只是比较规范化，不应将它带来的“一致”全部归因于 LLM 或 DSL 的理解能力。
+
+默认最多 2 次精度改进，最高候选阶次 4，求解前实际自由度上限 200,000。
+自由度预测用于筛选动作；实际上限在创建有限元空间后、组装/求解之前检查，
+**不是内存分配的硬隔离**。每次运行沿用求解 timeout；该模块不承诺整个流程的墙钟硬截止。
+在 `adaptive` 模式，连续两步指标未明显下降、重复 DSL、缺失/非有限指标、近零能量无法归一化、
+LLM 失败或预算耗尽均明确 HALT，不冒充达标。`deterministic_only` 或无 LLM 时，
+若指标不满足则交回用户，不暗中调用模型。
+
+`workspace/flow_out/accuracy_report.json` 保存策略、每轮 DSL/指标/热点单元/耗时、
+补丁建议与是否接受；终端显示最终指标与停止原因。`satisfied` 仅指所配置的 ZZ 目标满足；
+`unsupported` / `disabled` 不等于精度通过。再次运行同一工作目录会覆盖最后产物和报告，
+批量实验应使用独立工作目录。Python 可传入 `accuracy_policy=AccuracyPolicy(...)`，
+配置类位于 `agent_mfem.accuracy`，独立于 LLM 可编辑的 DSL。
+瞬态逐步日志只保留工作目录中最新一次重算，历次聚合证据保存在 `accuracy_report.json`。
+已增加真实 MFEM/Gmsh 回归：瞬态逐步更新与加密、多材料界面、三维带孔、移动窄缝；
+其中复杂几何测试使用缩小网格/时间区间，并不代表所有原始 case 已完成精度标定。
+
+2026-10-08 另以现有标准 DSL 完整运行 case100（200 步）和 case101（100 步），
+两者都能生成逐步 ZZ；最差指标分别约 0.232512（1 s）和 0.509352（0.1 s）。
+这是本机确定性 MFEM 验证，不是新一轮 LLM 解析实验，也不是温度相对误差；
+固定需求下均超出当前未跨用例标定的 0.02 目标，应报告空间分辨率风险而非通过。
+
+MFEM 接口参考：[ZienkiewiczZhuEstimator](https://docs.mfem.org/4.8/classmfem_1_1ZienkiewiczZhuEstimator.html)。
+本实现采用恢复梯度再由 `DiffusionIntegrator` 加权能量的方式，保持
+`SetWithCoeff(false)`，避免在该能量计算中重复乘入导热系数。
 
 | 模块 | 当前实现 |
 | --- | --- |

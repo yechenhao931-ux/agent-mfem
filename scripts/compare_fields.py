@@ -38,6 +38,10 @@ from agent_mfem.probe import probe_field, sample_grid  # noqa: E402
 _DEFAULT_PROBE = {2: 41, 3: 17}
 
 
+class FieldCoverageMismatch(ValueError):
+    """Both fields were sampled, but their solid-domain masks disagree."""
+
+
 @dataclass
 class Score:
     """One agent run measured against one reference, in kelvin.
@@ -171,7 +175,7 @@ def score(ref: Path, agent: Path, probe: int | None = None) -> Score:
     missed = sum(a is None and b is not None for a, b in zip(t_agent, t_ref))
     extra = sum(a is not None and b is None for a, b in zip(t_agent, t_ref))
     if missed or extra:
-        raise ValueError(
+        raise FieldCoverageMismatch(
             f"几何采样范围不一致: agent 缺失 {missed} 个参考实体点、多出 {extra} 个实体点 "
             "(例如漏挖空腔)。拒绝仅在共同区域计算温度误差；请检查几何或点定位失败。"
         )

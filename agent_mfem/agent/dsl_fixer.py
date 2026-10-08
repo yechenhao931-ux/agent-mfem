@@ -20,7 +20,7 @@ import copy
 import json
 import logging
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Callable
 
 from pydantic import BaseModel, Field, ValidationError
 
@@ -112,6 +112,8 @@ _SYSTEM_PROMPT = """你是 MFEM 稳态热仿真 DSL 的修复器。给定一次�
 - 对症下药,不要无关改动:
   · 不收敛 → 换求解器(cg/gmres/bicgstab)/预条件器,或加大 max_iter;
   · 超时 → 同上,必要时降低网格分辨率;
+  · spatial_accuracy_insufficient → 只从证据 candidates 中选一个升阶/加密动作;
+    ZZ 是无参考解的空间指标，不是真实 RMS。禁止改物理条件或放宽验收目标;
   · 温度越界 / NaN → 检查边界/材料/热源是否设错。"""
 
 
@@ -128,7 +130,8 @@ def _describe(dsl: HeatDSL, diag: Diagnosis) -> str:
 
 
 async def repair(
-    llm: LLMClient, dsl: HeatDSL, diag: Diagnosis, *, max_rounds: int = 4
+    llm: LLMClient, dsl: HeatDSL, diag: Diagnosis, *, max_rounds: int = 4,
+    candidate_validator: Callable[[HeatDSL], list[str]] | None = None,
 ) -> RepairResult:
     """LLM 据 Diagnosis 提定向 patch(限白名单),应用并重校验,产出候选 DSL'。"""
     base = dsl.normalized()
@@ -143,8 +146,16 @@ async def repair(
             messages += [reply, user("请用 patch_dsl 工具给出修改,不要直接输出文本。")]
             continue
         messages.append(reply)
+        if len(reply.tool_calls) != 1:
+            for call in reply.tool_calls:
+                messages.append(tool_response("每轮只允许一个 patch_dsl 调用，请合并为一个候选补丁。",
+                                              tool_call_id=call.id, name=call.name))
+            continue
         tc = reply.tool_calls[0]
         log.info("第 %d 轮: patch_dsl(%s)", r, tc.arguments)
+        if tc.name != "patch_dsl":
+            messages.append(tool_response("请调用 patch_dsl", tool_call_id=tc.id, name=tc.name))
+            continue
 
         try:
             args = PatchArgs(**tc.arguments)
@@ -166,6 +177,11 @@ async def repair(
             )
             continue
 
+        if candidate_validator is not None:
+            problems = candidate_validator(dsl2)
+            if problems:
+                messages.append(tool_response("; ".join(problems), tool_call_id=tc.id, name=tc.name))
+                continue
         log.info("  → 候选修复就绪 | 改动=%s | 理由=%s", changes, args.rationale)
         return RepairResult(dsl=dsl2, changes=changes, rationale=args.rationale, rounds=r)
 

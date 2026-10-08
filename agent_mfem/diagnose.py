@@ -165,7 +165,7 @@ def diagnose(
     if report.phase == "compile":
         # A *validated* DSL that won't compile points at a render bug, not the
         # DSL (category C). field_map still tells which field's lines broke.
-        fields = _locate_compile_fields(report.compile_log, render(dsl).field_map)
+        fields = _locate_compile_fields(report.compile_log, report.field_map or render(dsl).field_map)
         return Diagnosis("compile", "C", "compile_error", _tail(report.compile_log), fields)
 
     if report.phase == "run":

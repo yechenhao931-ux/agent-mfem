@@ -17,12 +17,15 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
+import time
 from typing import Any
 
 from pydantic import ValidationError
 
 from agent_mfem import diagnose as diag_mod
 from agent_mfem import runner
+from agent_mfem import accuracy as accuracy_mod
+from agent_mfem.accuracy import AccuracyPolicy
 from agent_mfem.agent import console_ask, parse_intent
 from agent_mfem.agent.diagnoser import refine_diagnosis
 from agent_mfem.agent.dsl_fixer import RepairResult, apply_patch, repair
@@ -90,7 +93,8 @@ async def _parse(state: dict[str, Any]) -> dict[str, Any]:
     """PARSE: NL intent → validated DSL (parse_intent handles ASK_USER itself)."""
     try:
         res = await parse_intent(
-            state["llm"], state["intent"], ask_user=state.get("ask_user") or console_ask
+            state["llm"], state["intent"], ask_user=state.get("ask_user") or console_ask,
+            include_state_snapshot=state.get("include_state_snapshot", True),
         )
         state["dsl"] = res.dsl
         state["assumptions"] = res.assumptions
@@ -191,12 +195,22 @@ async def _sanity_confirm(state: dict[str, Any]) -> dict[str, Any]:
 
 
 async def _run(state: dict[str, Any]) -> dict[str, Any]:
+    # An older successful check must not label a newer failed solve as accurate.
+    state.pop("accuracy", None)
+    state.pop("accuracy_warning", None)
+    policy = state.get("accuracy_policy", AccuracyPolicy())
+    estimate = policy.enabled and accuracy_mod.unsupported_reason(state["dsl"]) is None
+    started = time.monotonic()
     rep = runner.probe_dsl(
         state["dsl"], state["workdir"],
         name=state.get("name", "probe"), timeout=state.get("timeout", 1200),
         dump_solution=state.get("dump_solution", False),
+        estimate_error=estimate, max_dofs=policy.max_dofs if estimate else None,
     )
+    state["last_run_seconds"] = time.monotonic() - started
     state["report"] = rep
+    if (rep.diag or {}).get("zz_budget_exceeded"):
+        state["accuracy_stop_reason"] = "accuracy_dof_budget_exhausted"
     state["trace"].append(f"RUN → phase={rep.phase}"
                           + (f" converged={rep.diag.get('converged')}" if rep.diag else ""))
     return state
@@ -208,6 +222,112 @@ async def _phys_check(state: dict[str, Any]) -> dict[str, Any]:
     if state["phys"] is not None:
         state["trace"].append(f"PHYS_CHECK → ok={state['phys'].ok} {state['phys'].failures}")
     return state
+
+
+async def _accuracy_check(state: dict[str, Any]) -> dict[str, Any]:
+    policy = state.get("accuracy_policy", AccuracyPolicy())
+    dsl, diag = state["dsl"], state["report"].diag or {}
+    result = accuracy_mod.assess(dsl, diag, policy)
+    state["accuracy"] = result
+    history = state.setdefault("accuracy_history", [])
+    sig = _dsl_signature(dsl)
+    repeated = any(h["dsl_signature"] == sig for h in history)
+    previous = history[-1]["accuracy"]["relative_indicator"] if history else None
+    history.append({
+        "dsl_signature": sig, "dsl": dsl.normalized(), "accuracy": result.as_dict(),
+        "ndofs": diag.get("ndofs"), "num_elements": diag.get("num_elements"),
+        "run_seconds": state.get("last_run_seconds"),
+        "zz": diag.get("zz"),
+    })
+    ratio = result.relative_indicator
+    state["trace"].append(f"ACCURACY_CHECK → {result.status} ZZ={ratio} target={result.target} ({result.reason})")
+    if policy.mode == "report":
+        if result.status not in ("satisfied", "disabled"):
+            state["accuracy_warning"] = f"ZZ {result.status}: {result.reason}; report-only, no accuracy patch"
+            state["trace"].append(f"ACCURACY_WARNING → {state['accuracy_warning']}")
+        return state
+    if result.status in ("satisfied", "unsupported", "disabled"):
+        return state
+    state["accuracy_candidates"] = accuracy_mod.allowed_candidates(dsl, diag.get("ndofs"), policy)
+    no_gain = ratio is not None and previous is not None and ratio >= previous * 0.99
+    state["accuracy_stagnant_steps"] = state.get("accuracy_stagnant_steps", 0) + 1 if no_gain else 0
+    reason = None
+    if result.status == "unavailable":
+        reason = "accuracy_evidence_unavailable"
+    elif repeated:
+        reason = "accuracy_repeated_dsl"
+    elif state.get("accuracy_stagnant_steps", 0) >= 2:
+        reason = "accuracy_stagnated"
+    elif state.get("accuracy_attempts", 0) >= policy.max_attempts:
+        reason = "accuracy_attempt_budget_exhausted"
+    elif not state["accuracy_candidates"]:
+        reason = ("accuracy_actions_locked_by_requirement"
+                  if not policy.allow_order_increase and not policy.allow_mesh_refinement
+                  else "accuracy_no_action_within_budget")
+    elif state.get("llm") is None or state.get("repair_policy") == "deterministic_only":
+        reason = "accuracy_requires_llm_or_user"
+    if reason:
+        state["accuracy_stop_reason"] = reason
+    return state
+
+
+async def _accuracy_repair(state: dict[str, Any]) -> dict[str, Any]:
+    state["accuracy_attempts"] = state.get("accuracy_attempts", 0) + 1
+    candidates = state["accuracy_candidates"]
+    before = state["dsl"]
+    dg = accuracy_mod.diagnosis(state["accuracy"], candidates, state["accuracy_history"])
+    state["accuracy_diagnosis"] = dg
+    validate = lambda after: accuracy_mod.validate_candidate(before, after, candidates)
+    try:
+        res = await repair(state["llm"], before, dg, candidate_validator=validate)
+        # Defense at the flow boundary as well (e.g. a replaced repair backend).
+        if res.dsl is not None and validate(res.dsl):
+            res = RepairResult(None, [], "", error="accuracy_candidate_rejected")
+    except Exception as exc:  # preserve the last successful solve on API failure
+        res = RepairResult(None, [], "", error=f"accuracy LLM failed: {type(exc).__name__}")
+    state["accuracy_repair"] = res
+    state["accuracy_history"][-1]["proposal"] = {
+        "changes": res.changes, "rationale": res.rationale, "error": res.error,
+    }
+    if res.dsl is None:
+        state["accuracy_stop_reason"] = f"accuracy_repair_failed: {res.error}"
+    state["trace"].append(f"ACCURACY_REPAIR #{state['accuracy_attempts']} → {res.changes if res.dsl else res.error}")
+    return state
+
+
+async def _accuracy_confirm(state: dict[str, Any]) -> dict[str, Any]:
+    res = state["accuracy_repair"]
+    ask = state.get("ask_confirm") or (lambda changes, rationale: True)
+    accepted = bool(ask(res.changes, res.rationale))
+    state["accuracy_history"][-1]["proposal"]["accepted"] = accepted
+    if accepted:
+        state["dsl"] = res.dsl
+    else:
+        state["accuracy_stop_reason"] = "accuracy_user_rejected_patch"
+    state["trace"].append(f"ACCURACY_CONFIRM → {accepted}")
+    return state
+
+
+def _save_accuracy(state: dict[str, Any]) -> None:
+    # Independent of dump_solution; never needs a reference GF or exact function.
+    if "accuracy_policy" not in state:
+        return
+    work = Path(state["workdir"])
+    work.mkdir(parents=True, exist_ok=True)
+    report = {
+        "policy": state["accuracy_policy"].model_dump(),
+        "result": state["accuracy"].as_dict() if state.get("accuracy") else None,
+        "attempts": state.get("accuracy_attempts", 0),
+        "stop_reason": state.get("accuracy_stop_reason"),
+        "warning": state.get("accuracy_warning"),
+        "flow_status": state["status"], "halt_reason": state.get("halt_reason"),
+        "history": state.get("accuracy_history", []),
+        "result_dsl_signature": state["accuracy_history"][-1]["dsl_signature"] if state.get("accuracy") else None,
+        "latest_run_phase": state["report"].phase if state.get("report") else None,
+        "final_dsl_signature": _dsl_signature(state["dsl"]) if state.get("dsl") else None,
+    }
+    (work / "accuracy_report.json").write_text(
+        json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
 
 
 async def _diagnose(state: dict[str, Any]) -> dict[str, Any]:
@@ -284,6 +404,7 @@ async def _confirm(state: dict[str, Any]) -> dict[str, Any]:
 async def _done(state: dict[str, Any]) -> dict[str, Any]:
     state["status"] = "done"
     state["trace"].append("DONE ✅")
+    _save_accuracy(state)
     return state
 
 
@@ -291,10 +412,13 @@ async def _halt(state: dict[str, Any]) -> dict[str, Any]:
     state["status"] = "halt"
     state["halt_reason"] = _halt_reason(state)
     state["trace"].append(f"HALT ⛔ {state['halt_reason']}")
+    _save_accuracy(state)
     return state
 
 
 def _halt_reason(state: dict[str, Any]) -> str:
+    if state.get("accuracy_stop_reason"):
+        return state["accuracy_stop_reason"]
     dg = state.get("diagnosis")
     if state.get("parsed") is False:
         return f"parse_failed: {state.get('parse_error')}"
@@ -420,6 +544,8 @@ def build_flow(with_parse: bool = False, *, enable_sanity: bool = True) -> Flow:
     f = Flow()
     nodes = [
         ("run", _run), ("phys_check", _phys_check), ("diagnose", _diagnose),
+        ("accuracy_check", _accuracy_check), ("accuracy_repair", _accuracy_repair),
+        ("accuracy_confirm", _accuracy_confirm),
         ("repair", _repair), ("confirm", _confirm), ("done", _done), ("halt", _halt),
     ]
     if enable_sanity:
@@ -447,10 +573,20 @@ def build_flow(with_parse: bool = False, *, enable_sanity: bool = True) -> Flow:
         f.add_edge("sanity_confirm", "sanity_check", _sanity_confirmed)
         f.add_edge("sanity_confirm", "halt", _sanity_has_errors)
         f.add_edge("sanity_confirm", "run")
+    f.add_edge("run", "halt", lambda s: bool(s.get("accuracy_stop_reason")))
     f.add_edge("run", "phys_check", _ran_ok)
     f.add_edge("run", "diagnose")  # compile/run failure
-    f.add_edge("phys_check", "done", _phys_ok)
+    f.add_edge("phys_check", "accuracy_check", _phys_ok)
     f.add_edge("phys_check", "diagnose")
+    f.add_edge("accuracy_check", "done", lambda s:
+               s.get("accuracy_policy", AccuracyPolicy()).mode == "report"
+               or s["accuracy"].status in ("satisfied", "unsupported", "disabled"))
+    f.add_edge("accuracy_check", "halt", lambda s: bool(s.get("accuracy_stop_reason")))
+    f.add_edge("accuracy_check", "accuracy_repair")
+    f.add_edge("accuracy_repair", "halt", lambda s: bool(s.get("accuracy_stop_reason")))
+    f.add_edge("accuracy_repair", "accuracy_confirm")
+    f.add_edge("accuracy_confirm", "halt", lambda s: bool(s.get("accuracy_stop_reason")))
+    f.add_edge("accuracy_confirm", "sanity_check" if enable_sanity else "run")
     f.add_edge("diagnose", "repair", _can_repair)
     f.add_edge("diagnose", "halt")  # category B/C or budget exhausted
     f.add_edge("repair", "confirm", _repaired)
@@ -477,6 +613,7 @@ async def run_repair_loop(
     max_sanity_attempts: int = 3,
     repair_policy: str = "full",
     dump_solution: bool = False,
+    accuracy_policy: AccuracyPolicy | None = None,
 ) -> dict[str, Any]:
     """Drive the closed loop from a built DSL until DONE or HALT.
 
@@ -492,6 +629,7 @@ async def run_repair_loop(
         "max_sanity_attempts": max_sanity_attempts,
         "repair_policy": repair_policy,
         "dump_solution": dump_solution,
+        "accuracy_policy": accuracy_policy or AccuracyPolicy(),
         "attempts": 0, "trace": [], "dsl_history": [],
     }
     return await build_flow(enable_sanity=enable_sanity).run(state)
@@ -513,10 +651,13 @@ async def run_from_intent(
     max_sanity_attempts: int = 3,
     repair_policy: str = "full",
     dump_solution: bool = False,
+    include_state_snapshot: bool = True,
+    accuracy_policy: AccuracyPolicy | None = None,
 ) -> dict[str, Any]:
     """Full chain: NL intent → DSL → closed loop, until DONE or HALT."""
     state = {
         "intent": intent, "llm": llm, "workdir": workdir,
+        "include_state_snapshot": include_state_snapshot,
         "ask_user": ask_user, "ask_confirm": ask_confirm,
         "ask_sanity_confirm": ask_sanity_confirm,
         "max_attempts": max_attempts, "name": name, "timeout": timeout,
@@ -525,6 +666,7 @@ async def run_from_intent(
         "max_sanity_attempts": max_sanity_attempts,
         "repair_policy": repair_policy,
         "dump_solution": dump_solution,
+        "accuracy_policy": accuracy_mod.constrain_policy(accuracy_policy or AccuracyPolicy(), intent),
         "attempts": 0, "trace": [], "dsl_history": [],
     }
     return await build_flow(with_parse=True, enable_sanity=enable_sanity).run(state)

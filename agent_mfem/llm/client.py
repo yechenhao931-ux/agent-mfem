@@ -35,14 +35,16 @@ class LLMClient(Runnable):
         model: str | None = None,
         api_key: str | None = None,
         base_url: str | None = None,
-        temperature: float = 0.1,
+        temperature: float | None = 0.1,
         tools: list["Tool"] | None = None,
         verify_ssl: bool | None = None,
         logger: "RunLogger | None" = None,
+        extra_body: dict[str, Any] | None = None,
     ):
         _load_dotenv()
         self.model = model or os.getenv("ECNU_MODEL") or os.getenv("OPENAI_MODEL") or "gpt-4o-mini"
         self.temperature = temperature
+        self.extra_body = copy.deepcopy(extra_body)
         self._api_key = api_key or os.getenv("ECNU_API_KEY") or os.getenv("OPENAI_API_KEY", "")
         self._base_url = base_url or os.getenv("ECNU_BASE_URL") or os.getenv("OPENAI_BASE_URL")
         if verify_ssl is None:
@@ -74,8 +76,11 @@ class LLMClient(Runnable):
         kwargs: dict = {
             "model": self.model,
             "messages": msg_dicts,
-            "temperature": self.temperature,
         }
+        if self.temperature is not None:
+            kwargs["temperature"] = self.temperature
+        if self.extra_body is not None:
+            kwargs["extra_body"] = self.extra_body
         if tool_schemas:
             kwargs["tools"] = tool_schemas
         resp = await client.chat.completions.create(**kwargs)
@@ -100,7 +105,8 @@ class LLMClient(Runnable):
         s = await client.chat.completions.create(
             model=self.model,
             messages=msg_dicts,
-            temperature=self.temperature,
+            **({"temperature": self.temperature} if self.temperature is not None else {}),
+            **({"extra_body": self.extra_body} if self.extra_body is not None else {}),
             stream=True,
             stream_options={"include_usage": True},
         )
