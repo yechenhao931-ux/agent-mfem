@@ -1,0 +1,21 @@
+{
+  "problem": {"type": "steady_heat"},
+  "domain": {
+    "dim": 2, "shape": "rectangle", "size": [0.2, 0.1],
+    "mesh": {"element": "tri", "resolution": [16, 8], "backend": "gmsh", "geometry": "generate"}
+  },
+  "physics": {
+    "regions": [
+      {"name": "left_layer", "box": [0, 0, 0.08, 0.1], "conductivity": 10, "source": 100000},
+      {"name": "right_layer", "box": [0.08, 0, 0.2, 0.1], "conductivity": 50, "source": 0}
+    ],
+    "boundary": {
+      "left": {"type": "dirichlet", "temperature": 100},
+      "right": {"type": "convection", "h": 25, "t_inf": 20},
+      "bottom": {"type": "neumann", "flux": 0},
+      "top": {"type": "neumann", "flux": 0}
+    }
+  },
+  "numerics": {"fem": {"order": 1}, "solver": {"type": "cg", "preconditioner": "jacobi", "tol": 1e-12, "max_iter": 10000}},
+  "output": {"name": "solution"}
+}
