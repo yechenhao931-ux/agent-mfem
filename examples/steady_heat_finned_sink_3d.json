@@ -1,0 +1,84 @@
+{
+  "problem": {
+    "type": "steady_heat"
+  },
+  "domain": {
+    "dim": 3,
+    "shape": "box",
+    "size": [
+      0.05,
+      0.04,
+      0.018
+    ],
+    "origin": [
+      0,
+      0,
+      0
+    ],
+    "mesh": {
+      "element": "tet",
+      "resolution": [
+        20,
+        16,
+        8
+      ],
+      "backend": "gmsh",
+      "geometry": "file",
+      "geo_file": "case/case110/geometry.geo"
+    }
+  },
+  "physics": {
+    "regions": [
+      {
+        "name": "solid",
+        "conductivity": 180,
+        "source": 0
+      }
+    ],
+    "boundary": {
+      "left": {
+        "type": "convection",
+        "h": 50,
+        "t_inf": 25
+      },
+      "right": {
+        "type": "convection",
+        "h": 50,
+        "t_inf": 25
+      },
+      "front": {
+        "type": "convection",
+        "h": 50,
+        "t_inf": 25
+      },
+      "back": {
+        "type": "convection",
+        "h": 50,
+        "t_inf": 25
+      },
+      "bottom": {
+        "type": "neumann",
+        "flux": -15000
+      },
+      "top": {
+        "type": "convection",
+        "h": 50,
+        "t_inf": 25
+      }
+    }
+  },
+  "numerics": {
+    "fem": {
+      "order": 1
+    },
+    "solver": {
+      "type": "cg",
+      "preconditioner": "jacobi",
+      "tol": 1e-11,
+      "max_iter": 10000
+    }
+  },
+  "output": {
+    "name": "case110"
+  }
+}

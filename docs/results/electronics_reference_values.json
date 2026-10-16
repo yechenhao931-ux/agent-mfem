@@ -1,0 +1,241 @@
+{
+  "date": "2026-10-16",
+  "command": "venv/bin/python scripts/verify_electronics_cases.py --save-reference",
+  "results": [
+    {
+      "case": 108,
+      "method": "H1 P2, refined mesh, independent fixed-physics assembly",
+      "source_directory": "out/electronics_ujbwfzn7/case108/reference_fine",
+      "temperature_unit": "C",
+      "coordinate_unit": "m",
+      "audit": {
+        "case": 108,
+        "ndofs": 98415,
+        "elements": 11200,
+        "converged": true,
+        "iterations": 276,
+        "input_W": 29.999999999999957,
+        "convection_W": 29.999999999993246,
+        "relative_heat_imbalance": 2.2370253797513822e-13,
+        "T_min_C": 50.517926963337416,
+        "T_max_C": 75.90995042967235,
+        "region_volumes_m3": [
+          3.7999999999999996e-06,
+          1.599999999999999e-06,
+          3.1999999999999922e-06,
+          1.5000000000000005e-07,
+          1.500000000000001e-07,
+          1.5000000000000007e-07,
+          1.5000000000000018e-07,
+          9.999999999999998e-08,
+          1.0000000000000007e-07,
+          1.0000000000000005e-07,
+          1.0000000000000004e-07
+        ],
+        "boundary_areas_m2": [
+          0.0015999999999999786,
+          0.00024000000000000003,
+          0.00024,
+          0.0002399999999999997,
+          0.0002399999999999999,
+          0.0015999999999999808
+        ]
+      },
+      "reference_refinement": {
+        "max_error_K": 0.23749267433352372,
+        "rms_error_K": 0.02473537785143488,
+        "reference_max_rise_K": 50.91211392895286,
+        "max_rise_fraction": 0.004664757677611686,
+        "solid_samples": 2209,
+        "void_samples": 0
+      },
+      "feature_probes": [
+        {
+          "point_m": [
+            0.011,
+            0.011,
+            0.00225
+          ],
+          "temperature_C": 75.80263572298841
+        },
+        {
+          "point_m": [
+            0.029,
+            0.011,
+            0.00225
+          ],
+          "temperature_C": 67.51957799609858
+        },
+        {
+          "point_m": [
+            0.011,
+            0.029,
+            0.00225
+          ],
+          "temperature_C": 63.21114443324213
+        },
+        {
+          "point_m": [
+            0.029,
+            0.029,
+            0.00225
+          ],
+          "temperature_C": 58.56890147156798
+        }
+      ],
+      "sha256": {
+        "ref.mesh": "9238ca2e7d86020545c3f29872be254921d38126f5264638b3abd38316f54459",
+        "ref.gf": "9200cd1ae802b69aec6a58b2ad2977ffd64fde95dec662e8c3853939c66e03df",
+        "ref.meta": "815f56323b7c242b0837d099a77dc1a9f649d0eda63470a17e08054797fb8580"
+      },
+      "limitations": [
+        "Fixed DSL only; no natural-language or repair performance claim.",
+        "Reference uses independent assembly but shared CAD definitions and MFEM library.",
+        "Finite sample comparisons and one h-refinement are evidence, not rigorous error bounds.",
+        "Prescribed constant convection; no CFD, radiation, electrical or contact-resistance model."
+      ]
+    },
+    {
+      "case": 109,
+      "method": "H1 P2, refined mesh, independent fixed-physics assembly",
+      "source_directory": "out/electronics_ujbwfzn7/case109/reference_fine",
+      "temperature_unit": "C",
+      "coordinate_unit": "m",
+      "audit": {
+        "case": 109,
+        "ndofs": 23054,
+        "elements": 13197,
+        "converged": true,
+        "iterations": 234,
+        "input_W": 20.000000000000043,
+        "convection_W": 19.999999999999833,
+        "relative_heat_imbalance": 1.0480505352461478e-14,
+        "T_min_C": 82.76719175740088,
+        "T_max_C": 84.10829236996095,
+        "region_volumes_m3": [
+          1.2032000000000016e-05
+        ],
+        "boundary_areas_m2": [
+          0.0020000000000000018,
+          0.00039999999999999937,
+          0.00032000000000000035,
+          0.00040000000000000034,
+          0.0003200000000000008,
+          0.0028479999999999972
+        ]
+      },
+      "reference_refinement": {
+        "max_error_K": 0.04937010154459642,
+        "rms_error_K": 0.002435285095787753,
+        "reference_max_rise_K": 59.08838558049311,
+        "max_rise_fraction": 0.0008355297079041369,
+        "solid_samples": 1723,
+        "void_samples": 489
+      },
+      "feature_probes": [
+        {
+          "point_m": [
+            0.014,
+            0.02,
+            0.0019
+          ],
+          "temperature_C": 83.88958299449052
+        },
+        {
+          "point_m": [
+            0.008,
+            0.02,
+            0.0039
+          ],
+          "temperature_C": 83.44924688423177
+        },
+        {
+          "point_m": [
+            0.036,
+            0.02,
+            0.0029
+          ],
+          "temperature_C": 83.95031425511944
+        }
+      ],
+      "sha256": {
+        "ref.mesh": "2b10172dc51718a11d4e07b93ebee2f37c4b240095b95ae30e9eb79b007801b6",
+        "ref.gf": "a35d2ab46d685b317291600c99bfbf19da98555413a33bfb2032deab635f458c",
+        "ref.meta": "815f56323b7c242b0837d099a77dc1a9f649d0eda63470a17e08054797fb8580"
+      },
+      "limitations": [
+        "Fixed DSL only; no natural-language or repair performance claim.",
+        "Reference uses independent assembly but shared CAD definitions and MFEM library.",
+        "Finite sample comparisons and one h-refinement are evidence, not rigorous error bounds.",
+        "Prescribed constant convection; no CFD, radiation, electrical or contact-resistance model."
+      ]
+    },
+    {
+      "case": 110,
+      "method": "H1 P2, refined mesh, independent fixed-physics assembly",
+      "source_directory": "out/electronics_ujbwfzn7/case110/reference_fine",
+      "temperature_unit": "C",
+      "coordinate_unit": "m",
+      "audit": {
+        "case": 110,
+        "ndofs": 34606,
+        "elements": 18517,
+        "converged": true,
+        "iterations": 347,
+        "input_W": 30.000000000000004,
+        "convection_W": 30.00000000000386,
+        "relative_heat_imbalance": 1.2848981138328478e-13,
+        "T_min_C": 84.12974184485718,
+        "T_max_C": 87.03494469921439,
+        "region_volumes_m3": [
+          1.8080000000000023e-05
+        ],
+        "boundary_areas_m2": [
+          0.0019999999999999987,
+          0.0004520000000000002,
+          0.00015999999999999974,
+          0.0004520000000000004,
+          0.00015999999999999999,
+          0.008720000000000212
+        ]
+      },
+      "reference_refinement": {
+        "max_error_K": 0.1388749657549937,
+        "rms_error_K": 0.009875955024949904,
+        "reference_max_rise_K": 61.97758095515887,
+        "max_rise_fraction": 0.0022407290445148305,
+        "solid_samples": 926,
+        "void_samples": 1315
+      },
+      "feature_probes": [
+        {
+          "point_m": [
+            0.025,
+            0.02,
+            0.002
+          ],
+          "temperature_C": 86.41183306603014
+        },
+        {
+          "point_m": [
+            0.0275,
+            0.02,
+            0.0179
+          ],
+          "temperature_C": 84.80320779486215
+        }
+      ],
+      "sha256": {
+        "ref.mesh": "e35cb4623c48716ae50f882b395e82cbc8abb0333a8e7b184318be4b0646b372",
+        "ref.gf": "9d6e38b08afa6e60642033ec1a36740e823b974bf0c3cc5c1fdb73f7e729d28f",
+        "ref.meta": "815f56323b7c242b0837d099a77dc1a9f649d0eda63470a17e08054797fb8580"
+      },
+      "limitations": [
+        "Fixed DSL only; no natural-language or repair performance claim.",
+        "Reference uses independent assembly but shared CAD definitions and MFEM library.",
+        "Finite sample comparisons and one h-refinement are evidence, not rigorous error bounds.",
+        "Prescribed constant convection; no CFD, radiation, electrical or contact-resistance model."
+      ]
+    }
+  ]
+}

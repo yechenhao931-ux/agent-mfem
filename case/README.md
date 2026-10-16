@@ -424,3 +424,18 @@ venv/bin/python scripts/repeat_case.py case/case104 -k 5 \
 真实运行仍可能选择升阶、初始即满足空间指标，或因尝试/自由度预算耗尽而 HALT；
 查看每轮 `accuracy_report.json` 中的历史，不把固定 DSL 的手动加密当成 LLM 行为。
 未新增这两例的完整验收契约，不能套用 case100 的几何和离散化契约。
+
+
+## case108–110：CPU 封装、台阶盲槽与翅片散热器
+
+新增三组复杂物体稳态导热算例，提供自然语言、固定 DSL、独立物理参考程序和结果导出。
+case108 是四芯粒、11 材料区域的封装；case109 是双盲槽与二级下沉台阶；
+case110 是六片平行翅片的一体散热器。后两组导入随附的人工 Gmsh 几何。
+
+```bash
+venv/bin/python scripts/verify_electronics_cases.py
+```
+
+详见 [算例说明](../docs/ELECTRONICS_CASES.md) 和
+[本地验证记录](../docs/results/electronics_cases_verification.json)。
+本轮三例均通过几何、热平衡、参考加密和采样误差验收；不包含 LLM 自主修复实验。

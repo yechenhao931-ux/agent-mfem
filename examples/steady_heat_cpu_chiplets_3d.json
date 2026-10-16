@@ -1,0 +1,214 @@
+{
+  "problem": {
+    "type": "steady_heat"
+  },
+  "domain": {
+    "dim": 3,
+    "shape": "box",
+    "size": [
+      0.04,
+      0.04,
+      0.006
+    ],
+    "origin": [
+      0,
+      0,
+      0
+    ],
+    "mesh": {
+      "element": "hex",
+      "resolution": [
+        20,
+        20,
+        4
+      ],
+      "backend": "gmsh",
+      "geometry": "generate"
+    }
+  },
+  "physics": {
+    "regions": [
+      {
+        "name": "encapsulant",
+        "conductivity": 3,
+        "source": 0
+      },
+      {
+        "name": "substrate",
+        "box": [
+          0,
+          0,
+          0,
+          0.04,
+          0.04,
+          0.001
+        ],
+        "conductivity": 8,
+        "source": 0
+      },
+      {
+        "name": "lid",
+        "box": [
+          0,
+          0,
+          0.004,
+          0.04,
+          0.04,
+          0.006
+        ],
+        "conductivity": 200,
+        "source": 0
+      },
+      {
+        "name": "die1",
+        "box": [
+          0.006,
+          0.006,
+          0.0015,
+          0.016,
+          0.016,
+          0.003
+        ],
+        "conductivity": 120,
+        "source": 79999999.99999999
+      },
+      {
+        "name": "die2",
+        "box": [
+          0.024,
+          0.006,
+          0.0015,
+          0.034,
+          0.016,
+          0.003
+        ],
+        "conductivity": 120,
+        "source": 53333333.33333333
+      },
+      {
+        "name": "die3",
+        "box": [
+          0.006,
+          0.024,
+          0.0015,
+          0.016,
+          0.034,
+          0.003
+        ],
+        "conductivity": 120,
+        "source": 39999999.99999999
+      },
+      {
+        "name": "die4",
+        "box": [
+          0.024,
+          0.024,
+          0.0015,
+          0.034,
+          0.034,
+          0.003
+        ],
+        "conductivity": 120,
+        "source": 26666666.666666664
+      },
+      {
+        "name": "tim1",
+        "box": [
+          0.006,
+          0.006,
+          0.003,
+          0.016,
+          0.016,
+          0.004
+        ],
+        "conductivity": 5,
+        "source": 0
+      },
+      {
+        "name": "tim2",
+        "box": [
+          0.024,
+          0.006,
+          0.003,
+          0.034,
+          0.016,
+          0.004
+        ],
+        "conductivity": 5,
+        "source": 0
+      },
+      {
+        "name": "tim3",
+        "box": [
+          0.006,
+          0.024,
+          0.003,
+          0.016,
+          0.034,
+          0.004
+        ],
+        "conductivity": 5,
+        "source": 0
+      },
+      {
+        "name": "tim4",
+        "box": [
+          0.024,
+          0.024,
+          0.003,
+          0.034,
+          0.034,
+          0.004
+        ],
+        "conductivity": 5,
+        "source": 0
+      }
+    ],
+    "boundary": {
+      "left": {
+        "type": "convection",
+        "h": 10,
+        "t_inf": 25
+      },
+      "right": {
+        "type": "convection",
+        "h": 10,
+        "t_inf": 25
+      },
+      "front": {
+        "type": "convection",
+        "h": 10,
+        "t_inf": 25
+      },
+      "back": {
+        "type": "convection",
+        "h": 10,
+        "t_inf": 25
+      },
+      "bottom": {
+        "type": "convection",
+        "h": 25,
+        "t_inf": 25
+      },
+      "top": {
+        "type": "convection",
+        "h": 600,
+        "t_inf": 25
+      }
+    }
+  },
+  "numerics": {
+    "fem": {
+      "order": 1
+    },
+    "solver": {
+      "type": "cg",
+      "preconditioner": "jacobi",
+      "tol": 1e-11,
+      "max_iter": 10000
+    }
+  },
+  "output": {
+    "name": "case108"
+  }
+}

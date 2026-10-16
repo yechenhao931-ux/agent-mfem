@@ -1,0 +1,59 @@
+{
+  "date": "2026-10-16",
+  "command": "venv/bin/python scripts/verify_electronics_cases.py --save-reference",
+  "source_run": "out/electronics_yvpx22u2",
+  "all_passed": true,
+  "results": [
+    {
+      "pvd": "case/case108/reference_series/reference_series.pvd",
+      "points": 302400,
+      "cells": 89600,
+      "checked_points": 37,
+      "max_error_K": 5.093880872664158e-11,
+      "case": 108,
+      "sha256": {
+        "ref.mesh": "9238ca2e7d86020545c3f29872be254921d38126f5264638b3abd38316f54459",
+        "ref.gf": "9200cd1ae802b69aec6a58b2ad2977ffd64fde95dec662e8c3853939c66e03df",
+        "ref.meta": "815f56323b7c242b0837d099a77dc1a9f649d0eda63470a17e08054797fb8580",
+        "reference_series/Cycle000000/data.pvtu": "ab16ead615a7bccb484c08e2a1a2b277427c2309ac7e9e80f1d5418a883029d6",
+        "reference_series/Cycle000000/proc000000.vtu": "8e986a1d9e1c33eef36722224721502c674b4f6cabe0fc85230602d43ebf7427",
+        "reference_series/reference_series.pvd": "53686ef4521e777c436df0bb93a52df8a6583d4afad33c8f8c24310e82cc7b01"
+      },
+      "passed": true
+    },
+    {
+      "pvd": "case/case109/reference_series/reference_series.pvd",
+      "points": 131970,
+      "cells": 105576,
+      "checked_points": 37,
+      "max_error_K": 4.96385155202006e-11,
+      "case": 109,
+      "sha256": {
+        "ref.mesh": "2b10172dc51718a11d4e07b93ebee2f37c4b240095b95ae30e9eb79b007801b6",
+        "ref.gf": "a35d2ab46d685b317291600c99bfbf19da98555413a33bfb2032deab635f458c",
+        "ref.meta": "815f56323b7c242b0837d099a77dc1a9f649d0eda63470a17e08054797fb8580",
+        "reference_series/Cycle000000/data.pvtu": "ab16ead615a7bccb484c08e2a1a2b277427c2309ac7e9e80f1d5418a883029d6",
+        "reference_series/Cycle000000/proc000000.vtu": "74f5a2bef1d23c6883d9d3a5fa19619683944b70f418fb258f8c0dc73139dfb9",
+        "reference_series/reference_series.pvd": "53686ef4521e777c436df0bb93a52df8a6583d4afad33c8f8c24310e82cc7b01"
+      },
+      "passed": true
+    },
+    {
+      "pvd": "case/case110/reference_series/reference_series.pvd",
+      "points": 185170,
+      "cells": 148136,
+      "checked_points": 37,
+      "max_error_K": 4.934008757118136e-11,
+      "case": 110,
+      "sha256": {
+        "ref.mesh": "e35cb4623c48716ae50f882b395e82cbc8abb0333a8e7b184318be4b0646b372",
+        "ref.gf": "9d6e38b08afa6e60642033ec1a36740e823b974bf0c3cc5c1fdb73f7e729d28f",
+        "ref.meta": "815f56323b7c242b0837d099a77dc1a9f649d0eda63470a17e08054797fb8580",
+        "reference_series/Cycle000000/data.pvtu": "ab16ead615a7bccb484c08e2a1a2b277427c2309ac7e9e80f1d5418a883029d6",
+        "reference_series/Cycle000000/proc000000.vtu": "c5ee3216d5561bb1cecad77f4e0f993b6cbbfcc8f4fbe2ab4a31abfc4d5c27fb",
+        "reference_series/reference_series.pvd": "53686ef4521e777c436df0bb93a52df8a6583d4afad33c8f8c24310e82cc7b01"
+      },
+      "passed": true
+    }
+  ]
+}
