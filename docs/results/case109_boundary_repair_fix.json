@@ -1,0 +1,142 @@
+{
+  "case": 109,
+  "llm_calls": 0,
+  "scope": "Fixed-DSL implementation regression; not a rerun of the paired LLM experiment.",
+  "passed": true,
+  "checks": {
+    "solver_converged": true,
+    "physical_check_passed": true,
+    "temperature_above_ambient": true,
+    "no_false_physical_repair": true,
+    "input_dsl_preserved": true,
+    "original_geometry_and_20W_balance": true,
+    "max_sample_error_below_0_1K": true,
+    "pvd_matches_gf": true
+  },
+  "flow_status": "halt",
+  "halt_reason": "accuracy_actions_locked_by_requirement",
+  "trace": [
+    "SANITY_CHECK → ok",
+    "RUN → phase=done converged=True",
+    "PHYS_CHECK → ok=True []",
+    "ACCURACY_CHECK → needs_refinement ZZ=0.14272418743412615 target=0.02 (relative ZZ recovery indicator versus configured target)",
+    "HALT ⛔ accuracy_actions_locked_by_requirement"
+  ],
+  "physical_check": {
+    "ok": true,
+    "failures": [],
+    "expected_bounds": null
+  },
+  "solver_diag": {
+    "converged": true,
+    "iterations": 172,
+    "final_residual": 9.92962e-12,
+    "ndofs": 1523,
+    "num_elements": 4912,
+    "num_materials": 1,
+    "num_bdr_attr": 6,
+    "nonfinite_nodes": 0,
+    "T_min": 82.7742,
+    "T_max": 84.0718,
+    "T_mean": 83.4073,
+    "zz": {
+      "status": "ok",
+      "estimator": "ZZ_gradient_energy",
+      "interface_averaging": "within_material_attribute",
+      "error_estimate": 0.39177411651742006,
+      "energy_norm": 2.7449735294393744,
+      "hotspots": [
+        {
+          "element": 2345,
+          "indicator": 0.02431951572806588
+        },
+        {
+          "element": 2069,
+          "indicator": 0.024050394615074168
+        },
+        {
+          "element": 1877,
+          "indicator": 0.023943758994651263
+        },
+        {
+          "element": 1922,
+          "indicator": 0.02376050167174573
+        },
+        {
+          "element": 4855,
+          "indicator": 0.02373594287694649
+        }
+      ]
+    }
+  },
+  "accuracy_policy": {
+    "enabled": true,
+    "mode": "adaptive",
+    "relative_target": 0.02,
+    "max_attempts": 2,
+    "max_order": 4,
+    "max_dofs": 200000,
+    "allow_order_increase": false,
+    "allow_mesh_refinement": false
+  },
+  "audit": {
+    "case": 109,
+    "ndofs": 1523,
+    "elements": 4912,
+    "converged": true,
+    "iterations": -1,
+    "input_W": 19.999999999999993,
+    "convection_W": 20.000000000000576,
+    "relative_heat_imbalance": 2.9132252166164105e-14,
+    "T_min_C": 82.77418979923969,
+    "T_max_C": 84.07181444536033,
+    "region_volumes_m3": [
+      1.2031999999999982e-05
+    ],
+    "boundary_areas_m2": [
+      0.00200000000000001,
+      0.0003999999999999986,
+      0.0003199999999999996,
+      0.00039999999999999774,
+      0.00031999999999999954,
+      0.002847999999999949
+    ]
+  },
+  "reference_error": {
+    "max_error_K": 0.05999658578966205,
+    "rms_error_K": 0.014419744106870868,
+    "reference_max_rise_K": 59.09389321241342,
+    "max_rise_fraction": 0.0010152755644987528,
+    "solid_samples": 3763,
+    "void_samples": 1150
+  },
+  "reference_sha256": {
+    "ref.gf": "a35d2ab46d685b317291600c99bfbf19da98555413a33bfb2032deab635f458c",
+    "ref.mesh": "2b10172dc51718a11d4e07b93ebee2f37c4b240095b95ae30e9eb79b007801b6"
+  },
+  "pvd": "out/case109_boundary_fix_xafyjt5b/candidate/case109/case109.pvd",
+  "pvd_max_sample_error_K": 4.993225422822434e-05,
+  "pvd_tolerance_K": 0.0001,
+  "date": "2026-10-16",
+  "run_directory": "out/case109_boundary_fix_xafyjt5b",
+  "tests": {
+    "full_suite": {
+      "command": "venv/bin/python -m unittest discover -s tests -v",
+      "passed": true,
+      "count": 246
+    },
+    "targeted_after_additional_source_test": {
+      "command": "venv/bin/python -m unittest discover -s tests -p 'test_heat_boundary_repair.py' -v",
+      "passed": true,
+      "count": 13
+    }
+  },
+  "implementation_sha256": {
+    "agent_mfem/diagnose.py": "4f6f6ee54e01df1b0e4a1171598bd13ea021dd34394be5300c67a03e94e86179",
+    "agent_mfem/agent/dsl_fixer.py": "2f6283a47da7887d3f2ed56a8cc5a3e26e26c09784990685ebbd837f94cc611d",
+    "agent_mfem/agent/intent_parser.py": "a348f02162fd35247827080ab850aeadd5c1a0717fd78bb7227212b79935857e",
+    "agent_mfem/flow/pipeline.py": "a0ecd3c564856fbe9d06308bf4ce0974dc6f345cd0e785744ddce225a6716ad2",
+    "tests/test_heat_boundary_repair.py": "6fdff7d47f2e0d10ba2dee7df61afa577a1dd11dc4af84767cc22f0ea0d61bbb",
+    "scripts/verify_case109_boundary_repair.py": "f8fbd82f84664365ea423cb63a047c2ca09ea8c9415059f0598f76a85eb262e5"
+  }
+}

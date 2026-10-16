@@ -252,6 +252,9 @@ _SYSTEM_PROMPT = """你是 MFEM 热仿真前处理助手。通过**工具调用�
 # 边界类型判断
 固定/恒定温度→dirichlet; 施加热流/绝热(flux=0)→neumann; 对流/散热到环境/吹风冷却(给 h 和环境温)→convection。
 面名: left=x最小, right=x最大, bottom/top 为 2D 的 y / 3D 的 z, front=y最小, back=y最大(3D)。省略的面默认绝热。
+- 自带几何文件时，必须按用户提供的边界标签逐面调用 set_boundary，不能依赖省略默认绝热。
+  “其余全部空气接触面散热”要覆盖所有相应标签，包括外侧面；某一标签合并槽壁，不代表也包含其他标签。
+  用户已给的条件直接填写，不要重复追问；明确绝热或文件中不存在的命名面可显式填 neumann flux=0。
 
 # 单位
 长度换算成米(10cm→0.1)、温度℃、k W/(m·K)、热源 W/m^3、热流 W/m^2、h W/(m^2·K)。
@@ -305,6 +308,14 @@ class _FillSession:
     def _boundary(self) -> dict[str, Any]:
         return self.state.setdefault("physics", {}).setdefault("boundary", {})
 
+    def _missing_file_boundaries(self) -> list[str]:
+        domain = self.state.get("domain", {})
+        if domain.get("mesh", {}).get("geometry") != "file":
+            return []
+        boundary = self.state.get("physics", {}).get("boundary", {})
+        return [face for face in FACES_BY_DIM.get(domain.get("dim"), ())
+                if face not in boundary]
+
     def missing_required(self) -> list[str]:
         m: list[str] = []
         dom = self.state.get("domain", {})
@@ -321,6 +332,9 @@ class _FillSession:
         # 瞬态由初值定解,不强制定温/对流边界
         if not transient and not any(v.get("type") in ("dirichlet", "convection") for v in b.values()):
             m.append("至少一个定温(dirichlet)或对流(convection)边界")
+        missing_faces = self._missing_file_boundaries()
+        if missing_faces:
+            m.append("文件几何须逐面核对并显式填写边界: " + ", ".join(missing_faces))
         if transient:
             if "initial_temperature" not in phys:
                 m.append("初始温度 T0")
@@ -584,6 +598,10 @@ class _FillSession:
         return phys["regions"]
 
     def finalize(self) -> tuple[str, ParseResult | None]:
+        missing_faces = self._missing_file_boundaries()
+        if missing_faces:
+            return ("finalize 失败: 文件几何不能将未填写的面自动当成绝热。请按原始需求及边界标签补齐 "
+                    + ", ".join(missing_faces) + "；明确绝热或不存在的面显式填 neumann flux=0。"), None
         s = copy.deepcopy(self.state)
         dim = s.get("domain", {}).get("dim")
         regions = s.get("physics", {}).get("regions")

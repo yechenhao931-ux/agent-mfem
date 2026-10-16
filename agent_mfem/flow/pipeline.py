@@ -28,7 +28,7 @@ from agent_mfem import accuracy as accuracy_mod
 from agent_mfem.accuracy import AccuracyPolicy
 from agent_mfem.agent import console_ask, parse_intent
 from agent_mfem.agent.diagnoser import refine_diagnosis
-from agent_mfem.agent.dsl_fixer import RepairResult, apply_patch, repair
+from agent_mfem.agent.dsl_fixer import RepairResult, apply_patch, repair, validate_thermal_conditions
 from agent_mfem.dsl.geo import build_geo
 from agent_mfem.dsl.sanity import sanity_check
 from agent_mfem.dsl.schema import HeatDSL
@@ -80,6 +80,8 @@ def _apply_proposal(dsl: Any, prop: Any, whitelist: list[str]) -> RepairResult |
     try:
         dsl2 = HeatDSL.from_dict(patched)
     except ValidationError:
+        return None
+    if validate_thermal_conditions(dsl, dsl2):
         return None
     return RepairResult(
         dsl=dsl2, changes=prop.changes, rationale=prop.rationale, rounds=0
@@ -168,7 +170,7 @@ async def _sanity_repair(state: dict[str, Any]) -> dict[str, Any]:
                 None, [], "", error="无确定性修复可用(需用户提供物理量或启用 LLM)"
             )
         else:
-            res = await repair(state["llm"], state["dsl"], dg)
+            res = await repair(state["llm"], state["dsl"], dg, intent=state.get("intent"))
 
     state["sanity_repair"] = res
     state["sanity_tier"] = tier
@@ -279,7 +281,8 @@ async def _accuracy_repair(state: dict[str, Any]) -> dict[str, Any]:
     state["accuracy_diagnosis"] = dg
     validate = lambda after: accuracy_mod.validate_candidate(before, after, candidates)
     try:
-        res = await repair(state["llm"], before, dg, candidate_validator=validate)
+        res = await repair(state["llm"], before, dg, candidate_validator=validate,
+                           intent=state.get("intent"))
         # Defense at the flow boundary as well (e.g. a replaced repair backend).
         if res.dsl is not None and validate(res.dsl):
             res = RepairResult(None, [], "", error="accuracy_candidate_rejected")
@@ -378,7 +381,7 @@ async def _repair(state: dict[str, Any]) -> dict[str, Any]:
             tier = "U"
             res = RepairResult(None, [], "", error="确定性阶梯已用尽且未配置 LLM")
         else:
-            res = await repair(state["llm"], state["dsl"], dg)
+            res = await repair(state["llm"], state["dsl"], dg, intent=state.get("intent"))
 
     state["repair"] = res
     state["repair_tier"] = tier

@@ -2,13 +2,15 @@
 
 Given the current (validated) DSL and a `diagnose.Diagnosis` (category A), an LLM
 proposes the *minimal* change that fixes the failure, expressed as point-path
-patches. Two hard guards keep the loop from drifting:
+patches. Three hard guards keep the loop from drifting:
 
 - **Whitelist**: only paths under `Diagnosis.suspect_fields` may be edited; any
   other path is rejected and fed back (FLOW §5.3 — code-enforced, not prompt-only).
 - **Re-validation**: the patched dict must pass `SteadyHeatDSL.from_dict` (so the
   same schema constraints that catch a bad value — k>0, dim↔element, BC coverage —
   apply to fixes too). A failure is fed back for another attempt.
+- **Thermal conditions**: preserve prescribed boundary conditions and heat loads,
+  including when a patch replaces an entire parent object.
 
 Returns a candidate DSL'; the user-facing CONFIRM step is the caller's job
 (matches runner/diagnose: mechanism produces a structured result, the flow wraps it).
@@ -90,6 +92,26 @@ def apply_patch(
     return patched, []
 
 
+def validate_thermal_conditions(before: HeatDSL, after: HeatDSL) -> list[str]:
+    """Repairs may tune numerics, not remove heating or rewrite cooling.
+
+    Compare validated values, not patch paths, so parent replacements cannot
+    bypass the guard. Material-property corrections remain available. Changing
+    prescribed loads/BCs requires a corrected input, not automatic repair.
+    """
+    changed = [f"physics.{name}" for name in
+               ("boundary", "source", "surface_sources", "initial_temperature")
+               if getattr(before.physics, name) != getattr(after.physics, name)]
+    # Include source location/support: equal W/m³ in a different volume is a
+    # different heat load. Ignore conductivity so unit corrections still work.
+    old_regions = [(r.name, r.box, r.source) for r in before.physics.regions]
+    new_regions = [(r.name, r.box, r.source) for r in after.physics.regions]
+    if old_regions != new_regions:
+        changed.append("physics.regions (name/box/source)")
+    return [f"{path}: 自动修复不得改变既定热源或边界条件；请保留原始热负荷和散热条件"
+            for path in changed]
+
+
 # ---------------------------------------------------------------------------
 # repair loop
 # ---------------------------------------------------------------------------
@@ -109,19 +131,22 @@ _SYSTEM_PROMPT = """你是 MFEM 稳态热仿真 DSL 的修复器。给定一次�
 - 只能改白名单里的字段;改其他字段会被代码拒绝。
 - 用 patch_dsl(changes=[{path, value}], rationale) 输出;path 用点号路径。
 - 物理量必须合理(导热系数>0、对流系数 h>0 等);改完仍须是一份合法 DSL。
+- 既定热源、初温和边界条件不可改，即使在白名单内也会被代码拒绝。不得删掉加热、
+  减小热流或把热流边界改成定温来消除温度越界；若原始输入有误，应报告而非改题。
 - 对症下药,不要无关改动:
   · 不收敛 → 换求解器(cg/gmres/bicgstab)/预条件器,或加大 max_iter;
   · 超时 → 同上,必要时降低网格分辨率;
   · spatial_accuracy_insufficient → 只从证据 candidates 中选一个升阶/加密动作;
     ZZ 是无参考解的空间指标，不是真实 RMS。禁止改物理条件或放宽验收目标;
-  · 温度越界 / NaN → 检查边界/材料/热源是否设错。"""
+  · 温度越界 / NaN → 检查诊断的物理前提与材料单位；有非零热流时不能把环境温度当温度上限。"""
 
 
-def _describe(dsl: HeatDSL, diag: Diagnosis) -> str:
+def _describe(dsl: HeatDSL, diag: Diagnosis, intent: str | None = None) -> str:
     root = f"根因: {diag.root_cause}\n" if diag.root_cause else ""
+    requirement = f"原始用户需求（修复必须保留其物理目标）:\n{intent}\n\n" if intent else ""
     return (
         f"诊断阶段: {diag.phase} | 类别: {diag.category} | 具体: {diag.klass}\n"
-        f"{root}"
+        f"{root}{requirement}"
         f"证据:\n{diag.evidence}\n\n"
         f"只允许修改这些字段(白名单): {diag.suspect_fields}\n\n"
         f"当前 DSL:\n{json.dumps(dsl.normalized(), ensure_ascii=False, indent=2)}\n\n"
@@ -132,12 +157,14 @@ def _describe(dsl: HeatDSL, diag: Diagnosis) -> str:
 async def repair(
     llm: LLMClient, dsl: HeatDSL, diag: Diagnosis, *, max_rounds: int = 4,
     candidate_validator: Callable[[HeatDSL], list[str]] | None = None,
+    intent: str | None = None,
 ) -> RepairResult:
     """LLM 据 Diagnosis 提定向 patch(限白名单),应用并重校验,产出候选 DSL'。"""
     base = dsl.normalized()
     tool = _schema_tool("patch_dsl", "提出对 DSL 的定向修改(仅限白名单字段)。", PatchArgs)
     llm_t = llm.bind_tools([tool])
-    messages = [system(_SYSTEM_PROMPT), user(_describe(dsl, diag))]
+    messages = [system(_SYSTEM_PROMPT), user(_describe(dsl, diag, intent))]
+    last_rejection = ""
     log.info("dsl_fixer 开始 | klass=%s | 白名单=%s", diag.klass, diag.suspect_fields)
 
     for r in range(1, max_rounds + 1):
@@ -177,13 +204,18 @@ async def repair(
             )
             continue
 
-        if candidate_validator is not None:
+        problems = validate_thermal_conditions(dsl, dsl2)
+        if not problems and candidate_validator is not None:
             problems = candidate_validator(dsl2)
-            if problems:
-                messages.append(tool_response("; ".join(problems), tool_call_id=tc.id, name=tc.name))
-                continue
+        if problems:
+            last_rejection = "; ".join(problems)
+            messages.append(tool_response(last_rejection, tool_call_id=tc.id, name=tc.name))
+            continue
         log.info("  → 候选修复就绪 | 改动=%s | 理由=%s", changes, args.rationale)
         return RepairResult(dsl=dsl2, changes=changes, rationale=args.rationale, rounds=r)
 
     log.warning("dsl_fixer 超过 %d 轮未得到有效修复", max_rounds)
-    return RepairResult(None, [], "", error=f"超过 {max_rounds} 轮未得到有效修复", rounds=max_rounds)
+    error = f"超过 {max_rounds} 轮未得到有效修复"
+    if last_rejection:
+        error += f": {last_rejection}"
+    return RepairResult(None, [], "", error=error, rounds=max_rounds)

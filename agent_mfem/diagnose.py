@@ -48,6 +48,11 @@ def _bc_temps(dsl: HeatDSL) -> list[float]:
 
 
 def _has_source(dsl: HeatDSL) -> bool:
+    # A prescribed flux is an energy input/output even when every body source
+    # is zero. Either sign invalidates the ambient-only temperature envelope.
+    if any(bc.type == "neumann" and bc.flux != 0.0
+           for bc in dsl.physics.boundary.values()):
+        return True
     if dsl.physics.surface_sources:
         return True
     if dsl.physics.regions:
@@ -73,9 +78,9 @@ def phys_check(diag: dict | None, dsl: HeatDSL) -> PhysCheck:
 
     tmin, tmax = diag.get("T_min"), diag.get("T_max")
     temps = _bc_temps(dsl)
-    bounds = (min(temps), max(temps)) if temps else None
+    bounds = (min(temps), max(temps)) if temps and not _has_source(dsl) else None
     if tmin is not None and tmax is not None:
-        if bounds and not _has_source(dsl):
+        if bounds:
             # Maximum principle: pure conduction stays within boundary temps.
             lo, hi = bounds
             tol = max(1.0, 0.01 * (hi - lo))
