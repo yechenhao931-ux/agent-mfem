@@ -1,0 +1,635 @@
+{
+  "case": 111,
+  "run_directory": "out/case111_adaptive_ntczf7v1",
+  "scope": "One real ECNU natural-language + adaptive run; development example, not a success-rate study.",
+  "status": "halt",
+  "halt_reason": "accuracy_no_action_within_budget",
+  "checks": {
+    "initial_P1_unrefined": true,
+    "initial_indicator_exceeds_target": true,
+    "llm_proposed_and_reran": true,
+    "actual_mesh_refinement": true,
+    "all_solved_and_audited": true,
+    "final_ZZ_satisfied": false
+  },
+  "agent_seconds": 191.9651740420377,
+  "usage": {
+    "jsonl_path": "/Users/ych/Desktop/GraduationProject/agent-mfem/out/case111_adaptive_ntczf7v1/llm.jsonl",
+    "log_path": "/Users/ych/Desktop/GraduationProject/agent-mfem/out/case111_adaptive_ntczf7v1/llm.log",
+    "turns": 7,
+    "tool_calls": 0,
+    "prompt_tokens": 42022,
+    "completion_tokens": 2032,
+    "total_tokens": 44054,
+    "token_source": "api_usage",
+    "usage_reported_calls": 7,
+    "usage_missing_calls": 0,
+    "usage_complete": true,
+    "elapsed_s": 191.97
+  },
+  "protocol": {
+    "case": 111,
+    "entry": "natural_language",
+    "offline": false,
+    "policy": {
+      "enabled": true,
+      "mode": "adaptive",
+      "relative_target": 0.02,
+      "max_attempts": 5,
+      "max_order": 4,
+      "max_dofs": 400000,
+      "allow_order_increase": true,
+      "allow_mesh_refinement": true
+    },
+    "model_alias": "ecnu-max",
+    "base_url": "https://chat.ecnu.edu.cn/open/api/v1",
+    "temperature": null,
+    "thinking": "disabled",
+    "reference_visible_to_llm": false,
+    "source_sha256": {
+      "case/case111/prompt.txt": "1d645ca742799daa9ff911e9b72ddec56c78a95eadf0b154be319b941a4d81ee",
+      "case/case111/geometry.geo": "105cbebe0795d2c3fb37536a4d55cc387496a6e6e4d4ef0aea6829bc2fdb9841",
+      "examples/steady_heat_finned_sink_adaptive_3d.json": "9841532ccb54ddca293623fe5e6b8ba441bc2c112ac00fd32a311e8f6739ff0a",
+      "scripts/run_case111_adaptive.py": "be2bc8494c7a1b8989405e7847d59fa085223f363cc09b4652a24fd87d525067",
+      "agent_mfem/accuracy.py": "56e5b64e2a507530eb2fc961e15734cc077d36cac29dd71dcc9b29e53628f0c6",
+      "agent_mfem/flow/pipeline.py": "a0ecd3c564856fbe9d06308bf4ce0974dc6f345cd0e785744ddce225a6716ad2",
+      "agent_mfem/dsl/render.py": "febc5b185b2f164c8191e277973a74676c1fac8714b1b3e23d86a14c3f8a4db5",
+      "agent_mfem/agent/dsl_fixer.py": "2f6283a47da7887d3f2ed56a8cc5a3e26e26c09784990685ebbd837f94cc611d",
+      "agent_mfem/agent/intent_parser.py": "a348f02162fd35247827080ab850aeadd5c1a0717fd78bb7227212b79935857e",
+      "agent_mfem/runner.py": "e6b5d01399a967e3ec504afe6e71b91c7e101b5bd2b26d9b383c980fd18774de"
+    }
+  },
+  "evaluation_source_sha256": {
+    "scripts/run_case111_adaptive.py": "1d99697417253453699942195e01d47fb12c868bddcdec9f162d5745ee70be80",
+    "tools/electronics_reference.cpp": "77bc848220c06ce96df7060c53881e2879fcdd7aa981aac975987d6e55ea0de2",
+    "tools/probe_field.cpp": "4d2a2af3db5fde53823490866fcaa4d9b1974d50bafc0b60a4f1ea96c75a619b"
+  },
+  "rounds": [
+    {
+      "iteration": 0,
+      "order": 1,
+      "refine": 0,
+      "seconds": 2.9419056669576094,
+      "diag": {
+        "converged": true,
+        "iterations": 264,
+        "final_residual": 1.54479e-11,
+        "ndofs": 1189,
+        "num_elements": 3351,
+        "num_materials": 1,
+        "num_bdr_attr": 6,
+        "nonfinite_nodes": 0,
+        "T_min": 84.17,
+        "T_max": 86.9302,
+        "T_mean": 85.4914,
+        "zz": {
+          "status": "ok",
+          "estimator": "ZZ_gradient_energy",
+          "interface_averaging": "within_material_attribute",
+          "error_estimate": 1.1609552733772153,
+          "energy_norm": 5.744109886829874,
+          "hotspots": [
+            {
+              "element": 981,
+              "indicator": 0.06041187697815132
+            },
+            {
+              "element": 1620,
+              "indicator": 0.059032084997659266
+            },
+            {
+              "element": 988,
+              "indicator": 0.058578639137709644
+            },
+            {
+              "element": 1651,
+              "indicator": 0.05849436394240626
+            },
+            {
+              "element": 1075,
+              "indicator": 0.05839889331263209
+            }
+          ]
+        }
+      },
+      "accuracy": {
+        "status": "needs_refinement",
+        "reason": "relative ZZ recovery indicator versus configured target",
+        "target": 0.02,
+        "relative_indicator": 0.20211230221048865,
+        "estimator": "ZZ_gradient_energy",
+        "scope": "spatial_indicator_only_not_true_RMS_or_physics_acceptance",
+        "temporal_status": "not_applicable",
+        "sample_count": 1,
+        "worst_time": null
+      },
+      "reference_error": {
+        "max_error_K": 0.12895978397902752,
+        "rms_error_K": 0.050586811572241555,
+        "reference_max_rise_K": 61.97758095515887,
+        "max_rise_fraction": 0.0020807489093891975,
+        "solid_samples": 926,
+        "void_samples": 1315
+      },
+      "heat_audit": {
+        "case": 110,
+        "ndofs": 1189,
+        "elements": 3351,
+        "converged": true,
+        "iterations": -1,
+        "input_W": 30.000000000000004,
+        "convection_W": 29.999999999993957,
+        "relative_heat_imbalance": 2.0155728937728176e-13,
+        "T_min_C": 84.1699759372691,
+        "T_max_C": 86.93024116661441,
+        "region_volumes_m3": [
+          1.8079999999999922e-05
+        ],
+        "boundary_areas_m2": [
+          0.0019999999999999983,
+          0.000452000000000001,
+          0.0001599999999999999,
+          0.000452000000000001,
+          0.0001599999999999999,
+          0.00872000000000022
+        ]
+      },
+      "pvd_check": {
+        "ascii_arrays": 6,
+        "temperature_points": 13404,
+        "checked_points": 37,
+        "max_GF_difference_K": 4.818864356082031e-05
+      },
+      "pvd": "iterations/solve_00/case111/case111.pvd",
+      "audit_directory": "iterations/solve_00/audit_n_hhdpz5"
+    },
+    {
+      "iteration": 1,
+      "order": 2,
+      "refine": 0,
+      "seconds": 1.6512871659360826,
+      "diag": {
+        "converged": true,
+        "iterations": 584,
+        "final_residual": 1.26065e-11,
+        "ndofs": 6915,
+        "num_elements": 3351,
+        "num_materials": 1,
+        "num_bdr_attr": 6,
+        "nonfinite_nodes": 0,
+        "T_min": 84.1367,
+        "T_max": 87.0185,
+        "T_mean": 85.5406,
+        "zz": {
+          "status": "ok",
+          "estimator": "ZZ_gradient_energy",
+          "interface_averaging": "within_material_attribute",
+          "error_estimate": 0.6152809599977023,
+          "energy_norm": 5.871708767260895,
+          "hotspots": [
+            {
+              "element": 1987,
+              "indicator": 0.043148931175044904
+            },
+            {
+              "element": 1929,
+              "indicator": 0.04312716555167547
+            },
+            {
+              "element": 2636,
+              "indicator": 0.03650029225732143
+            },
+            {
+              "element": 2553,
+              "indicator": 0.03602357165892452
+            },
+            {
+              "element": 1774,
+              "indicator": 0.03513853179274905
+            }
+          ]
+        }
+      },
+      "accuracy": {
+        "status": "needs_refinement",
+        "reason": "relative ZZ recovery indicator versus configured target",
+        "target": 0.02,
+        "relative_indicator": 0.1047873769605787,
+        "estimator": "ZZ_gradient_energy",
+        "scope": "spatial_indicator_only_not_true_RMS_or_physics_acceptance",
+        "temporal_status": "not_applicable",
+        "sample_count": 1,
+        "worst_time": null
+      },
+      "reference_error": {
+        "max_error_K": 0.030590458729847114,
+        "rms_error_K": 0.00900717815532444,
+        "reference_max_rise_K": 61.97758095515887,
+        "max_rise_fraction": 0.0004935729703935926,
+        "solid_samples": 926,
+        "void_samples": 1315
+      },
+      "heat_audit": {
+        "case": 110,
+        "ndofs": 6915,
+        "elements": 3351,
+        "converged": true,
+        "iterations": -1,
+        "input_W": 30.00000000000005,
+        "convection_W": 29.999999999999364,
+        "relative_heat_imbalance": 2.2855791333616557e-14,
+        "T_min_C": 84.13666649463835,
+        "T_max_C": 87.01850709432803,
+        "region_volumes_m3": [
+          1.8079999999999922e-05
+        ],
+        "boundary_areas_m2": [
+          0.0019999999999999983,
+          0.000452000000000001,
+          0.0001599999999999999,
+          0.000452000000000001,
+          0.0001599999999999999,
+          0.00872000000000022
+        ]
+      },
+      "pvd_check": {
+        "ascii_arrays": 6,
+        "temperature_points": 33510,
+        "checked_points": 37,
+        "max_GF_difference_K": 4.722293870429439e-05
+      },
+      "pvd": "iterations/solve_01/case111/case111.pvd",
+      "audit_directory": "iterations/solve_01/audit_h43mswg3"
+    },
+    {
+      "iteration": 2,
+      "order": 3,
+      "refine": 0,
+      "seconds": 2.4062711249571294,
+      "diag": {
+        "converged": true,
+        "iterations": 1075,
+        "final_residual": 9.62567e-12,
+        "ndofs": 20530,
+        "num_elements": 3351,
+        "num_materials": 1,
+        "num_bdr_attr": 6,
+        "nonfinite_nodes": 0,
+        "T_min": 84.1289,
+        "T_max": 87.0375,
+        "T_mean": 85.5554,
+        "zz": {
+          "status": "ok",
+          "estimator": "ZZ_gradient_energy",
+          "interface_averaging": "within_material_attribute",
+          "error_estimate": 0.3797171150781387,
+          "energy_norm": 5.904323948727868,
+          "hotspots": [
+            {
+              "element": 1929,
+              "indicator": 0.028245955874846598
+            },
+            {
+              "element": 2553,
+              "indicator": 0.02515756089838937
+            },
+            {
+              "element": 2636,
+              "indicator": 0.024889265339869893
+            },
+            {
+              "element": 2459,
+              "indicator": 0.024621642484788875
+            },
+            {
+              "element": 2146,
+              "indicator": 0.0244340844119017
+            }
+          ]
+        }
+      },
+      "accuracy": {
+        "status": "needs_refinement",
+        "reason": "relative ZZ recovery indicator versus configured target",
+        "target": 0.02,
+        "relative_indicator": 0.06431170077650494,
+        "estimator": "ZZ_gradient_energy",
+        "scope": "spatial_indicator_only_not_true_RMS_or_physics_acceptance",
+        "temporal_status": "not_applicable",
+        "sample_count": 1,
+        "worst_time": null
+      },
+      "reference_error": {
+        "max_error_K": 0.015664958787766636,
+        "rms_error_K": 0.0031803649782803146,
+        "reference_max_rise_K": 61.97758095515887,
+        "max_rise_fraction": 0.0002527520201070823,
+        "solid_samples": 926,
+        "void_samples": 1315
+      },
+      "heat_audit": {
+        "case": 110,
+        "ndofs": 20530,
+        "elements": 3351,
+        "converged": true,
+        "iterations": -1,
+        "input_W": 29.999999999999975,
+        "convection_W": 30.000000000020982,
+        "relative_heat_imbalance": 7.002398660915787e-13,
+        "T_min_C": 84.12889036837122,
+        "T_max_C": 87.0375465502945,
+        "region_volumes_m3": [
+          1.8079999999999922e-05
+        ],
+        "boundary_areas_m2": [
+          0.0019999999999999983,
+          0.000452000000000001,
+          0.0001599999999999999,
+          0.000452000000000001,
+          0.0001599999999999999,
+          0.00872000000000022
+        ]
+      },
+      "pvd_check": {
+        "ascii_arrays": 6,
+        "temperature_points": 67020,
+        "checked_points": 37,
+        "max_GF_difference_K": 4.6790076353886434e-05
+      },
+      "pvd": "iterations/solve_02/case111/case111.pvd",
+      "audit_directory": "iterations/solve_02/audit_dkaouqqj"
+    },
+    {
+      "iteration": 3,
+      "order": 3,
+      "refine": 1,
+      "seconds": 14.167640625033528,
+      "diag": {
+        "converged": true,
+        "iterations": 2159,
+        "final_residual": 6.92387e-12,
+        "ndofs": 142219,
+        "num_elements": 26808,
+        "num_materials": 1,
+        "num_bdr_attr": 6,
+        "nonfinite_nodes": 0,
+        "T_min": 84.1262,
+        "T_max": 87.0448,
+        "T_mean": 85.5684,
+        "zz": {
+          "status": "ok",
+          "estimator": "ZZ_gradient_energy",
+          "interface_averaging": "within_material_attribute",
+          "error_estimate": 0.23906167661583264,
+          "energy_norm": 5.915069356480824,
+          "hotspots": [
+            {
+              "element": 20425,
+              "indicator": 0.011069437239234441
+            },
+            {
+              "element": 15434,
+              "indicator": 0.011016099698809402
+            },
+            {
+              "element": 17170,
+              "indicator": 0.011008041658510898
+            },
+            {
+              "element": 20930,
+              "indicator": 0.011007196350573423
+            },
+            {
+              "element": 21090,
+              "indicator": 0.011007053508258856
+            }
+          ]
+        }
+      },
+      "accuracy": {
+        "status": "needs_refinement",
+        "reason": "relative ZZ recovery indicator versus configured target",
+        "target": 0.02,
+        "relative_indicator": 0.04041570135672299,
+        "estimator": "ZZ_gradient_energy",
+        "scope": "spatial_indicator_only_not_true_RMS_or_physics_acceptance",
+        "temporal_status": "not_applicable",
+        "sample_count": 1,
+        "worst_time": null
+      },
+      "reference_error": {
+        "max_error_K": 0.02098944262499458,
+        "rms_error_K": 0.005953177405706613,
+        "reference_max_rise_K": 61.97758095515887,
+        "max_rise_fraction": 0.0003386618564571044,
+        "solid_samples": 926,
+        "void_samples": 1315
+      },
+      "heat_audit": {
+        "case": 110,
+        "ndofs": 142219,
+        "elements": 26808,
+        "converged": true,
+        "iterations": -1,
+        "input_W": 29.999999999999943,
+        "convection_W": 29.99999999998398,
+        "relative_heat_imbalance": 5.320780852950217e-13,
+        "T_min_C": 84.1262374763559,
+        "T_max_C": 87.04476978936205,
+        "region_volumes_m3": [
+          1.8080000000000145e-05
+        ],
+        "boundary_areas_m2": [
+          0.002000000000000015,
+          0.00045200000000000345,
+          0.0001599999999999996,
+          0.00045200000000000345,
+          0.0001599999999999996,
+          0.008720000000000129
+        ]
+      },
+      "pvd_check": {
+        "ascii_arrays": 6,
+        "temperature_points": 536160,
+        "checked_points": 37,
+        "max_GF_difference_K": 4.958686548661717e-05
+      },
+      "pvd": "iterations/solve_03/case111/case111.pvd",
+      "audit_directory": "iterations/solve_03/audit_m5i_d7py"
+    },
+    {
+      "iteration": 4,
+      "order": 4,
+      "refine": 1,
+      "seconds": 108.50547462503891,
+      "diag": {
+        "converged": true,
+        "iterations": 3656,
+        "final_residual": 5.74931e-12,
+        "ndofs": 324225,
+        "num_elements": 26808,
+        "num_materials": 1,
+        "num_bdr_attr": 6,
+        "nonfinite_nodes": 0,
+        "T_min": 84.1254,
+        "T_max": 87.047,
+        "T_mean": 85.5718,
+        "zz": {
+          "status": "ok",
+          "estimator": "ZZ_gradient_energy",
+          "interface_averaging": "within_material_attribute",
+          "error_estimate": 0.18669987897899837,
+          "energy_norm": 5.918545535857347,
+          "hotspots": [
+            {
+              "element": 15434,
+              "indicator": 0.00918839150169923
+            },
+            {
+              "element": 20425,
+              "indicator": 0.008569368486813079
+            },
+            {
+              "element": 21089,
+              "indicator": 0.00854909824034459
+            },
+            {
+              "element": 20930,
+              "indicator": 0.008548761542549216
+            },
+            {
+              "element": 17170,
+              "indicator": 0.008546516976921008
+            }
+          ]
+        }
+      },
+      "accuracy": {
+        "status": "needs_refinement",
+        "reason": "relative ZZ recovery indicator versus configured target",
+        "target": 0.02,
+        "relative_indicator": 0.03154489187383661,
+        "estimator": "ZZ_gradient_energy",
+        "scope": "spatial_indicator_only_not_true_RMS_or_physics_acceptance",
+        "temporal_status": "not_applicable",
+        "sample_count": 1,
+        "worst_time": null
+      },
+      "reference_error": {
+        "max_error_K": 0.022441403848389996,
+        "rms_error_K": 0.007009676868428227,
+        "reference_max_rise_K": 61.97758095515887,
+        "max_rise_fraction": 0.00036208905708382644,
+        "solid_samples": 926,
+        "void_samples": 1315
+      },
+      "heat_audit": {
+        "case": 110,
+        "ndofs": 324225,
+        "elements": 26808,
+        "converged": true,
+        "iterations": -1,
+        "input_W": 29.999999999999975,
+        "convection_W": 29.99999999996313,
+        "relative_heat_imbalance": 1.2281731187613331e-12,
+        "T_min_C": 84.12544778372707,
+        "T_max_C": 87.04695434346408,
+        "region_volumes_m3": [
+          1.8080000000000145e-05
+        ],
+        "boundary_areas_m2": [
+          0.002000000000000015,
+          0.00045200000000000345,
+          0.0001599999999999996,
+          0.00045200000000000345,
+          0.0001599999999999996,
+          0.008720000000000129
+        ]
+      },
+      "pvd_check": {
+        "ascii_arrays": 6,
+        "temperature_points": 938280,
+        "checked_points": 37,
+        "max_GF_difference_K": 5.0287249734992656e-05
+      },
+      "pvd": "iterations/solve_04/case111/case111.pvd",
+      "audit_directory": "iterations/solve_04/audit_vg7mepok"
+    }
+  ],
+  "decisions": [
+    {
+      "changes": [
+        [
+          "numerics.fem.order",
+          2
+        ]
+      ],
+      "rationale": "ZZ 指标 0.202 远超 2% 目标而求解已收敛；底层导热场在恒定导热系数、均匀热流与对流下是光滑的，故选用候选动作升阶到二阶 H1，在相近自由度预算下对光滑解收敛更快，重算以验证指标下降。",
+      "error": null,
+      "accepted": true
+    },
+    {
+      "changes": [
+        [
+          "numerics.fem.order",
+          3
+        ]
+      ],
+      "rationale": "ZZ 指标 0.105 仍高于 2% 目标;上一步升阶(1→2)使指标近似减半,证明升阶对光滑导热场高效。从候选动作中选择继续升阶至 order=3(约 23339 dof,远低于 refine=1 的 55320 dof),重算以验证指标进一步下降。",
+      "error": null,
+      "accepted": true
+    },
+    {
+      "changes": [
+        [
+          "domain.mesh.refine",
+          1
+        ]
+      ],
+      "rationale": "升阶已从 0.202→0.105→0.064 递减但收敛变缓，剩余误差集中在片间缝隙等局部高梯度区域，故从候选中改用均匀网格加密 refine=1（约 164240 dof），这是本预算内最后一个候选动作，重算以验证 ZZ 指标能否进一步下降。",
+      "error": null,
+      "accepted": true
+    },
+    {
+      "changes": [
+        [
+          "numerics.fem.order",
+          4
+        ]
+      ],
+      "rationale": "ZZ 指标在 refine=1 + order=3 下仍为 0.0404(>2% 目标),且热点指标近似均匀(~0.011,无孤立尖锐峰),表明剩余误差来自光滑梯度场,p 型收敛最有效;从唯一候选动作中选择将全局阶次升至 order=4(约 337k dof),保持几何、材料、热流、对流条件、求解器容差与目标阈值不变,重算以验证指标进一步下降。",
+      "error": null,
+      "accepted": true
+    }
+  ],
+  "reference": {
+    "case": 110,
+    "scope": "Same physics, frozen numerical P2 reference; not analytic truth",
+    "sha256": {
+      "ref.gf": "9d6e38b08afa6e60642033ec1a36740e823b974bf0c3cc5c1fdb73f7e729d28f",
+      "ref.mesh": "e35cb4623c48716ae50f882b395e82cbc8abb0333a8e7b184318be4b0646b372"
+    }
+  },
+  "additional_validation": {
+    "case111_reference_cpp_compiled_and_audited": true,
+    "shifted_10K_field_rejected": true,
+    "combined_pvd_frames": 5,
+    "unit_tests_passed": 42,
+    "case109_physical_regression_passed": true,
+    "high_order_reload_regression": {
+      "3": {
+        "old_max_error": 0.5561999999999969,
+        "fixed_max_error": 1.3322676295501878e-14
+      },
+      "4": {
+        "old_max_error": 0.9442506786846661,
+        "fixed_max_error": 5.329070518200751e-15
+      }
+    }
+  },
+  "notes": [
+    "ZZ target was not met; stopping is not accuracy success.",
+    "Initial evaluator used default mesh re-marking and failed on high-order refined fields. Original results and audit logs are retained. Solver fields and LLM decisions were not changed; only offline evaluation was rerun.",
+    "Frozen case110 P2 is a numerical reference, not truth; its differences are not monotone along this adaptive trajectory."
+  ]
+}

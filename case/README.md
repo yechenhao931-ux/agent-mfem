@@ -439,3 +439,17 @@ venv/bin/python scripts/verify_electronics_cases.py
 详见 [算例说明](../docs/ELECTRONICS_CASES.md) 和
 [本地验证记录](../docs/results/electronics_cases_verification.json)。
 本轮三例均通过几何、热平衡、参考加密和采样误差验收；不包含 LLM 自主修复实验。
+
+## case111：允许检测后加密和升阶的散热器
+
+在 case110 相同物理问题上，从 lc=4 mm、P1、refine=0 起步，允许 Agent-MFEM
+根据求解后的 ZZ 指标选择均匀加密或升阶，并实际重算。原 case110 的约束保持不变。
+
+```bash
+venv/bin/python scripts/run_case111_adaptive.py
+```
+
+该命令调用已配置的 ECNU 模型；加 `--offline` 仅检查初始网格，不调用模型。
+每轮 C++、GF、网格、ASCII PVD、模型日志和独立热平衡审计保存在新的
+`out/case111_adaptive_*/`。实际触发、精度改善与最终达标分别报告。
+详见 [case111 说明](../docs/CASE111_ADAPTIVE.md)。

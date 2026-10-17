@@ -21,7 +21,7 @@ import unittest
 from pathlib import Path
 
 from agent_mfem.dsl import HeatDSL
-from agent_mfem.runner import is_built, mfem_dir, probe_dsl
+from agent_mfem.runner import compile_and_run, is_built, mfem_dir, probe_dsl
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -167,6 +167,47 @@ class TestSampleGridOffsetRule(unittest.TestCase):
 
         for dim, n in cmp_probe.items():
             self.assertEqual(n % 2, 1, f"{dim}D 默认探针数 {n} 应为奇数")
+
+
+@unittest.skipUnless(is_built(mfem_dir()), f"MFEM not built at {mfem_dir()}")
+class TestHighOrderTetReload(unittest.TestCase):
+    def test_saved_refined_tet_field_preserves_polynomial_between_nodes(self):
+        """Reload must not re-mark/permutate tetrahedra under an existing GF."""
+        from agent_mfem.probe import probe_field
+
+        with tempfile.TemporaryDirectory(prefix="test_tet_reload_") as temp:
+            work = Path(temp)
+            cpp = work / "polynomial.cpp"
+            cpp.write_text(r'''
+#include "mfem.hpp"
+#include <string>
+using namespace mfem;
+double exact(const Vector &x)
+{ return 1 + x(0) + 2*x(1)*x(1) + 3*x(2)*x(2)*x(2) + 4*x(0)*x(1); }
+int main()
+{
+   Mesh mesh=Mesh::MakeCartesian3D(2,2,2,Element::TETRAHEDRON,1,1,1);
+   mesh.UniformRefinement();
+   mesh.Save("field.mesh",17);
+   for(int p=3;p<=4;++p)
+   {
+      H1_FECollection fec(p,3); FiniteElementSpace fes(&mesh,&fec);
+      GridFunction u(&fes); FunctionCoefficient f(exact); u.ProjectCoefficient(f);
+      u.Save((std::string("p")+std::to_string(p)+".gf").c_str(),17);
+   }
+   std::cout << "===DIAG_BEGIN===\n{}\n===DIAG_END===\n";
+}
+''')
+            rep = compile_and_run(cpp)
+            self.assertTrue(rep.ok, rep.compile_log + rep.stderr)
+            points = [(x, y, z) for x in [.13, .41, .79]
+                      for y in [.17, .57, .83] for z in [.23, .61, .91]]
+            for order in [3, 4]:
+                with self.subTest(order=order):
+                    values = probe_field(work / "field.mesh", work / f"p{order}.gf", points)
+                    for (x, y, z), value in zip(points, values):
+                        self.assertIsNotNone(value)
+                        self.assertAlmostEqual(value, 1+x+2*y*y+3*z*z*z+4*x*y, places=11)
 
 
 if __name__ == "__main__":

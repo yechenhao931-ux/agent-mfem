@@ -48,7 +48,10 @@ int main(int argc, char **argv)
       args.AddOption(&order,"-o","--order","Reference finite element order.");
       args.Parse();
       if (!args.Good()) { args.PrintUsage(std::cerr); return 1; }
-      Mesh mesh(mesh_file);
+      // A saved high-order GridFunction depends on the saved element ordering.
+      // Refinement marking during reload can permute tetrahedra and corrupt it.
+      const bool reading_field=std::strlen(field_file)>0;
+      Mesh mesh(mesh_file, 0, reading_field ? 0 : 1, !reading_field);
       require(mesh.Dimension()==3,"Expected 3D mesh");
       const int nr=id==108 ? 11 : 1;
       const double power=id==109 ? 20 : 30;

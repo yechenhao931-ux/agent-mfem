@@ -56,7 +56,9 @@ int main(int argc, char *argv[])
       return 1;
    }
 
-   Mesh mesh(mesh_file);
+   // Preserve the mesh ordering paired with the serialized high-order field.
+   // Default refinement marking may permute tetrahedral vertices on reload.
+   Mesh mesh(mesh_file, 0, 0, false);
    ifstream gfs(gf_file);
    if (!gfs)
    {
