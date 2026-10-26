@@ -30,3 +30,7 @@ solution/
 !/case/case*/prompt.txt
 !/case/case*/*.geo
 !/case/case*/*.cpp
+
+# Ship the validated case113 reference pair for out-of-the-box comparisons.
+!/case/case113/ref.gf
+!/case/case113/ref.mesh

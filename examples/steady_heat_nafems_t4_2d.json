@@ -1,0 +1,19 @@
+{
+  "problem": {"type": "steady_heat"},
+  "domain": {
+    "dim": 2, "shape": "rectangle", "size": [0.6, 1.0], "origin": [0, 0],
+    "mesh": {"backend": "builtin", "element": "quad", "resolution": [32, 32]}
+  },
+  "physics": {
+    "material": {"conductivity": 52},
+    "source": {"type": "constant", "value": 0},
+    "boundary": {
+      "bottom": {"type": "dirichlet", "temperature": 100},
+      "left": {"type": "neumann", "flux": 0},
+      "right": {"type": "convection", "h": 750, "t_inf": 0},
+      "top": {"type": "convection", "h": 750, "t_inf": 0}
+    }
+  },
+  "numerics": {"fem": {"order": 1}, "solver": {"type": "cg", "preconditioner": "jacobi", "tol": 1e-8, "max_iter": 1000}},
+  "output": {"name": "case113"}
+}

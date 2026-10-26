@@ -453,3 +453,19 @@ venv/bin/python scripts/run_case111_adaptive.py
 每轮 C++、GF、网格、ASCII PVD、模型日志和独立热平衡审计保存在新的
 `out/case111_adaptive_*/`。实际触发、精度改善与最终达标分别报告。
 详见 [case111 说明](../docs/CASE111_ADAPTIVE.md)。
+
+## case113：NAFEMS T4 二维稳态导热与对流基准
+
+公开热传导基准，矩形板下边定温、左边绝热、上/右边对流。
+允许 Agent 自行选择网格和阶数并在检测后加密/升阶，不保证触发失败或修复。
+参考温度与参考场只用于离线验收，不包含在 `prompt.txt` 中。
+
+```bash
+venv/bin/python scripts/verify_case113.py
+venv/bin/python scripts/repeat_case.py case/case113 -k 5 --tol 0.03 --temperature 1.0 --accuracy-mode adaptive
+```
+
+第一条不调用 LLM，检查独立 P2 参考的加密收敛和固定 DSL 渲染结果；通过后准备
+`ref.mesh/ref.gf`。第二条调用已配置模型运行真实自然语言实验。
+点 E 的公开目标值验收、采样整场误差与在线 ZZ 是三个不同指标。
+详见 [case113 来源、运行与验收说明](../docs/CASE113_NAFEMS_T4.md)。
