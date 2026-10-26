@@ -1,0 +1,362 @@
+{
+  "case": "case114",
+  "decision_source": "offline_scripted_screening",
+  "llm_calls": 0,
+  "policy": {
+    "relative_residual": 1e-8,
+    "absolute_residual": 1e-10,
+    "max_repairs": 4,
+    "max_iterations": 10000,
+    "solve_timeout": 120
+  },
+  "reference_refinement": {
+    "relative_max": 0.0011010084860831764,
+    "max_K": 0.08674636377566713,
+    "rms_K": 0.004209875793110531,
+    "span_K": 78.78809734179816,
+    "limit": 0.005,
+    "passed": true
+  },
+  "references": {
+    "reference": {
+      "converged": true,
+      "ndofs": 25921,
+      "iterations": 848,
+      "relative_residual": 1.7032237627545493e-10
+    },
+    "reference_fine": {
+      "converged": true,
+      "ndofs": 103041,
+      "iterations": 1695,
+      "relative_residual": 3.35419900342207e-10
+    }
+  },
+  "rounds": [
+    {
+      "name": "initial",
+      "solver": {
+        "type": "cg",
+        "preconditioner": "jacobi",
+        "tol": 1e-8,
+        "max_iter": 1000
+      },
+      "evidence": {
+        "E_solver": {
+          "config": {
+            "type": "cg",
+            "preconditioner": "jacobi",
+            "tol": 1e-8,
+            "max_iter": 1000
+          },
+          "reported_converged": false,
+          "iterations": 1000,
+          "initial_internal_norm": 136.59801136245548,
+          "final_internal_norm": 0.15737261746610842
+        },
+        "E_residual": {
+          "available": true,
+          "l2": 1.9935641825255552,
+          "rhs_l2": 64.75986518612872,
+          "relative": 0.03078394584046429,
+          "passed": false,
+          "norm": "l2_unpreconditioned_eliminated_system",
+          "relative_limit": 1e-8,
+          "zero_rhs_absolute_limit": 1e-10
+        },
+        "E_field": {
+          "finite": true,
+          "basic_physical_check": {
+            "ok": false,
+            "failures": [
+              "not_converged (iters=1000, res=0.15737261746610842)"
+            ],
+            "expected_bounds": [
+              20,
+              100
+            ]
+          },
+          "T_min": 20,
+          "T_max": 100,
+          "T_mean": 58.132078378559285
+        },
+        "E_discretization": {
+          "dofs": 61246,
+          "elements": 121582,
+          "essential_tdofs": 456,
+          "order": 1,
+          "spatial_error": "not_assessed",
+          "mesh_quality": "not_assessed"
+        },
+        "E_execution": {
+          "ok": true,
+          "phase": "done",
+          "returncode": 0,
+          "timed_out": false
+        },
+        "algebraic_acceptance": false
+      },
+      "problem_preserved": true,
+      "field_error": {
+        "relative_max": 0.05250393579628423,
+        "max_K": 4.136685204345163,
+        "rms_K": 1.5326303836138273,
+        "span_K": 78.78809734179816,
+        "limit": 0.005,
+        "passed": false
+      },
+      "paraview": {
+        "passed": true,
+        "checked_points": 37,
+        "max_GF_difference_K": 0.00006892153369619791,
+        "scope": "ASCII structure and finite temperatures; rounded coordinates are diagnostic only"
+      }
+    },
+    {
+      "name": "more_iterations",
+      "solver": {
+        "type": "cg",
+        "preconditioner": "jacobi",
+        "tol": 1e-8,
+        "max_iter": 5000
+      },
+      "evidence": {
+        "E_solver": {
+          "config": {
+            "type": "cg",
+            "preconditioner": "jacobi",
+            "tol": 1e-8,
+            "max_iter": 5000
+          },
+          "reported_converged": true,
+          "iterations": 2100,
+          "initial_internal_norm": 136.59801136245548,
+          "final_internal_norm": 0.000001277790441341682
+        },
+        "E_residual": {
+          "available": true,
+          "l2": 0.000015633636764846056,
+          "rhs_l2": 64.75986518612872,
+          "relative": 2.414093469761378e-7,
+          "passed": false,
+          "norm": "l2_unpreconditioned_eliminated_system",
+          "relative_limit": 1e-8,
+          "zero_rhs_absolute_limit": 1e-10
+        },
+        "E_field": {
+          "finite": true,
+          "basic_physical_check": {
+            "ok": true,
+            "failures": [],
+            "expected_bounds": [
+              20,
+              100
+            ]
+          },
+          "T_min": 20,
+          "T_max": 100,
+          "T_mean": 58.90600090178491
+        },
+        "E_discretization": {
+          "dofs": 61246,
+          "elements": 121582,
+          "essential_tdofs": 456,
+          "order": 1,
+          "spatial_error": "not_assessed",
+          "mesh_quality": "not_assessed"
+        },
+        "E_execution": {
+          "ok": true,
+          "phase": "done",
+          "returncode": 0,
+          "timed_out": false
+        },
+        "algebraic_acceptance": false
+      },
+      "problem_preserved": true,
+      "field_error": {
+        "relative_max": 0.0016519242637795895,
+        "max_K": 0.13015196969594456,
+        "rms_K": 0.008928258917713474,
+        "span_K": 78.78809734179816,
+        "limit": 0.005,
+        "passed": true
+      },
+      "paraview": {
+        "passed": true,
+        "checked_points": 37,
+        "max_GF_difference_K": 0.00008127200207397323,
+        "scope": "ASCII structure and finite temperatures; rounded coordinates are diagnostic only"
+      }
+    },
+    {
+      "name": "gmres",
+      "solver": {
+        "type": "gmres",
+        "preconditioner": "jacobi",
+        "tol": 1e-8,
+        "max_iter": 5000
+      },
+      "evidence": {
+        "E_solver": {
+          "config": {
+            "type": "gmres",
+            "preconditioner": "jacobi",
+            "tol": 1e-8,
+            "max_iter": 5000
+          },
+          "reported_converged": false,
+          "iterations": 5000,
+          "initial_internal_norm": 512.1566272050013,
+          "final_internal_norm": 0.00023939309312433319
+        },
+        "E_residual": {
+          "available": true,
+          "l2": 0.18869177255976854,
+          "rhs_l2": 64.75986518612872,
+          "relative": 0.0029137147215708764,
+          "passed": false,
+          "norm": "l2_unpreconditioned_eliminated_system",
+          "relative_limit": 1e-8,
+          "zero_rhs_absolute_limit": 1e-10
+        },
+        "E_field": {
+          "finite": true,
+          "basic_physical_check": {
+            "ok": false,
+            "failures": [
+              "not_converged (iters=5000, res=0.00023939309312433319)",
+              "out_of_bounds T=[0.00015630388426238765, 100] expected~[20.0, 100.0]"
+            ],
+            "expected_bounds": [
+              20,
+              100
+            ]
+          },
+          "T_min": 0.00015630388426238765,
+          "T_max": 100,
+          "T_mean": 10.69565616898154
+        },
+        "E_discretization": {
+          "dofs": 61246,
+          "elements": 121582,
+          "essential_tdofs": 456,
+          "order": 1,
+          "spatial_error": "not_assessed",
+          "mesh_quality": "not_assessed"
+        },
+        "E_execution": {
+          "ok": true,
+          "phase": "done",
+          "returncode": 0,
+          "timed_out": false
+        },
+        "algebraic_acceptance": false
+      },
+      "problem_preserved": true,
+      "field_error": {
+        "relative_max": 1.0075990937394868,
+        "max_K": 79.38681547905429,
+        "rms_K": 52.734845231719255,
+        "span_K": 78.78809734179816,
+        "limit": 0.005,
+        "passed": false
+      },
+      "paraview": {
+        "passed": true,
+        "checked_points": 37,
+        "max_GF_difference_K": 0.00012690575740492704,
+        "scope": "ASCII structure and finite temperatures; rounded coordinates are diagnostic only"
+      }
+    },
+    {
+      "name": "tight_cg",
+      "solver": {
+        "type": "cg",
+        "preconditioner": "jacobi",
+        "tol": 1e-10,
+        "max_iter": 5000
+      },
+      "evidence": {
+        "E_solver": {
+          "config": {
+            "type": "cg",
+            "preconditioner": "jacobi",
+            "tol": 1e-10,
+            "max_iter": 5000
+          },
+          "reported_converged": true,
+          "iterations": 2376,
+          "initial_internal_norm": 136.59801136245548,
+          "final_internal_norm": 1.2511301519778817e-8
+        },
+        "E_residual": {
+          "available": true,
+          "l2": 1.6589284038919247e-7,
+          "rhs_l2": 64.75986518612872,
+          "relative": 2.5616612992073674e-9,
+          "passed": true,
+          "norm": "l2_unpreconditioned_eliminated_system",
+          "relative_limit": 1e-8,
+          "zero_rhs_absolute_limit": 1e-10
+        },
+        "E_field": {
+          "finite": true,
+          "basic_physical_check": {
+            "ok": true,
+            "failures": [],
+            "expected_bounds": [
+              20,
+              100
+            ]
+          },
+          "T_min": 20,
+          "T_max": 100,
+          "T_mean": 58.9060049197471
+        },
+        "E_discretization": {
+          "dofs": 61246,
+          "elements": 121582,
+          "essential_tdofs": 456,
+          "order": 1,
+          "spatial_error": "not_assessed",
+          "mesh_quality": "not_assessed"
+        },
+        "E_execution": {
+          "ok": true,
+          "phase": "done",
+          "returncode": 0,
+          "timed_out": false
+        },
+        "algebraic_acceptance": true
+      },
+      "problem_preserved": true,
+      "field_error": {
+        "relative_max": 0.0016520965620188354,
+        "max_K": 0.13016554474639008,
+        "rms_K": 0.008927191271186833,
+        "span_K": 78.78809734179816,
+        "limit": 0.005,
+        "passed": true
+      },
+      "paraview": {
+        "passed": true,
+        "checked_points": 37,
+        "max_GF_difference_K": 0.00009369436348549698,
+        "scope": "ASCII structure and finite temperatures; rounded coordinates are diagnostic only"
+      }
+    }
+  ],
+  "checks": {
+    "reference_refinement": true,
+    "initial_nonconvergence": true,
+    "internal_convergence_not_acceptance": true,
+    "gmres_not_accepted": true,
+    "final_algebraic_acceptance": true,
+    "final_field_accuracy": true,
+    "fixed_non_solver_model": true
+  },
+  "passed": true,
+  "artifacts": "out/case114_zhxxvfpb",
+  "date": "2026-10-27",
+  "note": "Offline scripted configurations, not autonomous LLM repairs. Reference and field thresholds are sampled engineering checks, not certified bounds."
+}

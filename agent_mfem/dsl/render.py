@@ -611,6 +611,15 @@ def _render_steady(
     b.add(f"   solver.SetMaxIter({dsl.numerics.solver.max_iter});", field="numerics.solver.max_iter")
     b.add("   solver.SetPrintLevel(1);", "   solver.Mult(B, X);")
     b.blank()
+    b.add(
+        "   // Independently recompute the unpreconditioned algebraic residual.",
+        "   // Solver-internal norms can change when the preconditioner changes.",
+        "   Vector true_residual(B.Size());",
+        "   A.Mult(X, true_residual);",
+        "   true_residual -= B;",
+        "   const double true_residual_l2 = true_residual.Norml2();",
+        "   const double rhs_l2 = B.Norml2();",
+    )
     b.add("   a.RecoverFEMSolution(X, b, T);")
     b.blank()
 
@@ -627,10 +636,16 @@ def _render_steady(
     b.add("   // ---------- Diagnostics (machine-readable JSON for the agent) ----------")
     b.add(
         '   cout << "===DIAG_BEGIN===" << endl;',
+        '   cout.precision(17);',
         '   cout << "{"',
         '        << "\\"converged\\": "      << (solver.GetConverged() ? "true" : "false")',
         '        << ", \\"iterations\\": "    << solver.GetNumIterations()',
         '        << ", \\"final_residual\\": " << solver.GetFinalNorm()',
+        '        << ", \\"initial_residual\\": " << solver.GetInitialNorm()',
+        '        << ", \\"true_residual_l2\\": " << true_residual_l2',
+        '        << ", \\"rhs_l2\\": " << rhs_l2',
+        '        << ", \\"residual_norm\\": \\"l2_unpreconditioned_eliminated_system\\""',
+        '        << ", \\"essential_tdofs\\": " << ess_tdof_list.Size()',
         '        << ", \\"ndofs\\": "         << fespace.GetTrueVSize()',
         '        << ", \\"num_elements\\": "  << mesh.GetNE()',
         '        << ", \\"num_materials\\": " << mesh.attributes.Max()',

@@ -469,3 +469,18 @@ venv/bin/python scripts/repeat_case.py case/case113 -k 5 --tol 0.03 --temperatur
 `ref.mesh/ref.gf`。第二条调用已配置模型运行真实自然语言实验。
 点 E 的公开目标值验收、采样整场误差与在线 ZZ 是三个不同指标。
 详见 [case113 来源、运行与验收说明](../docs/CASE113_NAFEMS_T4.md)。
+
+## case114：高对比材料的求解器修复与独立残差验收
+
+二维低导热基体内有九个高导热嵌件，使用默认CG/Jacobi预算起步，固定物理和网格。
+用于检查运行不收敛、内部收敛但独立残差未达标，以及不同求解设置的效果。
+
+```bash
+venv/bin/python scripts/verify_case114.py
+venv/bin/python scripts/verify_case114.py --llm
+venv/bin/python scripts/repeat_case.py case/case114 -k 5 --tol 0.005 --probe 81 --temperature 1.0 --llm-result-review --review-max-repairs 4 --review-residual-tol 1e-8 --accuracy-mode report
+```
+
+第一条零API验证独立Q2参考及四个固定配置；第二条让LLM自行决定求解器补丁；
+第三条执行完整自然语言实验。离线多次失败不等于LLM自主走过同样路径。
+现有审阅器遇到残差恶化会停止，详见 [case114说明](../docs/CASE114_HIGH_CONTRAST_REPAIR.md)。

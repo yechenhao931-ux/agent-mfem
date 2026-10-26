@@ -1,0 +1,24 @@
+{
+  "problem": {"type": "steady_heat"},
+  "domain": {"dim": 2, "shape": "rectangle", "size": [0.1, 0.1],
+    "mesh": {"backend": "gmsh", "element": "tri", "resolution": [224, 224], "refine": 0}},
+  "physics": {
+    "regions": [
+      {"name": "matrix", "conductivity": 0.02, "source": 0},
+      {"name": "insert_0_0", "box": [0.015, 0.015, 0.03, 0.03], "conductivity": 400, "source": 0},
+      {"name": "insert_0_1", "box": [0.015, 0.045, 0.03, 0.06], "conductivity": 400, "source": 0},
+      {"name": "insert_0_2", "box": [0.015, 0.075, 0.03, 0.09], "conductivity": 400, "source": 0},
+      {"name": "insert_1_0", "box": [0.045, 0.015, 0.06, 0.03], "conductivity": 400, "source": 0},
+      {"name": "insert_1_1", "box": [0.045, 0.045, 0.06, 0.06], "conductivity": 400, "source": 0},
+      {"name": "insert_1_2", "box": [0.045, 0.075, 0.06, 0.09], "conductivity": 400, "source": 0},
+      {"name": "insert_2_0", "box": [0.075, 0.015, 0.09, 0.03], "conductivity": 400, "source": 0},
+      {"name": "insert_2_1", "box": [0.075, 0.045, 0.09, 0.06], "conductivity": 400, "source": 0},
+      {"name": "insert_2_2", "box": [0.075, 0.075, 0.09, 0.09], "conductivity": 400, "source": 0}
+    ],
+    "boundary": {"left": {"type": "dirichlet", "temperature": 100},
+      "right": {"type": "dirichlet", "temperature": 20},
+      "top": {"type": "neumann", "flux": 0}, "bottom": {"type": "neumann", "flux": 0}}
+  },
+  "numerics": {"fem": {"order": 1}, "solver": {"type": "cg", "preconditioner": "jacobi", "max_iter": 1000, "tol": 1e-8}},
+  "output": {"name": "case114"}
+}

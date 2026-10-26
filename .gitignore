@@ -34,3 +34,7 @@ solution/
 # Ship the validated case113 reference pair for out-of-the-box comparisons.
 !/case/case113/ref.gf
 !/case/case113/ref.mesh
+
+# Case114: independent, refinement-checked reference field and its mesh.
+!/case/case114/ref.gf
+!/case/case114/ref.mesh
