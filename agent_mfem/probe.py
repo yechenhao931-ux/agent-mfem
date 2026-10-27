@@ -53,7 +53,7 @@ def _ensure_built() -> Path:
 
 
 def probe_field(
-    mesh: str | Path, gf: str | Path, points: Sequence[Sequence[float]]
+    mesh: str | Path, gf: str | Path, points: Sequence[Sequence[float]], *, timeout: float | None = None
 ) -> list[float | None]:
     """Temperatures at `points`, or None where a point lies outside the mesh.
 
@@ -68,7 +68,7 @@ def probe_field(
 
     proc = subprocess.run(
         [str(binary), "-m", str(mesh), "-g", str(gf)],
-        input=payload, capture_output=True, text=True,
+        input=payload, capture_output=True, text=True, timeout=timeout,
     )
     if proc.returncode != 0:
         raise RuntimeError(f"probe_field failed:\n{proc.stderr}")

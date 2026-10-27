@@ -81,20 +81,31 @@ GMRES失败场的残差较小但温度误差更大，也说明不应只凭相对
 不一定先经历上述三次运行失败。现有D级规则倾向增加粗方向分辨率，
 而此例演示的是减少不必要的厚度分层。
 
-当前`not_converged`修复白名单只允许求解器参数，`result_review`也锁定网格，
-尚不能让LLM自主完成最后一步；本次仅制作算例，没有修改生产修复权限。
-本脚本因此没有`--llm`选项，不会静默把脚本路径标为自主修复。
-可测试现有自然语言流程：
+普通`not_converged`修复白名单仍只允许求解器参数。
+可选`result_review`现在允许内置quad/hex网格数量调整，但必须额外通过双网格验证。
+原`verify_case115.py`仍是固定离线对照；新增独立入口：
+
+```bash
+venv/bin/python scripts/run_case115_mesh_review.py        # 固定决策、真实MFEM、零API
+venv/bin/python scripts/run_case115_mesh_review.py --llm  # 模型自行选择补丁
+```
+
+新入口从固定初始DSL开始，记录SANITY硬错误但不执行前置SANITY修复。
+LLM不可见参考场和固定动作序列。完整自然语言流程则仍执行前置SANITY：
 
 ```bash
 venv/bin/python scripts/repeat_case.py case/case115 \
-  -k 5 --tol 0.005 --probe 81 --temperature 1.0 --accuracy-mode report
+  -k 5 --tol 0.005 --probe 81 --temperature 1.0 --accuracy-mode report \
+  --llm-result-review --review-allow-mesh --review-max-repairs 4 \
+  --review-max-iterations 5000 --review-spatial-delta 0.1
 ```
 
-该命令只测试当前能力，不保证完整恢复；`repeat_case --tol`使用采样参考量程，
-与离线脚本固定80 K归一化不同。默认repeat流程也不等价于本脚本的独立残差验收。
-如使用当前工作区的`--llm-result-review`，仍只有求解器修改权限，不能因此声称支持网格修复。
-后续若开放网格修改，应保持物理不变、设资源预算，并独立验收温度场和保存失败历史。
+该命令不保证模型恢复成功或经过固定轮数。`repeat_case --tol`使用采样参考量程，
+与离线脚本固定80 K归一化不同；双网格差异限值则独立以K定义。
+每次验证把各方向单元数翻倍，保持原求解器、容差及迭代预算，不允许未收敛的验证场参与比较。
+新实测中400×1本身收敛，但800×2验证求解未收敛，因此不能接受；
+200×1与400×2均通过，采样最大温差0.0014305 K，对隐藏细参考最大误差0.0085619 K。
+这属于采样网格一致性与离线参考验证，不是数学误差上界，详见 [网格修复说明](MESH_REVIEW.md)。
 
 ## 本地验证记录
 

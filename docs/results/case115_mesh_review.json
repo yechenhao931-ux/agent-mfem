@@ -1,0 +1,679 @@
+{
+  "status": "accepted",
+  "reason": "spatial_and_algebraic_contract_passed",
+  "repairs": 4,
+  "review_calls": 5,
+  "spatial_checks": 2,
+  "rollbacks": 2,
+  "decision_source": "explicit_baseline",
+  "posthoc_reference": {
+    "max_error_K": 0.0085618944056165,
+    "limit_K": 0.4,
+    "passed": true,
+    "visible_to_reviewer": false
+  },
+  "source": "out/case115_mesh_review_wbtd_8c5/result.json",
+  "llm_api_calls": 0,
+  "rounds": [
+    {
+      "index": 0,
+      "solver": {
+        "type": "cg",
+        "preconditioner": "jacobi",
+        "tol": 1e-08,
+        "max_iter": 1000
+      },
+      "mesh_resolution": [
+        400,
+        8
+      ],
+      "outcome": "candidate_invalid",
+      "rollback_to": null,
+      "problem_preserved": true,
+      "evidence": {
+        "E_solver": {
+          "config": {
+            "type": "cg",
+            "preconditioner": "jacobi",
+            "tol": 1e-08,
+            "max_iter": 1000
+          },
+          "reported_converged": false,
+          "iterations": 1000,
+          "iteration_limit_reached": true,
+          "initial_internal_norm": 1.2490239304519313,
+          "final_internal_norm": 0.9834339775986031
+        },
+        "E_residual": {
+          "available": true,
+          "l2": 214.86383905175504,
+          "rhs_l2": 7447780.900629748,
+          "relative": 2.8849377004845458e-05,
+          "passed": false,
+          "norm": "l2_unpreconditioned_eliminated_system",
+          "relative_limit": 1e-08,
+          "zero_rhs_absolute_limit": 1e-10
+        },
+        "E_field": {
+          "finite": true,
+          "basic_physical_check": {
+            "ok": false,
+            "failures": [
+              "not_converged (iters=1000, res=0.9834339775986031)",
+              "out_of_bounds T=[0.7523725164216892, 100] expected~[20.0, 100.0]"
+            ],
+            "expected_bounds": [
+              20.0,
+              100.0
+            ]
+          },
+          "T_min": 0.7523725164216892,
+          "T_max": 100,
+          "T_mean": 4.904089943298883
+        },
+        "E_discretization": {
+          "backend": "builtin",
+          "element": "quad",
+          "domain_size_m": [
+            0.1,
+            1e-05
+          ],
+          "resolution": [
+            400,
+            8
+          ],
+          "refine": 0,
+          "nominal_cell_sizes_m": [
+            0.00025,
+            1.25e-06
+          ],
+          "nominal_aspect_ratio": 200.0,
+          "spacing_basis": "cartesian",
+          "actual_element_quality": "not_measured",
+          "condition_number": "not_measured",
+          "dofs": 3609,
+          "elements": 3200,
+          "essential_tdofs": 18,
+          "order": 1,
+          "spatial_error": "not_assessed",
+          "mesh_quality": "not_assessed"
+        },
+        "E_execution": {
+          "ok": true,
+          "phase": "done",
+          "returncode": 0,
+          "timed_out": false,
+          "stderr_tail": ""
+        },
+        "algebraic_acceptance": false,
+        "E_spatial": {
+          "status": "not_run",
+          "passed": false,
+          "reason": "candidate_not_algebraically_accepted"
+        },
+        "review_acceptance": false
+      }
+    },
+    {
+      "index": 1,
+      "solver": {
+        "type": "cg",
+        "preconditioner": "jacobi",
+        "tol": 1e-08,
+        "max_iter": 5000
+      },
+      "mesh_resolution": [
+        400,
+        8
+      ],
+      "outcome": "candidate_invalid",
+      "rollback_to": 0,
+      "problem_preserved": true,
+      "evidence": {
+        "E_solver": {
+          "config": {
+            "type": "cg",
+            "preconditioner": "jacobi",
+            "tol": 1e-08,
+            "max_iter": 5000
+          },
+          "reported_converged": false,
+          "iterations": 5000,
+          "iteration_limit_reached": true,
+          "initial_internal_norm": 1.2490239304519313,
+          "final_internal_norm": 0.11062217485089808
+        },
+        "E_residual": {
+          "available": true,
+          "l2": 24.100000446452093,
+          "rhs_l2": 7447780.900629748,
+          "relative": 3.2358632414138706e-06,
+          "passed": false,
+          "norm": "l2_unpreconditioned_eliminated_system",
+          "relative_limit": 1e-08,
+          "zero_rhs_absolute_limit": 1e-10
+        },
+        "E_field": {
+          "finite": true,
+          "basic_physical_check": {
+            "ok": false,
+            "failures": [
+              "not_converged (iters=5000, res=0.11062217485089808)",
+              "out_of_bounds T=[12.848933008184467, 100] expected~[20.0, 100.0]"
+            ],
+            "expected_bounds": [
+              20.0,
+              100.0
+            ]
+          },
+          "T_min": 12.848933008184467,
+          "T_max": 100,
+          "T_mean": 26.165406888493894
+        },
+        "E_discretization": {
+          "backend": "builtin",
+          "element": "quad",
+          "domain_size_m": [
+            0.1,
+            1e-05
+          ],
+          "resolution": [
+            400,
+            8
+          ],
+          "refine": 0,
+          "nominal_cell_sizes_m": [
+            0.00025,
+            1.25e-06
+          ],
+          "nominal_aspect_ratio": 200.0,
+          "spacing_basis": "cartesian",
+          "actual_element_quality": "not_measured",
+          "condition_number": "not_measured",
+          "dofs": 3609,
+          "elements": 3200,
+          "essential_tdofs": 18,
+          "order": 1,
+          "spatial_error": "not_assessed",
+          "mesh_quality": "not_assessed"
+        },
+        "E_execution": {
+          "ok": true,
+          "phase": "done",
+          "returncode": 0,
+          "timed_out": false,
+          "stderr_tail": ""
+        },
+        "algebraic_acceptance": false,
+        "E_spatial": {
+          "status": "not_run",
+          "passed": false,
+          "reason": "candidate_not_algebraically_accepted"
+        },
+        "review_acceptance": false
+      }
+    },
+    {
+      "index": 2,
+      "solver": {
+        "type": "gmres",
+        "preconditioner": "jacobi",
+        "tol": 1e-08,
+        "max_iter": 5000
+      },
+      "mesh_resolution": [
+        400,
+        8
+      ],
+      "outcome": "candidate_invalid",
+      "rollback_to": 0,
+      "problem_preserved": true,
+      "evidence": {
+        "E_solver": {
+          "config": {
+            "type": "gmres",
+            "preconditioner": "jacobi",
+            "tol": 1e-08,
+            "max_iter": 5000
+          },
+          "reported_converged": false,
+          "iterations": 5000,
+          "iteration_limit_reached": true,
+          "initial_internal_norm": 0.005736579651400863,
+          "final_internal_norm": 9.323764051083239e-05
+        },
+        "E_residual": {
+          "available": true,
+          "l2": 4.741633949614409,
+          "rhs_l2": 7447780.900629748,
+          "relative": 6.366505691935003e-07,
+          "passed": false,
+          "norm": "l2_unpreconditioned_eliminated_system",
+          "relative_limit": 1e-08,
+          "zero_rhs_absolute_limit": 1e-10
+        },
+        "E_field": {
+          "finite": true,
+          "basic_physical_check": {
+            "ok": false,
+            "failures": [
+              "not_converged (iters=5000, res=9.323764051083239e-05)",
+              "out_of_bounds T=[0.31546535445079216, 100] expected~[20.0, 100.0]"
+            ],
+            "expected_bounds": [
+              20.0,
+              100.0
+            ]
+          },
+          "T_min": 0.31546535445079216,
+          "T_max": 100,
+          "T_mean": 2.857541767322836
+        },
+        "E_discretization": {
+          "backend": "builtin",
+          "element": "quad",
+          "domain_size_m": [
+            0.1,
+            1e-05
+          ],
+          "resolution": [
+            400,
+            8
+          ],
+          "refine": 0,
+          "nominal_cell_sizes_m": [
+            0.00025,
+            1.25e-06
+          ],
+          "nominal_aspect_ratio": 200.0,
+          "spacing_basis": "cartesian",
+          "actual_element_quality": "not_measured",
+          "condition_number": "not_measured",
+          "dofs": 3609,
+          "elements": 3200,
+          "essential_tdofs": 18,
+          "order": 1,
+          "spatial_error": "not_assessed",
+          "mesh_quality": "not_assessed"
+        },
+        "E_execution": {
+          "ok": true,
+          "phase": "done",
+          "returncode": 0,
+          "timed_out": false,
+          "stderr_tail": ""
+        },
+        "algebraic_acceptance": false,
+        "E_spatial": {
+          "status": "not_run",
+          "passed": false,
+          "reason": "candidate_not_algebraically_accepted"
+        },
+        "review_acceptance": false
+      }
+    },
+    {
+      "index": 3,
+      "solver": {
+        "type": "cg",
+        "preconditioner": "jacobi",
+        "tol": 1e-08,
+        "max_iter": 5000
+      },
+      "mesh_resolution": [
+        400,
+        1
+      ],
+      "outcome": "improved",
+      "rollback_to": null,
+      "problem_preserved": true,
+      "evidence": {
+        "E_solver": {
+          "config": {
+            "type": "cg",
+            "preconditioner": "jacobi",
+            "tol": 1e-08,
+            "max_iter": 5000
+          },
+          "reported_converged": true,
+          "iterations": 2487,
+          "iteration_limit_reached": false,
+          "initial_internal_norm": 9.984226446002012,
+          "final_internal_norm": 6.236359700517212e-08
+        },
+        "E_residual": {
+          "available": true,
+          "l2": 3.6036788163549497e-06,
+          "rhs_l2": 240755.42844809056,
+          "relative": 1.4968214173131058e-11,
+          "passed": true,
+          "norm": "l2_unpreconditioned_eliminated_system",
+          "relative_limit": 1e-08,
+          "zero_rhs_absolute_limit": 1e-10
+        },
+        "E_field": {
+          "finite": true,
+          "basic_physical_check": {
+            "ok": true,
+            "failures": [],
+            "expected_bounds": [
+              20.0,
+              100.0
+            ]
+          },
+          "T_min": 20,
+          "T_max": 100,
+          "T_mean": 31.366240683725593
+        },
+        "E_discretization": {
+          "backend": "builtin",
+          "element": "quad",
+          "domain_size_m": [
+            0.1,
+            1e-05
+          ],
+          "resolution": [
+            400,
+            1
+          ],
+          "refine": 0,
+          "nominal_cell_sizes_m": [
+            0.00025,
+            1e-05
+          ],
+          "nominal_aspect_ratio": 25.0,
+          "spacing_basis": "cartesian",
+          "actual_element_quality": "not_measured",
+          "condition_number": "not_measured",
+          "dofs": 802,
+          "elements": 400,
+          "essential_tdofs": 4,
+          "order": 1,
+          "spatial_error": "not_assessed",
+          "mesh_quality": "not_assessed"
+        },
+        "E_execution": {
+          "ok": true,
+          "phase": "done",
+          "returncode": 0,
+          "timed_out": false,
+          "stderr_tail": ""
+        },
+        "algebraic_acceptance": true,
+        "E_spatial": {
+          "status": "unavailable",
+          "passed": false,
+          "limit_K": 0.1,
+          "method": "all_axis_two_grid_sampled_difference",
+          "samples_per_axis": 33,
+          "scope": "sampled_mesh_consistency_not_true_error_bound",
+          "resolution": [
+            800,
+            2
+          ],
+          "algebraic": {
+            "E_solver": {
+              "config": {
+                "type": "cg",
+                "preconditioner": "jacobi",
+                "tol": 1e-08,
+                "max_iter": 5000
+              },
+              "reported_converged": false,
+              "iterations": 5000,
+              "iteration_limit_reached": true,
+              "initial_internal_norm": 14.11960183796366,
+              "final_internal_norm": 0.0033003383918470256
+            },
+            "E_residual": {
+              "available": true,
+              "l2": 0.22532605295006475,
+              "rhs_l2": 417000.5474913084,
+              "relative": 5.40349537442181e-07,
+              "passed": false,
+              "norm": "l2_unpreconditioned_eliminated_system",
+              "relative_limit": 1e-08,
+              "zero_rhs_absolute_limit": 1e-10
+            },
+            "E_field": {
+              "finite": true,
+              "basic_physical_check": {
+                "ok": false,
+                "failures": [
+                  "not_converged (iters=5000, res=0.0033003383918470256)"
+                ],
+                "expected_bounds": [
+                  20.0,
+                  100.0
+                ]
+              },
+              "T_min": 19.924703173682587,
+              "T_max": 100,
+              "T_mean": 31.282339078273598
+            },
+            "E_discretization": {
+              "backend": "builtin",
+              "element": "quad",
+              "domain_size_m": [
+                0.1,
+                1e-05
+              ],
+              "resolution": [
+                800,
+                2
+              ],
+              "refine": 0,
+              "nominal_cell_sizes_m": [
+                0.000125,
+                5e-06
+              ],
+              "nominal_aspect_ratio": 25.0,
+              "spacing_basis": "cartesian",
+              "actual_element_quality": "not_measured",
+              "condition_number": "not_measured",
+              "dofs": 2403,
+              "elements": 1600,
+              "essential_tdofs": 6,
+              "order": 1,
+              "spatial_error": "not_assessed",
+              "mesh_quality": "not_assessed"
+            },
+            "E_execution": {
+              "ok": true,
+              "phase": "done",
+              "returncode": 0,
+              "timed_out": false,
+              "stderr_tail": ""
+            },
+            "algebraic_acceptance": false
+          },
+          "reason": "verification_solve_failed_algebraic_contract",
+          "seconds": 1.273539167130366
+        },
+        "review_acceptance": false
+      }
+    },
+    {
+      "index": 4,
+      "solver": {
+        "type": "cg",
+        "preconditioner": "jacobi",
+        "tol": 1e-08,
+        "max_iter": 5000
+      },
+      "mesh_resolution": [
+        200,
+        1
+      ],
+      "outcome": "contract_passed",
+      "rollback_to": null,
+      "problem_preserved": true,
+      "evidence": {
+        "E_solver": {
+          "config": {
+            "type": "cg",
+            "preconditioner": "jacobi",
+            "tol": 1e-08,
+            "max_iter": 5000
+          },
+          "reported_converged": true,
+          "iterations": 1392,
+          "iteration_limit_reached": false,
+          "initial_internal_norm": 3.532322542240215,
+          "final_internal_norm": 2.4314850647221043e-08
+        },
+        "E_residual": {
+          "available": true,
+          "l2": 1.9860954700725507e-06,
+          "rhs_l2": 480932.6728294618,
+          "relative": 4.1296746556805845e-12,
+          "passed": true,
+          "norm": "l2_unpreconditioned_eliminated_system",
+          "relative_limit": 1e-08,
+          "zero_rhs_absolute_limit": 1e-10
+        },
+        "E_field": {
+          "finite": true,
+          "basic_physical_check": {
+            "ok": true,
+            "failures": [],
+            "expected_bounds": [
+              20.0,
+              100.0
+            ]
+          },
+          "T_min": 20,
+          "T_max": 100,
+          "T_mean": 31.437913195791012
+        },
+        "E_discretization": {
+          "backend": "builtin",
+          "element": "quad",
+          "domain_size_m": [
+            0.1,
+            1e-05
+          ],
+          "resolution": [
+            200,
+            1
+          ],
+          "refine": 0,
+          "nominal_cell_sizes_m": [
+            0.0005,
+            1e-05
+          ],
+          "nominal_aspect_ratio": 50.0,
+          "spacing_basis": "cartesian",
+          "actual_element_quality": "not_measured",
+          "condition_number": "not_measured",
+          "dofs": 402,
+          "elements": 200,
+          "essential_tdofs": 4,
+          "order": 1,
+          "spatial_error": "not_assessed",
+          "mesh_quality": "not_assessed"
+        },
+        "E_execution": {
+          "ok": true,
+          "phase": "done",
+          "returncode": 0,
+          "timed_out": false,
+          "stderr_tail": ""
+        },
+        "algebraic_acceptance": true,
+        "E_spatial": {
+          "status": "measured",
+          "passed": true,
+          "limit_K": 0.1,
+          "method": "all_axis_two_grid_sampled_difference",
+          "samples_per_axis": 33,
+          "scope": "sampled_mesh_consistency_not_true_error_bound",
+          "resolution": [
+            400,
+            2
+          ],
+          "algebraic": {
+            "E_solver": {
+              "config": {
+                "type": "cg",
+                "preconditioner": "jacobi",
+                "tol": 1e-08,
+                "max_iter": 5000
+              },
+              "reported_converged": true,
+              "iterations": 3997,
+              "iteration_limit_reached": false,
+              "initial_internal_norm": 4.995114324950573,
+              "final_internal_norm": 2.696543336690596e-08
+            },
+            "E_residual": {
+              "available": true,
+              "l2": 2.5027594904853323e-06,
+              "rhs_l2": 832999.6508654,
+              "relative": 3.004514453139597e-12,
+              "passed": true,
+              "norm": "l2_unpreconditioned_eliminated_system",
+              "relative_limit": 1e-08,
+              "zero_rhs_absolute_limit": 1e-10
+            },
+            "E_field": {
+              "finite": true,
+              "basic_physical_check": {
+                "ok": true,
+                "failures": [],
+                "expected_bounds": [
+                  20.0,
+                  100.0
+                ]
+              },
+              "T_min": 20,
+              "T_max": 100,
+              "T_mean": 31.3662407381574
+            },
+            "E_discretization": {
+              "backend": "builtin",
+              "element": "quad",
+              "domain_size_m": [
+                0.1,
+                1e-05
+              ],
+              "resolution": [
+                400,
+                2
+              ],
+              "refine": 0,
+              "nominal_cell_sizes_m": [
+                0.00025,
+                5e-06
+              ],
+              "nominal_aspect_ratio": 50.0,
+              "spacing_basis": "cartesian",
+              "actual_element_quality": "not_measured",
+              "condition_number": "not_measured",
+              "dofs": 1203,
+              "elements": 800,
+              "essential_tdofs": 6,
+              "order": 1,
+              "spatial_error": "not_assessed",
+              "mesh_quality": "not_assessed"
+            },
+            "E_execution": {
+              "ok": true,
+              "phase": "done",
+              "returncode": 0,
+              "timed_out": false,
+              "stderr_tail": ""
+            },
+            "algebraic_acceptance": true
+          },
+          "max_delta_K": 0.0014305015476736571,
+          "rms_delta_K": 0.0006448978733957081,
+          "samples": 1089,
+          "reason": "within_limit",
+          "seconds": 2.018425957998261
+        },
+        "review_acceptance": true
+      }
+    }
+  ]
+}

@@ -287,6 +287,7 @@ async def _one(intent: str, workdir: Path, temperature: float | None,
         "result_review_status": state.get("result_review_status", "not_run" if result_review_policy else "disabled"),
         "result_review_calls": review_rl.turns if review_rl else 0,
         "result_review_repairs": state.get("result_review_repairs", 0),
+        "result_review_spatial_checks": state.get("result_review_spatial_checks", 0),
         "result_review_stop_reason": state.get("result_review_stop_reason"),
         "result_review_usage": review_rl.usage_summary() if review_rl else None,
         "result_review_tool_calls": _tool_calls(workdir / "result_review_llm.jsonl") if review_rl else None,
@@ -374,6 +375,7 @@ def _report(runs: list[dict[str, Any]], tol: float) -> None:
             tokens = (r.get("result_review_usage") or {}).get("total_tokens")
             print(f"  第 {i} 次: {r.get('result_review_status', 'not_run')}，"
                   f"审阅请求 {r.get('result_review_calls', 0)} 次，修复 {r.get('result_review_repairs', 0)} 次，"
+                  f"空间验证 {r.get('result_review_spatial_checks', 0)} 次，"
                   f"审阅 tokens={tokens if tokens is not None else 'N/A'}")
             if r.get("result_review_stop_reason"):
                 print(f"    停止原因: {r['result_review_stop_reason']}")
@@ -460,6 +462,11 @@ async def main() -> int:
     p.add_argument("--review-max-repairs", type=int, default=2, help="每次测评的结果审阅修复预算（默认 2）")
     p.add_argument("--review-max-calls", type=int, default=8, help="每次测评的审阅调用预算，含重复/无效提案（默认 8）")
     p.add_argument("--review-timeout", type=float, default=60, help="单次模型审阅超时秒数（默认 60）")
+    p.add_argument("--review-allow-mesh", action="store_true", help="允许内置quad/hex网格数量调整，并强制双网格场验证")
+    p.add_argument("--review-max-iterations", type=int, default=10000, help="审阅候选及验证求解的迭代上限")
+    p.add_argument("--review-max-dofs", type=int, default=200000, help="候选及加密验证网格的自由度上限")
+    p.add_argument("--review-max-spatial-checks", type=int, default=3, help="额外空间验证求解次数上限")
+    p.add_argument("--review-spatial-delta", type=float, default=.1, help="双网格采样最大温差限值，单位K（默认0.1）")
     p.add_argument("--review-residual-tol", type=float, default=1e-8,
                    help="独立真实相对残差验收阈值；与参考误差 --tol 无关")
     p.add_argument("--probe", type=int, default=None, help="每轴探针点数")
@@ -495,6 +502,8 @@ async def main() -> int:
     if args.repeats < 1 or not math.isfinite(args.timeout) or args.timeout <= 0:
         p.error("重复次数和超时必须为正数")
     args.tol = .02 if args.tol is None else args.tol
+    if args.review_allow_mesh and not args.llm_result_review:
+        p.error("--review-allow-mesh 需要 --llm-result-review")
     try:
         policy = AccuracyPolicy(mode=args.accuracy_mode, enabled=not args.no_accuracy_check,
                                 relative_target=args.accuracy_target)
@@ -502,6 +511,11 @@ async def main() -> int:
                                       max_repairs=args.review_max_repairs,
                                       max_review_calls=args.review_max_calls,
                                       review_timeout=args.review_timeout,
+                                      allow_mesh_changes=args.review_allow_mesh,
+                                      max_iterations=args.review_max_iterations,
+                                      max_dofs=args.review_max_dofs,
+                                      max_spatial_checks=args.review_max_spatial_checks,
+                                      spatial_max_delta_K=args.review_spatial_delta,
                                       solve_timeout=min(args.timeout, 120))
                          if args.llm_result_review else None)
     except ValueError as error:
@@ -535,6 +549,8 @@ async def main() -> int:
     print(f"温度     : {args.temperature if args.temperature is not None else 'LLMClient 默认'}")
     print(f"ZZ       : {'关闭' if not policy.enabled else policy.mode}；目标 {policy.relative_target:.2%}，与参考误差判据独立")
     print(f"结果审阅 : {'LLM（稳态，真实残差检查 + 求解器修复）' if review_policy else '关闭'}")
+    if review_policy and review_policy.allow_mesh_changes:
+        print(f"网格审阅 : 结构化网格调整 + 双网格验证；最大温差 ≤ {review_policy.spatial_max_delta_K:g} K")
 
     runs: list[dict[str, Any]] = []
     for i in range(1, args.repeats + 1):

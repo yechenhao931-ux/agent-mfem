@@ -88,6 +88,11 @@ LLM-only SANITY 补丁也受相同资源限制。Gmsh 的 `resolution` 只是密
 若实际自由度超限，运行结果不再被标为求解成功，重复测试明确报告预算原因，
 不再误导为忘记 `--dump-solution`，也不会给可能残留的旧 GF 打分。
 
+稳态结果审阅可额外开启 `--llm-result-review --review-allow-mesh`，让模型调整内置
+quad/hex网格各方向单元数。每个准备接受的候选都必须通过相同物理下的双网格采样温差验证，
+并受修复、审阅、验证求解及自由度预算约束。使用方法与case115实测见
+[网格修复与空间验证](docs/MESH_REVIEW.md)。这不是任意CAD重网格或严格误差上界。
+
 ```sh
 # 默认开启；case1 可触发升阶或加密。不把解析解反馈给 LLM。
 venv/bin/python demo/flow_demo.py --prompt case/case1/prompt.txt --yes --dump-solution

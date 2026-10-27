@@ -1,0 +1,1352 @@
+{
+  "protocol": {
+    "case": "case115",
+    "entry": "fixed_initial_dsl",
+    "initial_dsl": {
+      "problem": {
+        "type": "steady_heat"
+      },
+      "domain": {
+        "dim": 2,
+        "shape": "rectangle",
+        "size": [
+          0.1,
+          1e-05
+        ],
+        "origin": [
+          0.0,
+          0.0
+        ],
+        "mesh": {
+          "element": "quad",
+          "resolution": [
+            400,
+            8
+          ],
+          "refine": 0,
+          "backend": "builtin",
+          "geometry": "generate",
+          "geo_file": null,
+          "msh_file": "mesh.msh"
+        },
+        "voids": []
+      },
+      "physics": {
+        "material": {
+          "conductivity": 200.0,
+          "density": null,
+          "specific_heat": null
+        },
+        "source": {
+          "type": "constant",
+          "value": 0.0
+        },
+        "surface_sources": [],
+        "regions": [],
+        "initial_temperature": null,
+        "boundary": {
+          "left": {
+            "type": "dirichlet",
+            "temperature": 100.0
+          },
+          "right": {
+            "type": "dirichlet",
+            "temperature": 20.0
+          },
+          "bottom": {
+            "type": "neumann",
+            "flux": 0.0
+          },
+          "top": {
+            "type": "convection",
+            "h": 10.0,
+            "t_inf": 20.0
+          }
+        }
+      },
+      "numerics": {
+        "fem": {
+          "order": 1
+        },
+        "solver": {
+          "type": "cg",
+          "preconditioner": "jacobi",
+          "tol": 1e-08,
+          "max_iter": 1000
+        },
+        "time": null
+      },
+      "output": {
+        "name": "case115",
+        "save_every": null
+      }
+    },
+    "pre_run_sanity_repair": false,
+    "model": "ecnu-max",
+    "temperature": 1.0,
+    "repeats": 5,
+    "base_policy": {
+      "relative_residual": 1e-08,
+      "absolute_residual": 1e-10,
+      "max_repairs": 4,
+      "max_iterations": 5000,
+      "solve_timeout": 120,
+      "max_review_calls": 8,
+      "review_timeout": 60.0,
+      "allow_mesh_changes": false,
+      "max_dofs": 200000,
+      "max_spatial_checks": 3,
+      "spatial_max_delta_K": 0.1
+    },
+    "arm_difference": "allow_mesh_changes only; mesh arm additionally requires two-grid verification",
+    "common_success": "accepted AND independent reference max error <= 0.4 K",
+    "reference_visible_to_llm": false,
+    "order": "alternate first arm each repetition",
+    "code_sha256": {
+      "agent_mfem/result_review.py": "6d088c1e14e52a2c107d2eb69c84269a2c0ed0887aaf0e32ada80ecd8202129a",
+      "agent_mfem/spatial_review.py": "7bf61140dab74bcc0a70b00b4837cef1e06320727f141584c8512ef88c2bc7d1",
+      "agent_mfem/llm/client.py": "f2579d883e10f41a783a5d827d252ab88180dfc3d33f943ca38af82b1c67bd71"
+    }
+  },
+  "summary": {
+    "solver_only": {
+      "runs": 5,
+      "accepted": 0,
+      "common_reference_pass": 0,
+      "experiment_success": 0,
+      "mean_seconds": 44.43451445838436,
+      "mean_reported_tokens": 15230.4,
+      "usage_complete": true
+    },
+    "solver_and_mesh": {
+      "runs": 5,
+      "accepted": 0,
+      "common_reference_pass": 1,
+      "experiment_success": 0,
+      "mean_seconds": 81.0485434667673,
+      "mean_reported_tokens": 38031.8,
+      "usage_complete": true
+    }
+  },
+  "issues": {
+    "rejected_proposals": 10,
+    "unknown_evidence_id_trials": 2,
+    "compile_failures": 4
+  },
+  "runs": [
+    {
+      "repeat": 1,
+      "arm": "solver_only",
+      "directory": "run01_solver_only",
+      "status": "halt",
+      "reason": "reviewer_stopped",
+      "repairs": 1,
+      "review_calls": 2,
+      "spatial_checks": 0,
+      "rollbacks": 1,
+      "selected_round": 0,
+      "error": null,
+      "reference": {
+        "passed": false,
+        "max_error_K": 68.50615847758286,
+        "rms_error_K": 29.57718591126905,
+        "limit_K": 0.4,
+        "samples": 6561,
+        "visible_to_llm": false
+      },
+      "trajectory": [
+        {
+          "round": 0,
+          "solver": {
+            "type": "cg",
+            "preconditioner": "jacobi",
+            "tol": 1e-08,
+            "max_iter": 1000
+          },
+          "mesh": [
+            400,
+            8
+          ],
+          "outcome": "candidate_invalid",
+          "residual": 2.8849377004845458e-05,
+          "spatial": {
+            "status": "not_required",
+            "passed": false
+          },
+          "seconds": 2.0195378749631345
+        },
+        {
+          "round": 1,
+          "solver": {
+            "type": "gmres",
+            "preconditioner": "jacobi",
+            "tol": 1e-08,
+            "max_iter": 5000
+          },
+          "mesh": [
+            400,
+            8
+          ],
+          "outcome": "candidate_invalid",
+          "residual": 6.366505691935003e-07,
+          "spatial": {
+            "status": "not_required",
+            "passed": false
+          },
+          "seconds": 2.0796730420552194
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 7742,
+        "completion_tokens": 1067,
+        "total_tokens": 8809,
+        "token_source": "api_usage",
+        "usage_reported_calls": 2,
+        "usage_missing_calls": 0,
+        "usage_complete": true
+      },
+      "seconds": 16.859963624970987,
+      "experiment_success": false
+    },
+    {
+      "repeat": 1,
+      "arm": "solver_and_mesh",
+      "directory": "run01_solver_and_mesh",
+      "status": "halt",
+      "reason": "review_call_budget_exhausted",
+      "repairs": 2,
+      "review_calls": 8,
+      "spatial_checks": 0,
+      "rollbacks": 2,
+      "selected_round": 0,
+      "error": null,
+      "reference": {
+        "passed": false,
+        "max_error_K": 68.50615847758286,
+        "rms_error_K": 29.57718591126905,
+        "limit_K": 0.4,
+        "samples": 6561,
+        "visible_to_llm": false
+      },
+      "trajectory": [
+        {
+          "round": 0,
+          "solver": {
+            "type": "cg",
+            "preconditioner": "jacobi",
+            "tol": 1e-08,
+            "max_iter": 1000
+          },
+          "mesh": [
+            400,
+            8
+          ],
+          "outcome": "candidate_invalid",
+          "residual": 2.8849377004845458e-05,
+          "spatial": {
+            "status": "not_run",
+            "passed": false,
+            "reason": "candidate_not_algebraically_accepted"
+          },
+          "seconds": 1.808884457917884
+        },
+        {
+          "round": 1,
+          "solver": {
+            "type": "cg",
+            "preconditioner": "jacobi",
+            "tol": 1e-08,
+            "max_iter": 5000
+          },
+          "mesh": [
+            400,
+            8
+          ],
+          "outcome": "candidate_invalid",
+          "residual": 3.2358632414138706e-06,
+          "spatial": {
+            "status": "not_run",
+            "passed": false,
+            "reason": "candidate_not_algebraically_accepted"
+          },
+          "seconds": 1.9697353751398623
+        },
+        {
+          "round": 2,
+          "solver": {
+            "type": "cg",
+            "preconditioner": "jacobi",
+            "tol": 5e-09,
+            "max_iter": 5000
+          },
+          "mesh": [
+            800,
+            16
+          ],
+          "outcome": "candidate_invalid",
+          "residual": 1.034316435393559e-05,
+          "spatial": {
+            "status": "not_run",
+            "passed": false,
+            "reason": "candidate_not_algebraically_accepted"
+          },
+          "seconds": 1.7261794998776168
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 56353,
+        "completion_tokens": 5266,
+        "total_tokens": 61619,
+        "token_source": "api_usage",
+        "usage_reported_calls": 8,
+        "usage_missing_calls": 0,
+        "usage_complete": true
+      },
+      "seconds": 70.7612510418985,
+      "experiment_success": false
+    },
+    {
+      "repeat": 2,
+      "arm": "solver_and_mesh",
+      "directory": "run02_solver_and_mesh",
+      "status": "halt",
+      "reason": "repair_budget_exhausted",
+      "repairs": 4,
+      "review_calls": 4,
+      "spatial_checks": 1,
+      "rollbacks": 3,
+      "selected_round": 3,
+      "error": null,
+      "reference": {
+        "passed": true,
+        "max_error_K": 0.044732714084105396,
+        "rms_error_K": 0.008134886528190666,
+        "limit_K": 0.4,
+        "samples": 6561,
+        "visible_to_llm": false
+      },
+      "trajectory": [
+        {
+          "round": 0,
+          "solver": {
+            "type": "cg",
+            "preconditioner": "jacobi",
+            "tol": 1e-08,
+            "max_iter": 1000
+          },
+          "mesh": [
+            400,
+            8
+          ],
+          "outcome": "candidate_invalid",
+          "residual": 2.8849377004845458e-05,
+          "spatial": {
+            "status": "not_run",
+            "passed": false,
+            "reason": "candidate_not_algebraically_accepted"
+          },
+          "seconds": 2.0048309999983758
+        },
+        {
+          "round": 1,
+          "solver": {
+            "type": "cg",
+            "preconditioner": "jacobi",
+            "tol": 1e-08,
+            "max_iter": 5000
+          },
+          "mesh": [
+            400,
+            8
+          ],
+          "outcome": "candidate_invalid",
+          "residual": 3.2358632414138706e-06,
+          "spatial": {
+            "status": "not_run",
+            "passed": false,
+            "reason": "candidate_not_algebraically_accepted"
+          },
+          "seconds": 1.4254105421714485
+        },
+        {
+          "round": 2,
+          "solver": {
+            "type": "gmres",
+            "preconditioner": "jacobi",
+            "tol": 1e-08,
+            "max_iter": 5000
+          },
+          "mesh": [
+            400,
+            8
+          ],
+          "outcome": "candidate_invalid",
+          "residual": 6.366505691935003e-07,
+          "spatial": {
+            "status": "not_run",
+            "passed": false,
+            "reason": "candidate_not_algebraically_accepted"
+          },
+          "seconds": 1.666543500032276
+        },
+        {
+          "round": 3,
+          "solver": {
+            "type": "cg",
+            "preconditioner": "jacobi",
+            "tol": 1e-08,
+            "max_iter": 5000
+          },
+          "mesh": [
+            100,
+            8
+          ],
+          "outcome": "improved",
+          "residual": 3.415474393194256e-14,
+          "spatial": {
+            "status": "unavailable",
+            "passed": false,
+            "limit_K": 0.1,
+            "method": "all_axis_two_grid_sampled_difference",
+            "samples_per_axis": 33,
+            "scope": "sampled_mesh_consistency_not_true_error_bound",
+            "resolution": [
+              200,
+              16
+            ],
+            "algebraic": {
+              "E_solver": {
+                "config": {
+                  "type": "cg",
+                  "preconditioner": "jacobi",
+                  "tol": 1e-08,
+                  "max_iter": 5000
+                },
+                "reported_converged": false,
+                "iterations": 5000,
+                "iteration_limit_reached": true,
+                "initial_internal_norm": 0.22085350958577124,
+                "final_internal_norm": 0.018542250040270335
+              },
+              "E_residual": {
+                "available": true,
+                "l2": 8.31629697639205,
+                "rhs_l2": 42826434.72432392,
+                "relative": 1.9418606825257585e-07,
+                "passed": false,
+                "norm": "l2_unpreconditioned_eliminated_system",
+                "relative_limit": 1e-08,
+                "zero_rhs_absolute_limit": 1e-10
+              },
+              "E_field": {
+                "finite": true,
+                "basic_physical_check": {
+                  "ok": false,
+                  "failures": [
+                    "not_converged (iters=5000, res=0.018542250040270335)",
+                    "out_of_bounds T=[11.267798244089374, 100] expected~[20.0, 100.0]"
+                  ],
+                  "expected_bounds": [
+                    20.0,
+                    100.0
+                  ]
+                },
+                "T_min": 11.267798244089374,
+                "T_max": 100,
+                "T_mean": 24.353745944889614
+              },
+              "E_discretization": {
+                "backend": "builtin",
+                "element": "quad",
+                "domain_size_m": [
+                  0.1,
+                  1e-05
+                ],
+                "resolution": [
+                  200,
+                  16
+                ],
+                "refine": 0,
+                "nominal_cell_sizes_m": [
+                  0.0005,
+                  6.25e-07
+                ],
+                "nominal_aspect_ratio": 800.0,
+                "spacing_basis": "cartesian",
+                "actual_element_quality": "not_measured",
+                "condition_number": "not_measured",
+                "dofs": 3417,
+                "elements": 3200,
+                "essential_tdofs": 34,
+                "order": 1,
+                "spatial_error": "not_assessed",
+                "mesh_quality": "not_assessed"
+              },
+              "E_execution": {
+                "ok": true,
+                "phase": "done",
+                "returncode": 0,
+                "timed_out": false,
+                "stderr_tail": ""
+              },
+              "algebraic_acceptance": false
+            },
+            "reason": "verification_solve_failed_algebraic_contract",
+            "seconds": 1.3668482080101967
+          },
+          "seconds": 1.4124116669408977
+        },
+        {
+          "round": 4,
+          "solver": {
+            "type": "gmres",
+            "preconditioner": "jacobi",
+            "tol": 1e-08,
+            "max_iter": 5000
+          },
+          "mesh": [
+            100,
+            8
+          ],
+          "outcome": "candidate_invalid",
+          "residual": 5.050464026249375e-08,
+          "spatial": {
+            "status": "not_run",
+            "passed": false,
+            "reason": "candidate_not_algebraically_accepted"
+          },
+          "seconds": 1.8145450421143323
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 22847,
+        "completion_tokens": 3144,
+        "total_tokens": 25991,
+        "token_source": "api_usage",
+        "usage_reported_calls": 4,
+        "usage_missing_calls": 0,
+        "usage_complete": true
+      },
+      "seconds": 105.46134845796041,
+      "experiment_success": false
+    },
+    {
+      "repeat": 2,
+      "arm": "solver_only",
+      "directory": "run02_solver_only",
+      "status": "halt",
+      "reason": "reviewer_stopped",
+      "repairs": 3,
+      "review_calls": 4,
+      "spatial_checks": 0,
+      "rollbacks": 3,
+      "selected_round": 0,
+      "error": null,
+      "reference": {
+        "passed": false,
+        "max_error_K": 68.50615847758286,
+        "rms_error_K": 29.57718591126905,
+        "limit_K": 0.4,
+        "samples": 6561,
+        "visible_to_llm": false
+      },
+      "trajectory": [
+        {
+          "round": 0,
+          "solver": {
+            "type": "cg",
+            "preconditioner": "jacobi",
+            "tol": 1e-08,
+            "max_iter": 1000
+          },
+          "mesh": [
+            400,
+            8
+          ],
+          "outcome": "candidate_invalid",
+          "residual": 2.8849377004845458e-05,
+          "spatial": {
+            "status": "not_required",
+            "passed": false
+          },
+          "seconds": 1.2393272498156875
+        },
+        {
+          "round": 1,
+          "solver": {
+            "type": "gmres",
+            "preconditioner": "jacobi",
+            "tol": 1e-08,
+            "max_iter": 5000
+          },
+          "mesh": [
+            400,
+            8
+          ],
+          "outcome": "candidate_invalid",
+          "residual": 6.366505691935003e-07,
+          "spatial": {
+            "status": "not_required",
+            "passed": false
+          },
+          "seconds": 1.5909618341829628
+        },
+        {
+          "round": 2,
+          "solver": {
+            "type": "bicgstab",
+            "preconditioner": "jacobi",
+            "tol": 1e-09,
+            "max_iter": 5000
+          },
+          "mesh": [
+            400,
+            8
+          ],
+          "outcome": "candidate_invalid",
+          "residual": null,
+          "spatial": {
+            "status": "not_required",
+            "passed": false
+          },
+          "seconds": 0.6006437921896577
+        },
+        {
+          "round": 3,
+          "solver": {
+            "type": "cg",
+            "preconditioner": "jacobi",
+            "tol": 1e-08,
+            "max_iter": 5000
+          },
+          "mesh": [
+            400,
+            8
+          ],
+          "outcome": "candidate_invalid",
+          "residual": 3.2358632414138706e-06,
+          "spatial": {
+            "status": "not_required",
+            "passed": false
+          },
+          "seconds": 1.5078863331582397
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 21309,
+        "completion_tokens": 2706,
+        "total_tokens": 24015,
+        "token_source": "api_usage",
+        "usage_reported_calls": 4,
+        "usage_missing_calls": 0,
+        "usage_complete": true
+      },
+      "seconds": 83.8160985421855,
+      "experiment_success": false
+    },
+    {
+      "repeat": 3,
+      "arm": "solver_only",
+      "directory": "run03_solver_only",
+      "status": "halt",
+      "reason": "review_failed",
+      "repairs": 0,
+      "review_calls": 1,
+      "spatial_checks": 0,
+      "rollbacks": 0,
+      "selected_round": 0,
+      "error": "ValueError: unknown evidence ID",
+      "reference": {
+        "passed": false,
+        "max_error_K": 68.50615847758286,
+        "rms_error_K": 29.57718591126905,
+        "limit_K": 0.4,
+        "samples": 6561,
+        "visible_to_llm": false
+      },
+      "trajectory": [
+        {
+          "round": 0,
+          "solver": {
+            "type": "cg",
+            "preconditioner": "jacobi",
+            "tol": 1e-08,
+            "max_iter": 1000
+          },
+          "mesh": [
+            400,
+            8
+          ],
+          "outcome": "candidate_invalid",
+          "residual": 2.8849377004845458e-05,
+          "spatial": {
+            "status": "not_required",
+            "passed": false
+          },
+          "seconds": 1.363868499873206
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 3256,
+        "completion_tokens": 483,
+        "total_tokens": 3739,
+        "token_source": "api_usage",
+        "usage_reported_calls": 1,
+        "usage_missing_calls": 0,
+        "usage_complete": true
+      },
+      "seconds": 9.990775915794075,
+      "experiment_success": false
+    },
+    {
+      "repeat": 3,
+      "arm": "solver_and_mesh",
+      "directory": "run03_solver_and_mesh",
+      "status": "halt",
+      "reason": "reviewer_stopped",
+      "repairs": 3,
+      "review_calls": 4,
+      "spatial_checks": 0,
+      "rollbacks": 3,
+      "selected_round": 0,
+      "error": null,
+      "reference": {
+        "passed": false,
+        "max_error_K": 68.50615847758286,
+        "rms_error_K": 29.57718591126905,
+        "limit_K": 0.4,
+        "samples": 6561,
+        "visible_to_llm": false
+      },
+      "trajectory": [
+        {
+          "round": 0,
+          "solver": {
+            "type": "cg",
+            "preconditioner": "jacobi",
+            "tol": 1e-08,
+            "max_iter": 1000
+          },
+          "mesh": [
+            400,
+            8
+          ],
+          "outcome": "candidate_invalid",
+          "residual": 2.8849377004845458e-05,
+          "spatial": {
+            "status": "not_run",
+            "passed": false,
+            "reason": "candidate_not_algebraically_accepted"
+          },
+          "seconds": 1.299238207982853
+        },
+        {
+          "round": 1,
+          "solver": {
+            "type": "cg",
+            "preconditioner": "jacobi",
+            "tol": 1e-08,
+            "max_iter": 5000
+          },
+          "mesh": [
+            400,
+            8
+          ],
+          "outcome": "candidate_invalid",
+          "residual": 3.2358632414138706e-06,
+          "spatial": {
+            "status": "not_run",
+            "passed": false,
+            "reason": "candidate_not_algebraically_accepted"
+          },
+          "seconds": 1.4866575000341982
+        },
+        {
+          "round": 2,
+          "solver": {
+            "type": "bicgstab",
+            "preconditioner": "jacobi",
+            "tol": 1e-08,
+            "max_iter": 5000
+          },
+          "mesh": [
+            400,
+            8
+          ],
+          "outcome": "candidate_invalid",
+          "residual": null,
+          "spatial": {
+            "status": "not_run",
+            "passed": false,
+            "reason": "candidate_not_algebraically_accepted"
+          },
+          "seconds": 0.6036877920851111
+        },
+        {
+          "round": 3,
+          "solver": {
+            "type": "cg",
+            "preconditioner": "jacobi",
+            "tol": 1e-08,
+            "max_iter": 5000
+          },
+          "mesh": [
+            400,
+            16
+          ],
+          "outcome": "candidate_invalid",
+          "residual": 5.144438582351909e-06,
+          "spatial": {
+            "status": "not_run",
+            "passed": false,
+            "reason": "candidate_not_algebraically_accepted"
+          },
+          "seconds": 1.6151512910146266
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 21422,
+        "completion_tokens": 3473,
+        "total_tokens": 24895,
+        "token_source": "api_usage",
+        "usage_reported_calls": 4,
+        "usage_missing_calls": 0,
+        "usage_complete": true
+      },
+      "seconds": 55.354291500058025,
+      "experiment_success": false
+    },
+    {
+      "repeat": 4,
+      "arm": "solver_and_mesh",
+      "directory": "run04_solver_and_mesh",
+      "status": "halt",
+      "reason": "review_failed",
+      "repairs": 0,
+      "review_calls": 1,
+      "spatial_checks": 0,
+      "rollbacks": 0,
+      "selected_round": 0,
+      "error": "ValueError: unknown evidence ID",
+      "reference": {
+        "passed": false,
+        "max_error_K": 68.50615847758286,
+        "rms_error_K": 29.57718591126905,
+        "limit_K": 0.4,
+        "samples": 6561,
+        "visible_to_llm": false
+      },
+      "trajectory": [
+        {
+          "round": 0,
+          "solver": {
+            "type": "cg",
+            "preconditioner": "jacobi",
+            "tol": 1e-08,
+            "max_iter": 1000
+          },
+          "mesh": [
+            400,
+            8
+          ],
+          "outcome": "candidate_invalid",
+          "residual": 2.8849377004845458e-05,
+          "spatial": {
+            "status": "not_run",
+            "passed": false,
+            "reason": "candidate_not_algebraically_accepted"
+          },
+          "seconds": 1.3439028749708086
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 3289,
+        "completion_tokens": 553,
+        "total_tokens": 3842,
+        "token_source": "api_usage",
+        "usage_reported_calls": 1,
+        "usage_missing_calls": 0,
+        "usage_complete": true
+      },
+      "seconds": 8.119504166999832,
+      "experiment_success": false
+    },
+    {
+      "repeat": 4,
+      "arm": "solver_only",
+      "directory": "run04_solver_only",
+      "status": "halt",
+      "reason": "reviewer_stopped",
+      "repairs": 3,
+      "review_calls": 4,
+      "spatial_checks": 0,
+      "rollbacks": 3,
+      "selected_round": 0,
+      "error": null,
+      "reference": {
+        "passed": false,
+        "max_error_K": 68.50615847758286,
+        "rms_error_K": 29.57718591126905,
+        "limit_K": 0.4,
+        "samples": 6561,
+        "visible_to_llm": false
+      },
+      "trajectory": [
+        {
+          "round": 0,
+          "solver": {
+            "type": "cg",
+            "preconditioner": "jacobi",
+            "tol": 1e-08,
+            "max_iter": 1000
+          },
+          "mesh": [
+            400,
+            8
+          ],
+          "outcome": "candidate_invalid",
+          "residual": 2.8849377004845458e-05,
+          "spatial": {
+            "status": "not_required",
+            "passed": false
+          },
+          "seconds": 1.2109708338975906
+        },
+        {
+          "round": 1,
+          "solver": {
+            "type": "bicgstab",
+            "preconditioner": "none",
+            "tol": 1e-08,
+            "max_iter": 5000
+          },
+          "mesh": [
+            400,
+            8
+          ],
+          "outcome": "candidate_invalid",
+          "residual": null,
+          "spatial": {
+            "status": "not_required",
+            "passed": false
+          },
+          "seconds": 0.6806596249807626
+        },
+        {
+          "round": 2,
+          "solver": {
+            "type": "cg",
+            "preconditioner": "jacobi",
+            "tol": 1e-08,
+            "max_iter": 4000
+          },
+          "mesh": [
+            400,
+            8
+          ],
+          "outcome": "candidate_invalid",
+          "residual": 1.5670019299809117e-05,
+          "spatial": {
+            "status": "not_required",
+            "passed": false
+          },
+          "seconds": 1.3853434999473393
+        },
+        {
+          "round": 3,
+          "solver": {
+            "type": "gmres",
+            "preconditioner": "jacobi",
+            "tol": 1e-08,
+            "max_iter": 5000
+          },
+          "mesh": [
+            400,
+            8
+          ],
+          "outcome": "candidate_invalid",
+          "residual": 6.366505691935003e-07,
+          "spatial": {
+            "status": "not_required",
+            "passed": false
+          },
+          "seconds": 1.9055617088451982
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 21333,
+        "completion_tokens": 3279,
+        "total_tokens": 24612,
+        "token_source": "api_usage",
+        "usage_reported_calls": 4,
+        "usage_missing_calls": 0,
+        "usage_complete": true
+      },
+      "seconds": 55.68267312482931,
+      "experiment_success": false
+    },
+    {
+      "repeat": 5,
+      "arm": "solver_only",
+      "directory": "run05_solver_only",
+      "status": "halt",
+      "reason": "reviewer_stopped",
+      "repairs": 2,
+      "review_calls": 3,
+      "spatial_checks": 0,
+      "rollbacks": 2,
+      "selected_round": 0,
+      "error": null,
+      "reference": {
+        "passed": false,
+        "max_error_K": 68.50615847758286,
+        "rms_error_K": 29.57718591126905,
+        "limit_K": 0.4,
+        "samples": 6561,
+        "visible_to_llm": false
+      },
+      "trajectory": [
+        {
+          "round": 0,
+          "solver": {
+            "type": "cg",
+            "preconditioner": "jacobi",
+            "tol": 1e-08,
+            "max_iter": 1000
+          },
+          "mesh": [
+            400,
+            8
+          ],
+          "outcome": "candidate_invalid",
+          "residual": 2.8849377004845458e-05,
+          "spatial": {
+            "status": "not_required",
+            "passed": false
+          },
+          "seconds": 1.3357851668260992
+        },
+        {
+          "round": 1,
+          "solver": {
+            "type": "bicgstab",
+            "preconditioner": "jacobi",
+            "tol": 1e-08,
+            "max_iter": 5000
+          },
+          "mesh": [
+            400,
+            8
+          ],
+          "outcome": "candidate_invalid",
+          "residual": null,
+          "spatial": {
+            "status": "not_required",
+            "passed": false
+          },
+          "seconds": 0.6316993329674006
+        },
+        {
+          "round": 2,
+          "solver": {
+            "type": "cg",
+            "preconditioner": "jacobi",
+            "tol": 1e-08,
+            "max_iter": 5000
+          },
+          "mesh": [
+            400,
+            8
+          ],
+          "outcome": "candidate_invalid",
+          "residual": 3.2358632414138706e-06,
+          "spatial": {
+            "status": "not_required",
+            "passed": false
+          },
+          "seconds": 1.554044707911089
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 13393,
+        "completion_tokens": 1584,
+        "total_tokens": 14977,
+        "token_source": "api_usage",
+        "usage_reported_calls": 3,
+        "usage_missing_calls": 0,
+        "usage_complete": true
+      },
+      "seconds": 55.823061084141955,
+      "experiment_success": false
+    },
+    {
+      "repeat": 5,
+      "arm": "solver_and_mesh",
+      "directory": "run05_solver_and_mesh",
+      "status": "halt",
+      "reason": "reviewer_stopped",
+      "repairs": 3,
+      "review_calls": 8,
+      "spatial_checks": 0,
+      "rollbacks": 3,
+      "selected_round": 0,
+      "error": null,
+      "reference": {
+        "passed": false,
+        "max_error_K": 68.50615847758286,
+        "rms_error_K": 29.57718591126905,
+        "limit_K": 0.4,
+        "samples": 6561,
+        "visible_to_llm": false
+      },
+      "trajectory": [
+        {
+          "round": 0,
+          "solver": {
+            "type": "cg",
+            "preconditioner": "jacobi",
+            "tol": 1e-08,
+            "max_iter": 1000
+          },
+          "mesh": [
+            400,
+            8
+          ],
+          "outcome": "candidate_invalid",
+          "residual": 2.8849377004845458e-05,
+          "spatial": {
+            "status": "not_run",
+            "passed": false,
+            "reason": "candidate_not_algebraically_accepted"
+          },
+          "seconds": 1.315617041895166
+        },
+        {
+          "round": 1,
+          "solver": {
+            "type": "gmres",
+            "preconditioner": "jacobi",
+            "tol": 1e-08,
+            "max_iter": 5000
+          },
+          "mesh": [
+            400,
+            8
+          ],
+          "outcome": "candidate_invalid",
+          "residual": 6.366505691935003e-07,
+          "spatial": {
+            "status": "not_run",
+            "passed": false,
+            "reason": "candidate_not_algebraically_accepted"
+          },
+          "seconds": 1.6455219998024404
+        },
+        {
+          "round": 2,
+          "solver": {
+            "type": "gmres",
+            "preconditioner": "jacobi",
+            "tol": 1e-08,
+            "max_iter": 5000
+          },
+          "mesh": [
+            200,
+            20
+          ],
+          "outcome": "candidate_invalid",
+          "residual": 5.196751963249699e-07,
+          "spatial": {
+            "status": "not_run",
+            "passed": false,
+            "reason": "candidate_not_algebraically_accepted"
+          },
+          "seconds": 2.3580914160702378
+        },
+        {
+          "round": 3,
+          "solver": {
+            "type": "gmres",
+            "preconditioner": "jacobi",
+            "tol": 1e-08,
+            "max_iter": 5000
+          },
+          "mesh": [
+            20,
+            20
+          ],
+          "outcome": "candidate_invalid",
+          "residual": 1.522774945219885e-08,
+          "spatial": {
+            "status": "not_run",
+            "passed": false,
+            "reason": "candidate_not_algebraically_accepted"
+          },
+          "seconds": 1.3672705420758575
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 64907,
+        "completion_tokens": 8905,
+        "total_tokens": 73812,
+        "token_source": "api_usage",
+        "usage_reported_calls": 8,
+        "usage_missing_calls": 0,
+        "usage_complete": true
+      },
+      "seconds": 165.5463221669197,
+      "experiment_success": false
+    }
+  ],
+  "diagnostics": [
+    {
+      "directory": "run01_solver_only",
+      "compile_failures": [],
+      "rejected_proposals": []
+    },
+    {
+      "directory": "run01_solver_and_mesh",
+      "compile_failures": [],
+      "rejected_proposals": [
+        {
+          "call": 3,
+          "error": "repair_solver requires solver parameters",
+          "action": "repair_solver"
+        },
+        {
+          "call": 4,
+          "error": "repair_solver requires solver parameters",
+          "action": "repair_solver"
+        },
+        {
+          "call": 5,
+          "error": "repair_solver requires solver parameters",
+          "action": "repair_solver"
+        },
+        {
+          "call": 6,
+          "error": "repair_solver requires solver parameters",
+          "action": "repair_solver"
+        },
+        {
+          "call": 7,
+          "error": "repair_solver requires solver parameters",
+          "action": "repair_solver"
+        },
+        {
+          "call": 8,
+          "error": "repair_solver requires solver parameters",
+          "action": "repair_solver"
+        }
+      ]
+    },
+    {
+      "directory": "run02_solver_and_mesh",
+      "compile_failures": [],
+      "rejected_proposals": []
+    },
+    {
+      "directory": "run02_solver_only",
+      "compile_failures": [
+        {
+          "round": 2,
+          "solver": {
+            "type": "bicgstab",
+            "preconditioner": "jacobi",
+            "tol": 1e-09,
+            "max_iter": 5000
+          },
+          "compile_log": "/Users/ych/Desktop/GraduationProject/agent-mfem/out/case115_llm_comparison_i1iako4u/run02_solver_only/review/solve_02/solver.cpp:59:4: error: unknown type name 'BiCGStabSolver'; did you mean 'BiCGSTABSolver'?\n   59 |    BiCGStabSolver solver;\n      |    ^~~~~~~~~~~~~~\n      |    BiCGSTABSolver\n/Users/ych/Desktop/GraduationProject/mfem-4.8/linalg/solvers.hpp:620:7: note: 'BiCGSTABSolver' declared here\n  620 | class BiCGSTABSolver : public IterativeSolver\n      |       ^\n1 error generated.\n"
+        }
+      ],
+      "rejected_proposals": []
+    },
+    {
+      "directory": "run03_solver_only",
+      "compile_failures": [],
+      "rejected_proposals": []
+    },
+    {
+      "directory": "run03_solver_and_mesh",
+      "compile_failures": [
+        {
+          "round": 2,
+          "solver": {
+            "type": "bicgstab",
+            "preconditioner": "jacobi",
+            "tol": 1e-08,
+            "max_iter": 5000
+          },
+          "compile_log": "/Users/ych/Desktop/GraduationProject/agent-mfem/out/case115_llm_comparison_i1iako4u/run03_solver_and_mesh/review/solve_02/solver.cpp:59:4: error: unknown type name 'BiCGStabSolver'; did you mean 'BiCGSTABSolver'?\n   59 |    BiCGStabSolver solver;\n      |    ^~~~~~~~~~~~~~\n      |    BiCGSTABSolver\n/Users/ych/Desktop/GraduationProject/mfem-4.8/linalg/solvers.hpp:620:7: note: 'BiCGSTABSolver' declared here\n  620 | class BiCGSTABSolver : public IterativeSolver\n      |       ^\n1 error generated.\n"
+        }
+      ],
+      "rejected_proposals": []
+    },
+    {
+      "directory": "run04_solver_and_mesh",
+      "compile_failures": [],
+      "rejected_proposals": []
+    },
+    {
+      "directory": "run04_solver_only",
+      "compile_failures": [
+        {
+          "round": 1,
+          "solver": {
+            "type": "bicgstab",
+            "preconditioner": "none",
+            "tol": 1e-08,
+            "max_iter": 5000
+          },
+          "compile_log": "/Users/ych/Desktop/GraduationProject/agent-mfem/out/case115_llm_comparison_i1iako4u/run04_solver_only/review/solve_01/solver.cpp:59:4: error: unknown type name 'BiCGStabSolver'; did you mean 'BiCGSTABSolver'?\n   59 |    BiCGStabSolver solver;\n      |    ^~~~~~~~~~~~~~\n      |    BiCGSTABSolver\n/Users/ych/Desktop/GraduationProject/mfem-4.8/linalg/solvers.hpp:620:7: note: 'BiCGSTABSolver' declared here\n  620 | class BiCGSTABSolver : public IterativeSolver\n      |       ^\n1 error generated.\n"
+        }
+      ],
+      "rejected_proposals": []
+    },
+    {
+      "directory": "run05_solver_only",
+      "compile_failures": [
+        {
+          "round": 1,
+          "solver": {
+            "type": "bicgstab",
+            "preconditioner": "jacobi",
+            "tol": 1e-08,
+            "max_iter": 5000
+          },
+          "compile_log": "/Users/ych/Desktop/GraduationProject/agent-mfem/out/case115_llm_comparison_i1iako4u/run05_solver_only/review/solve_01/solver.cpp:59:4: error: unknown type name 'BiCGStabSolver'; did you mean 'BiCGSTABSolver'?\n   59 |    BiCGStabSolver solver;\n      |    ^~~~~~~~~~~~~~\n      |    BiCGSTABSolver\n/Users/ych/Desktop/GraduationProject/mfem-4.8/linalg/solvers.hpp:620:7: note: 'BiCGSTABSolver' declared here\n  620 | class BiCGSTABSolver : public IterativeSolver\n      |       ^\n1 error generated.\n"
+        }
+      ],
+      "rejected_proposals": []
+    },
+    {
+      "directory": "run05_solver_and_mesh",
+      "compile_failures": [],
+      "rejected_proposals": [
+        {
+          "call": 4,
+          "error": "repair_solver requires solver parameters",
+          "action": "repair_solver"
+        },
+        {
+          "call": 5,
+          "error": "repair_solver requires solver parameters",
+          "action": "repair_solver"
+        },
+        {
+          "call": 6,
+          "error": "repair_solver requires solver parameters",
+          "action": "repair_solver"
+        },
+        {
+          "call": 7,
+          "error": "repair_solver requires solver parameters",
+          "action": "repair_solver"
+        }
+      ]
+    }
+  ],
+  "artifact_root": "out/case115_llm_comparison_i1iako4u",
+  "excluded_transport_attempt": "out/case115_llm_comparison_8u_im6sr",
+  "batch_note": "Resumed after a null-error batch bookkeeping exception. Completed trials reused; repair engine, prompts and policy unchanged."
+}

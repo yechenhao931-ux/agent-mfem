@@ -258,6 +258,17 @@ async def _run(state: dict[str, Any]) -> dict[str, Any]:
         state["result_review_stop_reason"] = "result_review_unsupported_transient"
         state["trace"].append("RESULT_REVIEW → 当前仅支持稳态；未执行求解")
         return state
+    review_policy = state.get("result_review_policy")
+    if review_policy is not None:
+        try:
+            if state["dsl"].numerics.solver.max_iter > review_policy.max_iterations:
+                raise ValueError("initial solver exceeds iteration budget")
+            if review_policy.allow_mesh_changes:
+                review_mod.check_mesh_scope(state["dsl"], review_policy)
+        except ValueError as exc:
+            state["result_review_status"] = "unsupported"
+            state["result_review_stop_reason"] = f"result_review_policy_rejected: {exc}"
+            return state
     policy = state.get("accuracy_policy", AccuracyPolicy())
     estimate = policy.enabled and accuracy_mod.unsupported_reason(state["dsl"]) is None
     started = time.monotonic()
@@ -267,8 +278,9 @@ async def _run(state: dict[str, Any]) -> dict[str, Any]:
     rep = runner.probe_dsl(
         state["dsl"], state["workdir"],
         name=state.get("name", "probe"), timeout=timeout,
-        dump_solution=state.get("dump_solution", False),
-        estimate_error=estimate, max_dofs=policy.max_dofs if estimate else None,
+        dump_solution=state.get("dump_solution", False) or bool(review_policy and review_policy.allow_mesh_changes),
+        estimate_error=estimate, max_dofs=(min(policy.max_dofs, review_policy.max_dofs)
+            if review_policy and review_policy.allow_mesh_changes else policy.max_dofs if estimate else None),
     )
     state["last_run_seconds"] = time.monotonic() - started
     state["report"] = rep
@@ -293,6 +305,7 @@ async def _result_review(state: dict[str, Any]) -> dict[str, Any]:
     used = state.get("result_review_repairs", 0)
     bounded = policy.model_copy(update={"max_repairs": max(0, policy.max_repairs - used),
                                        "max_review_calls": max(0, policy.max_review_calls - state.get("result_review_calls", 0)),
+                                       "max_spatial_checks": max(0, policy.max_spatial_checks - state.get("result_review_spatial_checks", 0)),
                                        "solve_timeout": min(policy.solve_timeout, state.get("timeout", 1200))})
     work = Path(state["workdir"])
     review_dir = work / "result_review" / f"cycle_{len(history):02d}"
@@ -311,6 +324,7 @@ async def _result_review(state: dict[str, Any]) -> dict[str, Any]:
         history.append(result)
         state["result_review_repairs"] = used + result["repairs"]
         state["result_review_calls"] = state.get("result_review_calls", 0) + result["review_calls"]
+        state["result_review_spatial_checks"] = state.get("result_review_spatial_checks", 0) + result.get("spatial_checks", 0)
         # Select only an explicitly accepted solve or the recorded best candidate.
         # Keeping the best artifacts never turns an unaccepted field into success.
         selected = result.get("selected_round", result["accepted_round"])
@@ -337,6 +351,7 @@ async def _result_review(state: dict[str, Any]) -> dict[str, Any]:
         "policy": policy.model_dump(), "status": state["result_review_status"],
         "stop_reason": state.get("result_review_stop_reason"),
         "calls": state.get("result_review_calls", 0), "repairs": state.get("result_review_repairs", 0),
+        "spatial_checks": state.get("result_review_spatial_checks", 0),
         "history": history,
     })
     return state
@@ -815,7 +830,7 @@ async def run_from_intent(
         "repair_policy": repair_policy,
         "dump_solution": dump_solution,
         "accuracy_policy": accuracy_mod.constrain_policy(accuracy_policy or AccuracyPolicy(), intent),
-        "result_review_policy": result_review_policy, "result_review_llm": result_review_llm,
+        "result_review_policy": review_mod.constrain_review_policy(result_review_policy, intent), "result_review_llm": result_review_llm,
         "attempts": 0, "trace": [], "dsl_history": [],
     }
     return await build_flow(with_parse=True, enable_sanity=enable_sanity).run(state)

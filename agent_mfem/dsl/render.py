@@ -75,7 +75,7 @@ _ELEMENT = {
 _SOLVER_CLASS = {
     "cg": "CGSolver",
     "gmres": "GMRESSolver",
-    "bicgstab": "BiCGStabSolver",
+    "bicgstab": "BiCGSTABSolver",
 }
 
 

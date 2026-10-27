@@ -1,0 +1,106 @@
+{
+  "problem": {
+    "type": "transient_heat"
+  },
+  "domain": {
+    "dim": 3,
+    "shape": "box",
+    "size": [
+      0.002,
+      0.1,
+      0.06
+    ],
+    "origin": [
+      0,
+      0,
+      0
+    ],
+    "mesh": {
+      "element": "hex",
+      "resolution": [
+        4,
+        100,
+        60
+      ]
+    }
+  },
+  "physics": {
+    "material": {
+      "conductivity": 1.38,
+      "density": 2200,
+      "specific_heat": 740
+    },
+    "initial_temperature": 20,
+    "source": {
+      "value": 0
+    },
+    "surface_sources": [
+      {
+        "type": "slit",
+        "face": "right",
+        "peak_flux": 10000,
+        "length": 0.04,
+        "width": 0.006,
+        "angle_deg": 90,
+        "edge_smoothing": 0.0015,
+        "center": [
+          0.02,
+          0.03
+        ],
+        "velocity": [
+          0.06,
+          0
+        ],
+        "active_time": [
+          0,
+          0.8
+        ]
+      }
+    ],
+    "boundary": {
+      "left": {
+        "type": "neumann",
+        "flux": 0
+      },
+      "right": {
+        "type": "neumann",
+        "flux": 0
+      },
+      "front": {
+        "type": "neumann",
+        "flux": 0
+      },
+      "back": {
+        "type": "neumann",
+        "flux": 0
+      },
+      "bottom": {
+        "type": "neumann",
+        "flux": 0
+      },
+      "top": {
+        "type": "neumann",
+        "flux": 0
+      }
+    }
+  },
+  "numerics": {
+    "fem": {
+      "order": 1
+    },
+    "solver": {
+      "type": "cg",
+      "preconditioner": "jacobi",
+      "tol": 1e-11,
+      "max_iter": 10000
+    },
+    "time": {
+      "t_end": 1,
+      "dt": 0.01
+    }
+  },
+  "output": {
+    "name": "case107",
+    "save_every": 10
+  }
+}
