@@ -22,6 +22,7 @@ from __future__ import annotations
 import copy
 import json
 import logging
+from math import ceil
 from dataclasses import dataclass, field
 from typing import Any, Callable, Literal
 
@@ -614,6 +615,12 @@ class _FillSession:
                 self.assumptions.append(f"单元类型默认 {mesh['element']}")
             if "resolution" not in mesh:
                 mesh["resolution"] = [32, 32] if dim == 2 else [16, 16, 16]
+                size = s["domain"].get("size")
+                if dim == 3 and size and len(size) == 3 and all(
+                    isinstance(v, (int, float)) and 0 < v < float("inf") for v in size
+                ):
+                    # Default only; explicit counts must not be silently coarsened.
+                    mesh["resolution"] = [max(2, ceil(16*v/max(size))) for v in size]
                 self.assumptions.append(f"网格分辨率默认 {mesh['resolution']}")
         # Explicit "use gmsh" on a single-material problem: the gmsh backend needs
         # at least one region, so fold the global material into one that spans the
@@ -693,11 +700,27 @@ async def parse_intent(
     max_rounds: int = 36,
     *,
     include_state_snapshot: bool = True,
+    max_dofs: int | None = None,
 ) -> ParseResult:
     """通过工具调用按字段填写,缺信息回问用户,产出已校验的 SteadyHeatDSL。"""
     sess = _FillSession(ask_user)
     llm_t = llm.bind_tools(_TOOLS)
     prompt = _SYSTEM_PROMPT + (_SNAPSHOT_GUIDANCE if include_state_snapshot else "")
+    prompt += (
+        "\n# 网格计算开销\n"
+        "用户没有固定离散化时，优先选择低开销的初始网格和较低阶次，保留后续加密/升阶余量。"
+        "薄板应按各轴物理尺寸和热源变化尺度分配单元，不要给厚度方向机械套用与长轴相同的单元数。"
+        "简单实心长方体可优先考虑结构化六面体；孔洞、材料界面等几何要求优先，不得为了省计算删改物理。"
+        "先统一到米，再判断各轴和面内坐标；不得把减少热流、扩大狭缝、缩短计算时间当成节省网格的方法。"
+        "用户明确固定的网格或阶次不得擅自降低。\n"
+    )
+    if max_dofs is not None:
+        prompt += (
+            f"本次实际自由度上限为 {max_dofs}。建议初始自由度约为上限的 1/8 或更少，"
+            "给三维一次均匀加密预留余量；这不是精度达标保证。"
+            "结构化一阶自由度可估为 ∏(各轴单元数+1)，高阶六面体为 ∏(阶次×各轴单元数+1)；"
+            "四面体高阶及 Gmsh 网格不能直接套用该精确计数，实际以求解器为准。\n"
+        )
     messages = [system(prompt), user(intent)]
     log.info("intent_parser(工具版) 开始 | intent=%r | max_rounds=%d", intent, max_rounds)
 

@@ -148,6 +148,8 @@ def _describe(dsl: HeatDSL, diag: Diagnosis, intent: str | None = None) -> str:
         f"诊断阶段: {diag.phase} | 类别: {diag.category} | 具体: {diag.klass}\n"
         f"{root}{requirement}"
         f"证据:\n{diag.evidence}\n\n"
+        f"结构化数值证据:\n{json.dumps(diag.measurements, ensure_ascii=False)}\n\n"
+        f"此前尝试与结果:\n{json.dumps(diag.attempt_history, ensure_ascii=False)}\n\n"
         f"只允许修改这些字段(白名单): {diag.suspect_fields}\n\n"
         f"当前 DSL:\n{json.dumps(dsl.normalized(), ensure_ascii=False, indent=2)}\n\n"
         "请用 patch_dsl 给出最小定向修改。"

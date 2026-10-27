@@ -15,6 +15,7 @@ prepended later as another node).
 from __future__ import annotations
 
 import hashlib
+from dataclasses import replace
 import json
 from pathlib import Path
 import time
@@ -30,11 +31,14 @@ from agent_mfem.agent import console_ask, parse_intent
 from agent_mfem.agent.diagnoser import refine_diagnosis
 from agent_mfem.agent.dsl_fixer import RepairResult, apply_patch, repair, validate_thermal_conditions
 from agent_mfem.dsl.geo import build_geo
-from agent_mfem.dsl.sanity import sanity_check
+from agent_mfem.dsl.sanity import SanityReport, sanity_check
+from agent_mfem.mesh_budget import bounded_resolution, structured_dofs
 from agent_mfem.dsl.schema import HeatDSL
 from agent_mfem.flow.flow import END, Flow
 from agent_mfem.flow.node import FnNode
 from agent_mfem.repair import propose_ladder_patch, propose_sanity_patch
+from agent_mfem import result_review as review_mod
+from agent_mfem.result_review import ReviewPolicy
 
 
 def _geo_text(dsl: Any, workdir: Any) -> str | None:
@@ -97,6 +101,8 @@ async def _parse(state: dict[str, Any]) -> dict[str, Any]:
         res = await parse_intent(
             state["llm"], state["intent"], ask_user=state.get("ask_user") or console_ask,
             include_state_snapshot=state.get("include_state_snapshot", True),
+            max_dofs=(state.get("accuracy_policy", AccuracyPolicy()).max_dofs
+                      if state.get("accuracy_policy", AccuracyPolicy()).enabled else None),
         )
         state["dsl"] = res.dsl
         state["assumptions"] = res.assumptions
@@ -110,13 +116,46 @@ async def _parse(state: dict[str, Any]) -> dict[str, Any]:
 
 
 async def _sanity_check(state: dict[str, Any]) -> dict[str, Any]:
-    """SANITY_CHECK: pre-run quantitative domain checks on a valid DSL.
-
-    This node is advisory for now: it records warnings/suggestions, then always
-    lets the flow continue to RUN.  Hard-stop rules can be added later by giving
-    SanityIssue level="error" and routing on report.ok.
-    """
+    """Record pre-run evidence and bound advisory mesh proposals by resources."""
     report = sanity_check(state["dsl"])
+    policy = state.get("accuracy_policy", AccuracyPolicy())
+    dsl = state["dsl"]
+    mesh_issues = [i for i in report.issues
+                   if (i.suggestion or {}).get("field") == "domain.mesh.resolution"]
+    deferred = set()
+    cost = structured_dofs(dsl)
+    # Keep one uniform refinement's headroom, but never silently coarsen a mesh.
+    limit = max(cost or 0, policy.max_dofs // 2**dsl.domain.dim)
+    state["sanity_mesh_dof_limit"] = limit if policy.enabled else None
+    if mesh_issues:
+        current = list(dsl.domain.mesh.resolution)
+        requested = [max([current[a]] + [i.suggestion["value"][a] for i in mesh_issues])
+                     for a in range(dsl.domain.dim)]
+        allowed = bounded_resolution(dsl, requested, limit) if policy.enabled else requested
+        if not policy.allow_mesh_refinement:
+            allowed = current
+        if allowed != requested:
+            evidence = {"requested_resolution": requested, "allowed_resolution": allowed,
+                        "estimated_dofs": structured_dofs(dsl, allowed),
+                        "sanity_initial_dof_budget": limit, "actual_dof_limit": policy.max_dofs,
+                        "reason": "mesh_locked" if not policy.allow_mesh_refinement else "reserve_refinement_budget"}
+            state.setdefault("mesh_budget_history", []).append(evidence)
+            state["trace"].append("SANITY_MESH_BUDGET → " + json.dumps(evidence))
+            updated = []
+            for issue in report.issues:
+                if issue in mesh_issues:
+                    suggestion = {**issue.suggestion, "value": allowed,
+                                  "reason": "预算/需求约束下的部分建议；原分辨率警告仍未消除"}
+                    if allowed == current:
+                        deferred.add(issue.code)
+                        suggestion = None
+                    issue = replace(issue, suggestion=suggestion,
+                                    message=issue.message + " Mesh adjustment limited by budget/requirement; warning retained.")
+                updated.append(issue)
+            report = SanityReport(updated)
+    # Retain warnings as evidence, but don't ask the LLM to evade the limit by
+    # altering the physical feature named by a deferred issue.
+    state["sanity_actionable"] = SanityReport([i for i in report.issues if i.code not in deferred])
     state["sanity"] = report
     state.setdefault("sanity_history", []).append(report)
     # Oscillation guard: revisiting a DSL state we already checked means the
@@ -151,14 +190,15 @@ async def _sanity_repair(state: dict[str, Any]) -> dict[str, Any]:
     through to tier L, and to tier U when no LLM is configured.
     """
     state["sanity_attempts"] = state.get("sanity_attempts", 0) + 1
-    dg = _sanity_diagnosis(state["sanity"])
+    actionable = state.get("sanity_actionable", state["sanity"])
+    dg = _sanity_diagnosis(actionable)
     state["sanity_diagnosis"] = dg
     policy = state.get("repair_policy", "full")
 
     res: RepairResult | None = None
     tier = "L"
     if policy != "llm_only":
-        prop = propose_sanity_patch(state["sanity"])
+        prop = propose_sanity_patch(actionable)
         if prop is not None:
             res = _apply_proposal(state["dsl"], prop, dg.suspect_fields)
             if res is not None:
@@ -172,6 +212,17 @@ async def _sanity_repair(state: dict[str, Any]) -> dict[str, Any]:
         else:
             res = await repair(state["llm"], state["dsl"], dg, intent=state.get("intent"))
 
+    # The LLM-only repair path is subject to the same resource/requirement guard.
+    if res.dsl is not None:
+        before = state["dsl"].domain.mesh
+        after = res.dsl.domain.mesh
+        policy = state.get("accuracy_policy", AccuracyPolicy())
+        limit = state.get("sanity_mesh_dof_limit")
+        cost = structured_dofs(res.dsl)
+        changed_mesh = after != before
+        if changed_mesh and ((not policy.allow_mesh_refinement) or
+                             (limit is not None and cost is not None and cost > limit)):
+            res = RepairResult(None, [], "", error="sanity_mesh_patch_exceeds_budget_or_requirement")
     state["sanity_repair"] = res
     state["sanity_tier"] = tier
     state["trace"].append(
@@ -200,21 +251,94 @@ async def _run(state: dict[str, Any]) -> dict[str, Any]:
     # An older successful check must not label a newer failed solve as accurate.
     state.pop("accuracy", None)
     state.pop("accuracy_warning", None)
+    if state.get("result_review_policy") is not None:
+        state["result_review_status"] = "not_run"
+    if state.get("result_review_policy") is not None and state["dsl"].problem.type != "steady_heat":
+        state["result_review_status"] = "unsupported"
+        state["result_review_stop_reason"] = "result_review_unsupported_transient"
+        state["trace"].append("RESULT_REVIEW → 当前仅支持稳态；未执行求解")
+        return state
     policy = state.get("accuracy_policy", AccuracyPolicy())
     estimate = policy.enabled and accuracy_mod.unsupported_reason(state["dsl"]) is None
     started = time.monotonic()
+    timeout = state.get("timeout", 1200)
+    if state.get("result_review_policy") is not None:
+        timeout = min(timeout, state["result_review_policy"].solve_timeout)
     rep = runner.probe_dsl(
         state["dsl"], state["workdir"],
-        name=state.get("name", "probe"), timeout=state.get("timeout", 1200),
+        name=state.get("name", "probe"), timeout=timeout,
         dump_solution=state.get("dump_solution", False),
         estimate_error=estimate, max_dofs=policy.max_dofs if estimate else None,
     )
     state["last_run_seconds"] = time.monotonic() - started
     state["report"] = rep
+    numerical_history = state.setdefault("numerical_history", [])
+    numerical_history.append(review_mod.json_safe({
+        "attempt": len(numerical_history), "measurements": diag_mod.numerical_context(rep, state["dsl"]),
+        "changes": state.pop("pending_runtime_patch", []),
+        "execution": {"ok": rep.ok, "phase": rep.phase, "timed_out": rep.timed_out},
+        "seconds": state["last_run_seconds"],
+    }))
     if (rep.diag or {}).get("zz_budget_exceeded"):
         state["accuracy_stop_reason"] = "accuracy_dof_budget_exhausted"
     state["trace"].append(f"RUN → phase={rep.phase}"
                           + (f" converged={rep.diag.get('converged')}" if rep.diag else ""))
+    return state
+
+
+async def _result_review(state: dict[str, Any]) -> dict[str, Any]:
+    """Review the actual RUN result before physical/ZZ acceptance; reuse its files."""
+    policy = state["result_review_policy"]
+    history = state.setdefault("result_review_history", [])
+    used = state.get("result_review_repairs", 0)
+    bounded = policy.model_copy(update={"max_repairs": max(0, policy.max_repairs - used),
+                                       "max_review_calls": max(0, policy.max_review_calls - state.get("result_review_calls", 0)),
+                                       "solve_timeout": min(policy.solve_timeout, state.get("timeout", 1200))})
+    work = Path(state["workdir"])
+    review_dir = work / "result_review" / f"cycle_{len(history):02d}"
+    accuracy = state.get("accuracy_policy", AccuracyPolicy())
+    estimate = accuracy.enabled and accuracy_mod.unsupported_reason(state["dsl"]) is None
+    try:
+        result = await review_mod.run_result_review(
+            state["dsl"], review_dir, llm=state.get("result_review_llm") or state.get("llm"),
+            policy=bounded, initial_report=state["report"], initial_workdir=work,
+            initial_seconds=state.get("last_run_seconds", 0), name=state.get("name", "probe"),
+            estimate_error=estimate, max_dofs=accuracy.max_dofs if estimate else None,
+            ask_confirm=state.get("ask_confirm"),
+            prior_history=[{**entry, "cycle": index} for index, cycle in enumerate(history)
+                           for entry in cycle.get("history", [])],
+        )
+        history.append(result)
+        state["result_review_repairs"] = used + result["repairs"]
+        state["result_review_calls"] = state.get("result_review_calls", 0) + result["review_calls"]
+        # Select only an explicitly accepted solve or the recorded best candidate.
+        # Keeping the best artifacts never turns an unaccepted field into success.
+        selected = result.get("selected_round", result["accepted_round"])
+        if selected is None:
+            selected = result["best_round"]
+        if selected is None:
+            selected = len(result["rounds"]) - 1
+        folder = review_dir / result["rounds"][selected]["directory"]
+        state["dsl"] = HeatDSL.from_dict(json.loads((folder / "dsl.json").read_text()))
+        state["report"] = runner.RunReport(**json.loads((folder / "run_report.json").read_text()))
+        state["last_run_seconds"] = result["rounds"][selected]["seconds"]
+        review_mod.copy_solver_artifacts(folder, work, state["dsl"], state.get("name", "probe"))
+        state["result_review_status"] = result["status"]
+        state.pop("result_review_stop_reason", None)
+        if result["status"] != "accepted":
+            state["result_review_stop_reason"] = "result_review_" + result["reason"]
+        state["trace"].append(f"RESULT_REVIEW → {result['status']} "
+                              f"calls={result['review_calls']} repairs={result['repairs']} ({result['reason']})")
+    except Exception as exc:
+        state["result_review_status"] = "halt"
+        state["result_review_stop_reason"] = f"result_review_failed: {type(exc).__name__}: {exc}"
+        state["trace"].append(state["result_review_stop_reason"])
+    review_mod.save(work / "result_review_report.json", {
+        "policy": policy.model_dump(), "status": state["result_review_status"],
+        "stop_reason": state.get("result_review_stop_reason"),
+        "calls": state.get("result_review_calls", 0), "repairs": state.get("result_review_repairs", 0),
+        "history": history,
+    })
     return state
 
 
@@ -325,6 +449,9 @@ def _save_accuracy(state: dict[str, Any]) -> None:
         "warning": state.get("accuracy_warning"),
         "flow_status": state["status"], "halt_reason": state.get("halt_reason"),
         "history": state.get("accuracy_history", []),
+        "mesh_budget_history": state.get("mesh_budget_history", []),
+        "numerical_history": state.get("numerical_history", []),
+        "sanity_issues": [i.as_dict() for i in state["sanity"].issues] if state.get("sanity") else [],
         "result_dsl_signature": state["accuracy_history"][-1]["dsl_signature"] if state.get("accuracy") else None,
         "latest_run_phase": state["report"].phase if state.get("report") else None,
         "final_dsl_signature": _dsl_signature(state["dsl"]) if state.get("dsl") else None,
@@ -335,6 +462,8 @@ def _save_accuracy(state: dict[str, Any]) -> None:
 
 async def _diagnose(state: dict[str, Any]) -> dict[str, Any]:
     rule_dg = diag_mod.diagnose(state["report"], state["dsl"], state.get("phys"))
+    if rule_dg is not None:
+        rule_dg.attempt_history = list(state.get("numerical_history", []))
     state["rule_diagnosis"] = rule_dg  # 确定性基线(留作 ablation / 日志)
     state["trace"].append(
         f"DIAGNOSE → {rule_dg.category}/{rule_dg.klass} suspect={rule_dg.suspect_fields}"
@@ -387,6 +516,7 @@ async def _repair(state: dict[str, Any]) -> dict[str, Any]:
     state["repair_tier"] = tier
     if res.dsl is not None:
         state["dsl"] = res.dsl
+        state["pending_runtime_patch"] = res.changes
     step = f" [{tier}:{state['ladder_step']}]" if tier == "H" else f" [{tier}]"
     state["trace"].append(
         f"REPAIR #{state['attempts']}{step} → {res.changes}"
@@ -420,6 +550,8 @@ async def _halt(state: dict[str, Any]) -> dict[str, Any]:
 
 
 def _halt_reason(state: dict[str, Any]) -> str:
+    if state.get("result_review_stop_reason"):
+        return state["result_review_stop_reason"]
     if state.get("accuracy_stop_reason"):
         return state["accuracy_stop_reason"]
     dg = state.get("diagnosis")
@@ -454,7 +586,7 @@ def _parsed(s: dict) -> bool:
 
 
 def _sanity_actionable_issues(s: dict) -> list:
-    report = s.get("sanity")
+    report = s.get("sanity_actionable", s.get("sanity"))
     if report is None:
         return []
     return [i for i in report.issues if i.level in ("warning", "error")]
@@ -471,7 +603,7 @@ def _needs_sanity_review(s: dict) -> bool:
     if s.get("sanity_attempts", 0) >= s.get("max_sanity_attempts", 3):
         return False
     policy = s.get("repair_policy", "full")
-    if policy != "llm_only" and propose_sanity_patch(s["sanity"]) is not None:
+    if policy != "llm_only" and propose_sanity_patch(s.get("sanity_actionable", s["sanity"])) is not None:
         return True
     return s.get("llm") is not None and policy != "deterministic_only"
 
@@ -543,10 +675,13 @@ def build_flow(with_parse: bool = False, *, enable_sanity: bool = True) -> Flow:
     with_parse=True prepends a PARSE node (NL intent → DSL) so the flow runs the
     full NL→DSL→Run→Diagnose→Repair chain; otherwise it starts from state["dsl"].
     enable_sanity=False bypasses the pre-run SANITY_CHECK branch for ablation.
+    A result_review_policy in state enables LLM algebraic review after each RUN,
+    before physical/ZZ acceptance; absent/None preserves the existing routing.
     """
     f = Flow()
     nodes = [
         ("run", _run), ("phys_check", _phys_check), ("diagnose", _diagnose),
+        ("result_review", _result_review),
         ("accuracy_check", _accuracy_check), ("accuracy_repair", _accuracy_repair),
         ("accuracy_confirm", _accuracy_confirm),
         ("repair", _repair), ("confirm", _confirm), ("done", _done), ("halt", _halt),
@@ -576,9 +711,12 @@ def build_flow(with_parse: bool = False, *, enable_sanity: bool = True) -> Flow:
         f.add_edge("sanity_confirm", "sanity_check", _sanity_confirmed)
         f.add_edge("sanity_confirm", "halt", _sanity_has_errors)
         f.add_edge("sanity_confirm", "run")
-    f.add_edge("run", "halt", lambda s: bool(s.get("accuracy_stop_reason")))
+    f.add_edge("run", "halt", lambda s: bool(s.get("accuracy_stop_reason") or s.get("result_review_stop_reason")))
+    f.add_edge("run", "result_review", lambda s: s.get("result_review_policy") is not None and _ran_ok(s))
     f.add_edge("run", "phys_check", _ran_ok)
     f.add_edge("run", "diagnose")  # compile/run failure
+    f.add_edge("result_review", "halt", lambda s: bool(s.get("result_review_stop_reason")))
+    f.add_edge("result_review", "phys_check")
     f.add_edge("phys_check", "accuracy_check", _phys_ok)
     f.add_edge("phys_check", "diagnose")
     f.add_edge("accuracy_check", "done", lambda s:
@@ -617,11 +755,15 @@ async def run_repair_loop(
     repair_policy: str = "full",
     dump_solution: bool = False,
     accuracy_policy: AccuracyPolicy | None = None,
+    result_review_policy: ReviewPolicy | None = None,
+    result_review_llm: Any = None,
 ) -> dict[str, Any]:
     """Drive the closed loop from a built DSL until DONE or HALT.
 
     llm_diagnose=True turns on the LLM enrichment in the DIAGNOSE node (reads
     DSL + geo + logs); False keeps it rule-only (deterministic baseline).
+    result_review_policy enables proactive post-solve review; result_review_llm
+    optionally separates its client/log from parsing and other repair calls.
     """
     state = {
         "dsl": dsl, "llm": llm, "workdir": workdir, "ask_confirm": ask_confirm,
@@ -633,6 +775,7 @@ async def run_repair_loop(
         "repair_policy": repair_policy,
         "dump_solution": dump_solution,
         "accuracy_policy": accuracy_policy or AccuracyPolicy(),
+        "result_review_policy": result_review_policy, "result_review_llm": result_review_llm,
         "attempts": 0, "trace": [], "dsl_history": [],
     }
     return await build_flow(enable_sanity=enable_sanity).run(state)
@@ -656,6 +799,8 @@ async def run_from_intent(
     dump_solution: bool = False,
     include_state_snapshot: bool = True,
     accuracy_policy: AccuracyPolicy | None = None,
+    result_review_policy: ReviewPolicy | None = None,
+    result_review_llm: Any = None,
 ) -> dict[str, Any]:
     """Full chain: NL intent → DSL → closed loop, until DONE or HALT."""
     state = {
@@ -670,6 +815,7 @@ async def run_from_intent(
         "repair_policy": repair_policy,
         "dump_solution": dump_solution,
         "accuracy_policy": accuracy_mod.constrain_policy(accuracy_policy or AccuracyPolicy(), intent),
+        "result_review_policy": result_review_policy, "result_review_llm": result_review_llm,
         "attempts": 0, "trace": [], "dsl_history": [],
     }
     return await build_flow(with_parse=True, enable_sanity=enable_sanity).run(state)

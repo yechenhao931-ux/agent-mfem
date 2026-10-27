@@ -25,7 +25,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-from contextlib import redirect_stdout
+from contextlib import ExitStack, redirect_stdout
 import copy
 from dataclasses import asdict
 import hashlib
@@ -49,6 +49,7 @@ from agent_mfem.accuracy import AccuracyPolicy  # noqa: E402
 from agent_mfem.llm import LLMClient  # noqa: E402
 from agent_mfem.observability import RunLogger  # noqa: E402
 from agent_mfem.runner import is_built, mfem_dir  # noqa: E402
+from agent_mfem.result_review import ReviewPolicy  # noqa: E402
 from scripts.compare_fields import Score, score  # noqa: E402
 
 # Fields the NL pins down. Any disagreement here means two runs read the same
@@ -118,6 +119,13 @@ def _score_dict(value) -> dict | None:
     return {k: None if isinstance(v, float) and not math.isfinite(v) else v for k, v in data.items()}
 
 
+def _score_run(case: Path, workdir: Path, run: dict, probe: int | None = None):
+    if run.get("halt_reason") == "accuracy_dof_budget_exhausted":
+        ndofs = (run.get("solver_diag") or {}).get("ndofs", "未知")
+        raise ValueError(f"求解前自由度预算超限（ndofs={ndofs}），未生成本轮温度场；不是缺少 --dump-solution")
+    return score(case, workdir, probe)
+
+
 def _reference_status(run: dict, tol: float) -> str:
     # A valid last solve may stop at the later accuracy gate. Runtime failures
     # must not pass by accidentally scoring a stale GF left in the directory.
@@ -154,6 +162,10 @@ def _save_report(out: Path, runs: list[dict], tol: float, *, source: dict | None
                        "reference_pass": sum(_reference_status(r, tol) == "PASS" for r in runs),
                        "zz_satisfied": sum((r.get("accuracy") or {}).get("status") == "satisfied" for r in runs)},
             "runs": _serializable_runs(runs, tol)}
+    enabled = [r for r in runs if r.get("result_review_enabled")]
+    if enabled:
+        data["counts"].update(result_review_enabled=len(enabled),
+                              result_review_accepted=sum(r.get("result_review_status") == "accepted" for r in enabled))
     (out / "report.json").write_text(json.dumps(data, ensure_ascii=False, indent=2, allow_nan=False), encoding="utf-8")
     print(buffer.getvalue(), end="")
 
@@ -204,7 +216,8 @@ def _tool_calls(jsonl: Path) -> list[str] | None:
 
 
 async def _one(intent: str, workdir: Path, temperature: float | None,
-               timeout: float, accuracy_policy: AccuracyPolicy | None = None) -> dict[str, Any]:
+               timeout: float, accuracy_policy: AccuracyPolicy | None = None,
+               result_review_policy: ReviewPolicy | None = None) -> dict[str, Any]:
     """One independent NL → … → solution run. Never blocks on the console.
 
     Each run gets its own LLM client and log, so the tool calls below can be
@@ -221,15 +234,20 @@ async def _one(intent: str, workdir: Path, temperature: float | None,
         return True
 
     t0 = time.time()
-    with RunLogger(path=workdir / "llm") as rl:
+    with ExitStack() as stack:
+        rl = stack.enter_context(RunLogger(path=workdir / "llm"))
         kw = {} if temperature is None else {"temperature": temperature}
         llm = LLMClient(logger=rl, **kw)
+        review_rl = (stack.enter_context(RunLogger(path=workdir / "result_review_llm"))
+                     if result_review_policy is not None else None)
+        review_llm = LLMClient(logger=review_rl, **kw) if review_rl is not None else None
         try:
             state = await run_from_intent(
                 intent, llm, workdir,
                 ask_user=ask_user, ask_confirm=ask_confirm,
                 name="run", timeout=timeout, dump_solution=True,
                 accuracy_policy=policy,
+                result_review_policy=result_review_policy, result_review_llm=review_llm,
             )
         except Exception as exc:  # Keep usage from completed calls even if a later call fails.
             return {
@@ -238,7 +256,11 @@ async def _one(intent: str, workdir: Path, temperature: float | None,
                 "tool_calls": _tool_calls(workdir / "llm.jsonl"),
                 "assumptions": [], "dsl": None, "seconds": time.time() - t0,
                 "accuracy_mode": policy.mode, "accuracy": None,
-                **rl.usage_summary(),
+                "result_review_enabled": result_review_policy is not None,
+                "result_review_status": "error" if result_review_policy is not None else "disabled",
+                "result_review_calls": review_rl.turns if review_rl else 0,
+                "result_review_usage": review_rl.usage_summary() if review_rl else None,
+                **_combined_usage(rl, review_rl),
             }
     elapsed = time.time() - t0
 
@@ -255,9 +277,20 @@ async def _one(intent: str, workdir: Path, temperature: float | None,
         "accuracy": state["accuracy"].as_dict() if state.get("accuracy") else None,
         "accuracy_attempts": state.get("accuracy_attempts", 0),
         "accuracy_warning": state.get("accuracy_warning"),
+        "mesh_budget_history": state.get("mesh_budget_history", []),
+        "numerical_history": state.get("numerical_history", []),
+        "solver_diag": state["report"].diag if state.get("report") else None,
         "solver_phase": state["report"].phase if state.get("report") else None,
         "solver_ok": state["report"].ok if state.get("report") else None,
         "phys_check_ok": state["phys"].ok if state.get("phys") else None,
+        "result_review_enabled": result_review_policy is not None,
+        "result_review_status": state.get("result_review_status", "not_run" if result_review_policy else "disabled"),
+        "result_review_calls": review_rl.turns if review_rl else 0,
+        "result_review_repairs": state.get("result_review_repairs", 0),
+        "result_review_stop_reason": state.get("result_review_stop_reason"),
+        "result_review_usage": review_rl.usage_summary() if review_rl else None,
+        "result_review_tool_calls": _tool_calls(workdir / "result_review_llm.jsonl") if review_rl else None,
+        "result_review_history": state.get("result_review_history", []),
         "attempts": state.get("attempts", 0),
         "parse_rounds": rounds,
         "asked": asked,
@@ -268,7 +301,22 @@ async def _one(intent: str, workdir: Path, temperature: float | None,
         "assumptions": state.get("assumptions") or [],
         "dsl": dsl.normalized() if dsl is not None else None,
         "seconds": elapsed,
-        **rl.usage_summary(),
+        **_combined_usage(rl, review_rl),
+    }
+
+
+def _combined_usage(*loggers) -> dict:
+    """Sum API-reported subtotals, retaining missing-usage coverage on failures."""
+    usages = [logger.usage_summary() for logger in loggers if logger is not None]
+    reported = sum(u["usage_reported_calls"] for u in usages)
+    missing = sum(u["usage_missing_calls"] for u in usages)
+    available = reported > 0 or missing == 0
+    return {
+        **{key: sum(u[key] or 0 for u in usages) if available else None
+           for key in ("prompt_tokens", "completion_tokens", "total_tokens")},
+        "token_source": "api_usage" if available else "unavailable",
+        "usage_reported_calls": reported, "usage_missing_calls": missing,
+        "usage_complete": missing == 0,
     }
 
 
@@ -316,6 +364,21 @@ def _report(runs: list[dict[str, Any]], tol: float) -> None:
     print(f"  ZZ 空间指标达标 : {zz_pass}/{len(runs)}  (有效判断 {zz_assessed}/{len(runs)}；不是温度误差)")
     print(f"  流程正常完成   : {done}/{len(runs)}  (原始 status=done；不改写历史 HALT)")
     print("  三项独立报告；参考误差达标不代表完整物理验收，ZZ N/A/disabled 不算达标。")
+
+    reviewed = [r for r in runs if r.get("result_review_enabled")]
+    if reviewed:
+        print("\n  ── LLM 结果审阅（独立于参考误差与 ZZ）──")
+        for i, r in enumerate(runs, 1):
+            if not r.get("result_review_enabled"):
+                continue
+            tokens = (r.get("result_review_usage") or {}).get("total_tokens")
+            print(f"  第 {i} 次: {r.get('result_review_status', 'not_run')}，"
+                  f"审阅请求 {r.get('result_review_calls', 0)} 次，修复 {r.get('result_review_repairs', 0)} 次，"
+                  f"审阅 tokens={tokens if tokens is not None else 'N/A'}")
+            if r.get("result_review_stop_reason"):
+                print(f"    停止原因: {r['result_review_stop_reason']}")
+        passed = sum(r.get("result_review_status") == "accepted" for r in reviewed)
+        print(f"  代数结果审阅通过 : {passed}/{len(reviewed)}；下方总 token 已包含审阅用量。")
 
     print("\n  ── Token 用量（API usage）──")
     for i, r in enumerate(runs, 1):
@@ -392,6 +455,13 @@ async def main() -> int:
                    help="ZZ report 仅诊断（默认）；adaptive 允许受约束的精度改进")
     p.add_argument("--no-accuracy-check", action="store_true", help="关闭 ZZ（消融），不记作 ZZ 达标")
     p.add_argument("--accuracy-target", type=float, default=.02, help="ZZ 目标，与 --tol 独立")
+    p.add_argument("--llm-result-review", action="store_true",
+                   help="每次稳态求解后调用 LLM 审阅真实残差，允许受约束的求解器修复")
+    p.add_argument("--review-max-repairs", type=int, default=2, help="每次测评的结果审阅修复预算（默认 2）")
+    p.add_argument("--review-max-calls", type=int, default=8, help="每次测评的审阅调用预算，含重复/无效提案（默认 8）")
+    p.add_argument("--review-timeout", type=float, default=60, help="单次模型审阅超时秒数（默认 60）")
+    p.add_argument("--review-residual-tol", type=float, default=1e-8,
+                   help="独立真实相对残差验收阈值；与参考误差 --tol 无关")
     p.add_argument("--probe", type=int, default=None, help="每轴探针点数")
     p.add_argument("--timeout", type=float, default=1200, help="单次编译+运行超时(秒)")
     # Variance measured at near-greedy decoding says little: any pipeline looks
@@ -404,6 +474,8 @@ async def main() -> int:
     if args.tol is not None and (not math.isfinite(args.tol) or args.tol <= 0):
         p.error("--tol 必须为有限正数")
     if args.report_only:
+        if args.llm_result_review:
+            p.error("--report-only 只重报已有结果，不能启用新的 LLM 审阅")
         if args.case:
             p.error("--report-only 不接受用例目录位置参数")
         try:
@@ -426,6 +498,12 @@ async def main() -> int:
     try:
         policy = AccuracyPolicy(mode=args.accuracy_mode, enabled=not args.no_accuracy_check,
                                 relative_target=args.accuracy_target)
+        review_policy = (ReviewPolicy(relative_residual=args.review_residual_tol,
+                                      max_repairs=args.review_max_repairs,
+                                      max_review_calls=args.review_max_calls,
+                                      review_timeout=args.review_timeout,
+                                      solve_timeout=min(args.timeout, 120))
+                         if args.llm_result_review else None)
     except ValueError as error:
         p.error(str(error))
 
@@ -446,6 +524,7 @@ async def main() -> int:
     (out / "experiment.json").write_text(json.dumps({
         "case": str(args.case.resolve()), "reference_tolerance": args.tol,
         "accuracy_policy": policy.model_dump(), "repeats": args.repeats,
+        "result_review_policy": review_policy.model_dump() if review_policy else None,
         "temperature": args.temperature, "probe": args.probe,
     }, indent=2, ensure_ascii=False), encoding="utf-8")
 
@@ -455,6 +534,7 @@ async def main() -> int:
 
     print(f"温度     : {args.temperature if args.temperature is not None else 'LLMClient 默认'}")
     print(f"ZZ       : {'关闭' if not policy.enabled else policy.mode}；目标 {policy.relative_target:.2%}，与参考误差判据独立")
+    print(f"结果审阅 : {'LLM（稳态，真实残差检查 + 求解器修复）' if review_policy else '关闭'}")
 
     runs: list[dict[str, Any]] = []
     for i in range(1, args.repeats + 1):
@@ -462,16 +542,19 @@ async def main() -> int:
         workdir.mkdir(exist_ok=True)
         print(f"\n  ── 第 {i}/{args.repeats} 次 ──", flush=True)
         try:
-            r = await _one(intent, workdir, args.temperature, args.timeout, accuracy_policy=policy)
+            r = await _one(intent, workdir, args.temperature, args.timeout, accuracy_policy=policy,
+                           result_review_policy=review_policy)
         except Exception as e:  # noqa: BLE001  一次崩溃不该带走整轮统计
             r = {"status": "error", "halt_reason": f"{type(e).__name__}: {e}",
                  "attempts": 0, "parse_rounds": None, "asked": [],
                  "tool_calls": None, "assumptions": [], "dsl": None, "seconds": 0.0,
                  "accuracy_mode": policy.mode, "accuracy": None}
+            r.update(result_review_enabled=review_policy is not None,
+                     result_review_status="error" if review_policy else "disabled")
         # Scoring is separate from running: a run can finish yet be unscorable
         # (nothing dumped, or a mesh that does not overlap the reference).
         try:
-            r["score"] = score(args.case, workdir, args.probe)
+            r["score"] = _score_run(args.case, workdir, r, args.probe)
         except (ValueError, SystemExit) as e:
             r["score"] = None
             r["score_error"] = str(e)
@@ -479,6 +562,8 @@ async def main() -> int:
         runs.append(r)
         (out / "summary.json").write_text(json.dumps(_serializable_runs(runs, args.tol),
                                           indent=2, ensure_ascii=False, allow_nan=False), encoding="utf-8")
+        if r.get("halt_reason"):
+            print(f"    停止原因: {r['halt_reason']}")
         print(f"    {r['status']}  "
               + (f"Max {r['score'].rel_max:.4%}" if r.get("score") else "无分数"))
 

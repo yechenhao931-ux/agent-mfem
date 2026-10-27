@@ -15,6 +15,7 @@ The `Diagnosis.suspect_fields` is the whitelist the REPAIR step is allowed to ed
 from __future__ import annotations
 
 import re
+import math
 from dataclasses import dataclass, field
 
 from agent_mfem.dsl import HeatDSL, render
@@ -105,6 +106,39 @@ class Diagnosis:
     evidence: str
     suspect_fields: list[str] = field(default_factory=list)
     root_cause: str = ""  # filled by the optional LLM diagnoser; "" for the rule baseline
+    measurements: dict = field(default_factory=dict)
+    attempt_history: list[dict] = field(default_factory=list)
+
+
+def numerical_context(report: RunReport, dsl: HeatDSL) -> dict:
+    """Measured solver facts and explicitly labelled nominal mesh dimensions."""
+    diag = report.diag or {}
+    mesh = dsl.domain.mesh
+    sizes = [length / cells / (2 ** mesh.refine)
+             for length, cells in zip(dsl.domain.size, mesh.resolution)]
+    residual, rhs = diag.get("true_residual_l2"), diag.get("rhs_l2")
+    valid = (report.ok and report.phase == "done"
+             and diag.get("residual_norm") == "l2_unpreconditioned_eliminated_system"
+             and all(type(v) in (int, float) and math.isfinite(v) and v >= 0 for v in (residual, rhs)))
+    iterations = diag.get("iterations", diag.get("last_iterations"))
+    return {
+        "solver": {"config": dsl.numerics.solver.model_dump(),
+                   "reported_converged": diag.get("converged"), "iterations": iterations,
+                   "iteration_scope": "last_step" if dsl.problem.type == "transient_heat" else "solve",
+                   "iteration_limit_reached": isinstance(iterations, int) and iterations >= dsl.numerics.solver.max_iter,
+                   "internal_initial_norm": diag.get("initial_residual"),
+                   "internal_final_norm": diag.get("final_residual", diag.get("last_residual")),
+                   "true_residual_available": valid,
+                   "true_relative_residual": residual/rhs if valid and rhs > 0 else None},
+        "mesh": {"backend": mesh.backend, "element": mesh.element,
+                 "domain_size_m": list(dsl.domain.size), "resolution": list(mesh.resolution),
+                 "refine": mesh.refine, "nominal_cell_sizes_m": sizes,
+                 "nominal_aspect_ratio": max(sizes)/min(sizes),
+                 "spacing_basis": "cartesian" if mesh.backend == "builtin" else "density_hint_only",
+                 "actual_element_quality": "not_measured", "condition_number": "not_measured",
+                 "dofs": diag.get("ndofs"), "elements": diag.get("num_elements"),
+                 "essential_tdofs": diag.get("essential_tdofs"), "order": dsl.numerics.fem.order},
+    }
 
 
 def _material_fields(dsl: HeatDSL) -> list[str]:
@@ -171,16 +205,20 @@ def diagnose(
         # A *validated* DSL that won't compile points at a render bug, not the
         # DSL (category C). field_map still tells which field's lines broke.
         fields = _locate_compile_fields(report.compile_log, report.field_map or render(dsl).field_map)
-        return Diagnosis("compile", "C", "compile_error", _tail(report.compile_log), fields)
+        return Diagnosis("compile", "C", "compile_error", _tail(report.compile_log), fields,
+                         measurements=numerical_context(report, dsl))
 
     if report.phase == "run":
         if report.timed_out:
-            return Diagnosis("run", "A", "timeout", "execution timed out", _suspect("timeout", dsl))
+            return Diagnosis("run", "A", "timeout", "execution timed out", _suspect("timeout", dsl),
+                             measurements=numerical_context(report, dsl))
         ev = _tail(report.stderr) or f"exit code {report.returncode}"
-        return Diagnosis("run", "A", "crash", ev, _suspect("crash", dsl))
+        return Diagnosis("run", "A", "crash", ev, _suspect("crash", dsl),
+                         measurements=numerical_context(report, dsl))
 
     # phase == "done": defer to the physical check
     if phys is None or phys.ok:
         return None
     klass = _phys_klass(phys.failures)
-    return Diagnosis("physical", "A", klass, "; ".join(phys.failures), _suspect(klass, dsl))
+    return Diagnosis("physical", "A", klass, "; ".join(phys.failures), _suspect(klass, dsl),
+                     measurements=numerical_context(report, dsl))

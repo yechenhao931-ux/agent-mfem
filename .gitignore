@@ -38,3 +38,7 @@ solution/
 # Case114: independent, refinement-checked reference field and its mesh.
 !/case/case114/ref.gf
 !/case/case114/ref.mesh
+
+# Case115: independently solved, export-checked reference pair.
+!/case/case115/ref.gf
+!/case/case115/ref.mesh

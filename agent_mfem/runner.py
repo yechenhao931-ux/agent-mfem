@@ -144,6 +144,8 @@ def compile_and_run(
     r = run_binary(binary, cwd=cwd or Path(cpp).parent, timeout=timeout)
     diag = parse_diag(r["stdout"])
     done = r["returncode"] == 0 and not r["timed_out"] and diag is not None
+    if diag and diag.get("zz_budget_exceeded"):
+        done = False  # Clean process exit is not a completed heat solve.
     return RunReport(
         ok=done,
         phase="done" if done else "run",

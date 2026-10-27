@@ -1,0 +1,501 @@
+{
+  "case": "case115",
+  "decision_source": "offline_scripted_configurations",
+  "llm_calls": 0,
+  "sanity_applied": false,
+  "policy": {
+    "relative_residual": 1e-8,
+    "absolute_residual": 1e-10,
+    "max_repairs": 2,
+    "max_iterations": 5000,
+    "solve_timeout": 120
+  },
+  "references": {
+    "reference": {
+      "nx": 800,
+      "ny": 8,
+      "dofs": 7209,
+      "free_system_relative_residual": 1.6319819147973507e-11,
+      "export_max_error_K": 2.842170943040401e-14,
+      "ascii_export": true
+    },
+    "reference_fine": {
+      "nx": 1600,
+      "ny": 16,
+      "dofs": 27217,
+      "free_system_relative_residual": 3.169996294067875e-11,
+      "export_max_error_K": 2.842170943040401e-14,
+      "ascii_export": true
+    }
+  },
+  "reference_change_K": 0.0004529483006621149,
+  "reference_change_limit_K": 0.01,
+  "samples": 6561,
+  "field_limit_K": 0.4,
+  "normalization_K": 80,
+  "rounds": [
+    {
+      "name": "initial",
+      "solver": {
+        "type": "cg",
+        "preconditioner": "jacobi",
+        "tol": 1e-8,
+        "max_iter": 1000
+      },
+      "resolution": [
+        400,
+        8
+      ],
+      "sanity": [
+        {
+          "level": "warning",
+          "code": "mesh_anisotropy_high",
+          "field": "domain.mesh.resolution",
+          "message": "Mesh cell sizes are strongly anisotropic; stretched cells can increase discretization error and make the linear system harder to solve.",
+          "metric": "max(cell_size) / min(cell_size)",
+          "value": {
+            "aspect_ratio": 200,
+            "cell_sizes": [
+              0.00025,
+              0.00000125
+            ],
+            "resolution": [
+              400,
+              8
+            ],
+            "coarsest_axes": [
+              "x"
+            ],
+            "finest_axes": [
+              "y"
+            ]
+          },
+          "threshold": "<= 5 preferred; warning >= 10",
+          "suggestion": {
+            "field": "domain.mesh.resolution",
+            "value": [
+              16000,
+              8
+            ],
+            "reason": "increase resolution along coarse axes to target aspect <= 5 without coarsening existing axes"
+          }
+        }
+      ],
+      "evidence": {
+        "E_solver": {
+          "config": {
+            "type": "cg",
+            "preconditioner": "jacobi",
+            "tol": 1e-8,
+            "max_iter": 1000
+          },
+          "reported_converged": false,
+          "iterations": 1000,
+          "initial_internal_norm": 1.2490239304519313,
+          "final_internal_norm": 0.9834339775986031
+        },
+        "E_residual": {
+          "available": true,
+          "l2": 214.86383905175504,
+          "rhs_l2": 7447780.900629748,
+          "relative": 0.000028849377004845458,
+          "passed": false,
+          "norm": "l2_unpreconditioned_eliminated_system",
+          "relative_limit": 1e-8,
+          "zero_rhs_absolute_limit": 1e-10
+        },
+        "E_field": {
+          "finite": true,
+          "basic_physical_check": {
+            "ok": false,
+            "failures": [
+              "not_converged (iters=1000, res=0.9834339775986031)",
+              "out_of_bounds T=[0.7523725164216892, 100] expected~[20.0, 100.0]"
+            ],
+            "expected_bounds": [
+              20,
+              100
+            ]
+          },
+          "T_min": 0.7523725164216892,
+          "T_max": 100,
+          "T_mean": 4.904089943298883
+        },
+        "E_discretization": {
+          "dofs": 3609,
+          "elements": 3200,
+          "essential_tdofs": 18,
+          "order": 1,
+          "spatial_error": "not_assessed",
+          "mesh_quality": "not_assessed"
+        },
+        "E_execution": {
+          "ok": true,
+          "phase": "done",
+          "returncode": 0,
+          "timed_out": false
+        },
+        "algebraic_acceptance": false
+      },
+      "problem_preserved": true,
+      "ascii_export": true,
+      "field_error": {
+        "max_error_K": 68.50615847758287,
+        "rms_K": 29.57718591126902,
+        "relative_to_80K": 0.8563269809697859,
+        "limit_K": 0.4,
+        "passed": false
+      }
+    },
+    {
+      "name": "more_iterations",
+      "solver": {
+        "type": "cg",
+        "preconditioner": "jacobi",
+        "tol": 1e-8,
+        "max_iter": 5000
+      },
+      "resolution": [
+        400,
+        8
+      ],
+      "sanity": [
+        {
+          "level": "warning",
+          "code": "mesh_anisotropy_high",
+          "field": "domain.mesh.resolution",
+          "message": "Mesh cell sizes are strongly anisotropic; stretched cells can increase discretization error and make the linear system harder to solve.",
+          "metric": "max(cell_size) / min(cell_size)",
+          "value": {
+            "aspect_ratio": 200,
+            "cell_sizes": [
+              0.00025,
+              0.00000125
+            ],
+            "resolution": [
+              400,
+              8
+            ],
+            "coarsest_axes": [
+              "x"
+            ],
+            "finest_axes": [
+              "y"
+            ]
+          },
+          "threshold": "<= 5 preferred; warning >= 10",
+          "suggestion": {
+            "field": "domain.mesh.resolution",
+            "value": [
+              16000,
+              8
+            ],
+            "reason": "increase resolution along coarse axes to target aspect <= 5 without coarsening existing axes"
+          }
+        }
+      ],
+      "evidence": {
+        "E_solver": {
+          "config": {
+            "type": "cg",
+            "preconditioner": "jacobi",
+            "tol": 1e-8,
+            "max_iter": 5000
+          },
+          "reported_converged": false,
+          "iterations": 5000,
+          "initial_internal_norm": 1.2490239304519313,
+          "final_internal_norm": 0.11062217485089808
+        },
+        "E_residual": {
+          "available": true,
+          "l2": 24.100000446452093,
+          "rhs_l2": 7447780.900629748,
+          "relative": 0.0000032358632414138706,
+          "passed": false,
+          "norm": "l2_unpreconditioned_eliminated_system",
+          "relative_limit": 1e-8,
+          "zero_rhs_absolute_limit": 1e-10
+        },
+        "E_field": {
+          "finite": true,
+          "basic_physical_check": {
+            "ok": false,
+            "failures": [
+              "not_converged (iters=5000, res=0.11062217485089808)",
+              "out_of_bounds T=[12.848933008184467, 100] expected~[20.0, 100.0]"
+            ],
+            "expected_bounds": [
+              20,
+              100
+            ]
+          },
+          "T_min": 12.848933008184467,
+          "T_max": 100,
+          "T_mean": 26.165406888493894
+        },
+        "E_discretization": {
+          "dofs": 3609,
+          "elements": 3200,
+          "essential_tdofs": 18,
+          "order": 1,
+          "spatial_error": "not_assessed",
+          "mesh_quality": "not_assessed"
+        },
+        "E_execution": {
+          "ok": true,
+          "phase": "done",
+          "returncode": 0,
+          "timed_out": false
+        },
+        "algebraic_acceptance": false
+      },
+      "problem_preserved": true,
+      "ascii_export": true,
+      "field_error": {
+        "max_error_K": 14.769295378330892,
+        "rms_K": 6.937438641697102,
+        "relative_to_80K": 0.18461619222913614,
+        "limit_K": 0.4,
+        "passed": false
+      }
+    },
+    {
+      "name": "gmres",
+      "solver": {
+        "type": "gmres",
+        "preconditioner": "jacobi",
+        "tol": 1e-8,
+        "max_iter": 5000
+      },
+      "resolution": [
+        400,
+        8
+      ],
+      "sanity": [
+        {
+          "level": "warning",
+          "code": "mesh_anisotropy_high",
+          "field": "domain.mesh.resolution",
+          "message": "Mesh cell sizes are strongly anisotropic; stretched cells can increase discretization error and make the linear system harder to solve.",
+          "metric": "max(cell_size) / min(cell_size)",
+          "value": {
+            "aspect_ratio": 200,
+            "cell_sizes": [
+              0.00025,
+              0.00000125
+            ],
+            "resolution": [
+              400,
+              8
+            ],
+            "coarsest_axes": [
+              "x"
+            ],
+            "finest_axes": [
+              "y"
+            ]
+          },
+          "threshold": "<= 5 preferred; warning >= 10",
+          "suggestion": {
+            "field": "domain.mesh.resolution",
+            "value": [
+              16000,
+              8
+            ],
+            "reason": "increase resolution along coarse axes to target aspect <= 5 without coarsening existing axes"
+          }
+        }
+      ],
+      "evidence": {
+        "E_solver": {
+          "config": {
+            "type": "gmres",
+            "preconditioner": "jacobi",
+            "tol": 1e-8,
+            "max_iter": 5000
+          },
+          "reported_converged": false,
+          "iterations": 5000,
+          "initial_internal_norm": 0.005736579651400863,
+          "final_internal_norm": 0.00009323764051083239
+        },
+        "E_residual": {
+          "available": true,
+          "l2": 4.741633949614409,
+          "rhs_l2": 7447780.900629748,
+          "relative": 6.366505691935003e-7,
+          "passed": false,
+          "norm": "l2_unpreconditioned_eliminated_system",
+          "relative_limit": 1e-8,
+          "zero_rhs_absolute_limit": 1e-10
+        },
+        "E_field": {
+          "finite": true,
+          "basic_physical_check": {
+            "ok": false,
+            "failures": [
+              "not_converged (iters=5000, res=9.323764051083239e-05)",
+              "out_of_bounds T=[0.31546535445079216, 100] expected~[20.0, 100.0]"
+            ],
+            "expected_bounds": [
+              20,
+              100
+            ]
+          },
+          "T_min": 0.31546535445079216,
+          "T_max": 100,
+          "T_mean": 2.857541767322836
+        },
+        "E_discretization": {
+          "dofs": 3609,
+          "elements": 3200,
+          "essential_tdofs": 18,
+          "order": 1,
+          "spatial_error": "not_assessed",
+          "mesh_quality": "not_assessed"
+        },
+        "E_execution": {
+          "ok": true,
+          "phase": "done",
+          "returncode": 0,
+          "timed_out": false
+        },
+        "algebraic_acceptance": false
+      },
+      "problem_preserved": true,
+      "ascii_export": true,
+      "field_error": {
+        "max_error_K": 70.97105298417486,
+        "rms_K": 31.997637757823092,
+        "relative_to_80K": 0.8871381623021858,
+        "limit_K": 0.4,
+        "passed": false
+      }
+    },
+    {
+      "name": "redistributed_mesh",
+      "solver": {
+        "type": "cg",
+        "preconditioner": "jacobi",
+        "tol": 1e-8,
+        "max_iter": 5000
+      },
+      "resolution": [
+        400,
+        1
+      ],
+      "sanity": [
+        {
+          "level": "warning",
+          "code": "mesh_anisotropy_high",
+          "field": "domain.mesh.resolution",
+          "message": "Mesh cell sizes are strongly anisotropic; stretched cells can increase discretization error and make the linear system harder to solve.",
+          "metric": "max(cell_size) / min(cell_size)",
+          "value": {
+            "aspect_ratio": 25,
+            "cell_sizes": [
+              0.00025,
+              0.00001
+            ],
+            "resolution": [
+              400,
+              1
+            ],
+            "coarsest_axes": [
+              "x"
+            ],
+            "finest_axes": [
+              "y"
+            ]
+          },
+          "threshold": "<= 5 preferred; warning >= 10",
+          "suggestion": {
+            "field": "domain.mesh.resolution",
+            "value": [
+              2000,
+              1
+            ],
+            "reason": "increase resolution along coarse axes to target aspect <= 5 without coarsening existing axes"
+          }
+        }
+      ],
+      "evidence": {
+        "E_solver": {
+          "config": {
+            "type": "cg",
+            "preconditioner": "jacobi",
+            "tol": 1e-8,
+            "max_iter": 5000
+          },
+          "reported_converged": true,
+          "iterations": 2487,
+          "initial_internal_norm": 9.984226446002012,
+          "final_internal_norm": 6.236359700517212e-8
+        },
+        "E_residual": {
+          "available": true,
+          "l2": 0.0000036036788163549497,
+          "rhs_l2": 240755.42844809056,
+          "relative": 1.4968214173131058e-11,
+          "passed": true,
+          "norm": "l2_unpreconditioned_eliminated_system",
+          "relative_limit": 1e-8,
+          "zero_rhs_absolute_limit": 1e-10
+        },
+        "E_field": {
+          "finite": true,
+          "basic_physical_check": {
+            "ok": true,
+            "failures": [],
+            "expected_bounds": [
+              20,
+              100
+            ]
+          },
+          "T_min": 20,
+          "T_max": 100,
+          "T_mean": 31.366240683725593
+        },
+        "E_discretization": {
+          "dofs": 802,
+          "elements": 400,
+          "essential_tdofs": 4,
+          "order": 1,
+          "spatial_error": "not_assessed",
+          "mesh_quality": "not_assessed"
+        },
+        "E_execution": {
+          "ok": true,
+          "phase": "done",
+          "returncode": 0,
+          "timed_out": false
+        },
+        "algebraic_acceptance": true
+      },
+      "problem_preserved": true,
+      "ascii_export": true,
+      "field_error": {
+        "max_error_K": 0.002860417369547008,
+        "rms_K": 0.0005371653599249252,
+        "relative_to_80K": 0.000035755217119337604,
+        "limit_K": 0.4,
+        "passed": true
+      }
+    }
+  ],
+  "checks": {
+    "reference_refinement": true,
+    "reference_export_roundtrip": true,
+    "three_initial_nonconvergences": true,
+    "three_initial_field_failures": true,
+    "recovery_algebraic": true,
+    "recovery_field_accuracy": true,
+    "physics_preserved": true,
+    "ascii_exports": true
+  },
+  "passed": true,
+  "date": "2026-10-27",
+  "artifacts": "out/case115_za6l6tsi",
+  "note": "Scripted offline configurations, not autonomous LLM repairs. SciPy reference is independently assembled; MFEM C++ only exports it."
+}

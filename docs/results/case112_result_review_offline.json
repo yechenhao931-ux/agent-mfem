@@ -1,0 +1,249 @@
+{
+  "case": 112,
+  "date": "2026-10-18",
+  "experiment_type": "controlled_loose_tolerance_injection",
+  "decision_source": "rules_baseline",
+  "llm_calls": 0,
+  "run_directory": "out/case112_review_d3ifuv4m",
+  "passed": true,
+  "checks": {
+    "initial_program_finished_and_reported_convergence": true,
+    "initial_passes_basic_physical_check": true,
+    "initial_rejected_by_independent_residual": true,
+    "initial_rejected_by_hidden_oracle": true,
+    "review_triggered_actual_repair": true,
+    "review_accepts_recomputed_result": true,
+    "accepted_field_passes_hidden_oracle": true,
+    "all_rounds_preserve_problem_and_mesh": true,
+    "healthy_control_unchanged_and_correct": true,
+    "completion_only_baseline_misses_error": true
+  },
+  "policy": {
+    "relative_residual": 1e-08,
+    "absolute_residual": 1e-10,
+    "max_repairs": 2,
+    "max_iterations": 10000,
+    "solve_timeout": 120
+  },
+  "oracle": {
+    "formula": "T=100-1000*x",
+    "max_error_K": 0.0001,
+    "true_midpoint_C": 50,
+    "through_power_W": 20
+  },
+  "review_seconds": 3.0810051249573007,
+  "total_seconds": 8.262961249914952,
+  "rounds": [
+    {
+      "index": 0,
+      "solver": {
+        "type": "cg",
+        "preconditioner": "none",
+        "tol": 0.05,
+        "max_iter": 300
+      },
+      "evidence": {
+        "E_solver": {
+          "config": {
+            "type": "cg",
+            "preconditioner": "none",
+            "tol": 0.05,
+            "max_iter": 300
+          },
+          "reported_converged": true,
+          "iterations": 29,
+          "initial_internal_norm": 84.59051693633013,
+          "final_internal_norm": 4.096221557123114
+        },
+        "E_residual": {
+          "available": true,
+          "l2": 4.096221557123112,
+          "rhs_l2": 154.58121929119704,
+          "relative": 0.026498830685289982,
+          "passed": false,
+          "norm": "l2_unpreconditioned_eliminated_system",
+          "relative_limit": 1e-08,
+          "zero_rhs_absolute_limit": 1e-10
+        },
+        "E_field": {
+          "finite": true,
+          "basic_physical_check": {
+            "ok": true,
+            "failures": [],
+            "expected_bounds": [
+              0.0,
+              100.0
+            ]
+          },
+          "T_min": 0,
+          "T_max": 100,
+          "T_mean": 35.27068310625923
+        },
+        "E_discretization": {
+          "dofs": 2145,
+          "elements": 1536,
+          "essential_tdofs": 130,
+          "order": 1,
+          "spatial_error": "not_assessed",
+          "mesh_quality": "not_assessed"
+        },
+        "E_execution": {
+          "ok": true,
+          "phase": "done",
+          "returncode": 0,
+          "timed_out": false
+        },
+        "algebraic_acceptance": false
+      },
+      "decision": {
+        "action": "repair_solver",
+        "reason": "固定规则：收紧停止容差并启用 Jacobi。",
+        "evidence_ids": [
+          "E_solver",
+          "E_residual"
+        ],
+        "expected_effect": "在同一网格上降低真实残差",
+        "solver": {
+          "preconditioner": "jacobi",
+          "tol": 1e-11,
+          "max_iter": 1000
+        }
+      },
+      "problem_preserved": true,
+      "seconds": 1.8361244590487331,
+      "artifacts_sha256": {
+        "case112.gf": "d579028520a44d9c17952b10bd06bbe3fed04650e7f60d1c95871e0ef8fffb0d",
+        "case112.mesh": "0557aa73366b5347d7a026f737c0a6c142cdaf7e8a44d23dcc2a05f4017c1708",
+        "solver.cpp": "52a8fd04934c26d061bebe8e0fef9f68bc4482c89cb8c16eb9c7127abf525e1b"
+      },
+      "offline_evaluation": {
+        "passed": false,
+        "samples": 1331,
+        "max_error_K": 29.904492749923996,
+        "sample_rms_error_K": 17.543929507634935,
+        "integrated_error": {
+          "rms_error_K": 17.51900142220308,
+          "passed": false
+        },
+        "ascii_pvd": {
+          "ascii_arrays": 6,
+          "temperature_points": 12288,
+          "checked_points": 37,
+          "max_GF_difference_K": 5.2449741019700014e-05
+        },
+        "midpoint_C": 27.00779386364243
+      }
+    },
+    {
+      "index": 1,
+      "solver": {
+        "type": "cg",
+        "preconditioner": "jacobi",
+        "tol": 1e-11,
+        "max_iter": 1000
+      },
+      "evidence": {
+        "E_solver": {
+          "config": {
+            "type": "cg",
+            "preconditioner": "jacobi",
+            "tol": 1e-11,
+            "max_iter": 1000
+          },
+          "reported_converged": true,
+          "iterations": 38,
+          "initial_internal_norm": 144.64328504702218,
+          "final_internal_norm": 1.2838552866902093e-09
+        },
+        "E_residual": {
+          "available": true,
+          "l2": 7.264068834254958e-10,
+          "rhs_l2": 154.58121929119704,
+          "relative": 4.699192351802484e-12,
+          "passed": true,
+          "norm": "l2_unpreconditioned_eliminated_system",
+          "relative_limit": 1e-08,
+          "zero_rhs_absolute_limit": 1e-10
+        },
+        "E_field": {
+          "finite": true,
+          "basic_physical_check": {
+            "ok": true,
+            "failures": [],
+            "expected_bounds": [
+              0.0,
+              100.0
+            ]
+          },
+          "T_min": 0,
+          "T_max": 100,
+          "T_mean": 49.99999999999955
+        },
+        "E_discretization": {
+          "dofs": 2145,
+          "elements": 1536,
+          "essential_tdofs": 130,
+          "order": 1,
+          "spatial_error": "not_assessed",
+          "mesh_quality": "not_assessed"
+        },
+        "E_execution": {
+          "ok": true,
+          "phase": "done",
+          "returncode": 0,
+          "timed_out": false
+        },
+        "algebraic_acceptance": true
+      },
+      "decision": {
+        "action": "accept",
+        "reason": "固定规则：代数验收通过。",
+        "evidence_ids": [
+          "E_residual",
+          "E_field"
+        ],
+        "expected_effect": "停止修改"
+      },
+      "problem_preserved": true,
+      "seconds": 1.2407996250549331,
+      "artifacts_sha256": {
+        "case112.gf": "60110bc7b59a6085bff418d2b95b007ae8e61a0dab4f60f6a98e217f56ff3c4f",
+        "case112.mesh": "0557aa73366b5347d7a026f737c0a6c142cdaf7e8a44d23dcc2a05f4017c1708",
+        "solver.cpp": "eecaa964dfc6f4f11c996285a199d674fae238bd6b8779473226bb1d02a622a0"
+      },
+      "offline_evaluation": {
+        "passed": true,
+        "samples": 1331,
+        "max_error_K": 8.3645090853679e-11,
+        "sample_rms_error_K": 1.6826105414197905e-11,
+        "integrated_error": {
+          "rms_error_K": 1.5923001827049704e-11,
+          "passed": true
+        },
+        "ascii_pvd": {
+          "ascii_arrays": 6,
+          "temperature_points": 12288,
+          "checked_points": 37,
+          "max_GF_difference_K": 5.432809757621726e-11
+        },
+        "midpoint_C": 49.9999999999833
+      }
+    }
+  ],
+  "baseline_scope": "completion and basic physical checks; spatial ZZ/adaptation explicitly disabled",
+  "source_sha256_at_run": {
+    "examples/steady_heat_result_review_3d.json": "700129dd84cde4d334fce0c6f72567d54d7adf1f5af9263681a973b42ac85894",
+    "case/case112/prompt.txt": "20653683b316312086af3ae3db7534c097b6ccf4f2a51ec8da0a548060fc0daf",
+    "case/case112/reference.cpp": "683e267ab3567a5f89fc4b6f3705078107116055edf183e96f10966ebf610ce6",
+    "scripts/run_case112_result_review.py": "d8f4d1e0b180fbec7d770ce9b249553a242c5007037e5e621abca2630ecdef39",
+    "agent_mfem/result_review.py": "52ae21d1839ccb6f293e7e7fcdae020f6980d96eacce52e082988b07ed1a6791",
+    "agent_mfem/dsl/render.py": "a1101e209474a21f414326369c59f7304f6b54d55d979f336f014116081f6035",
+    "agent_mfem/runner.py": "e6b5d01399a967e3ec504afe6e71b91c7e101b5bd2b26d9b383c980fd18774de",
+    "agent_mfem/flow/pipeline.py": "a0ecd3c564856fbe9d06308bf4ce0974dc6f345cd0e785744ddce225a6716ad2"
+  },
+  "limitations": [
+    "Controlled injected loose tolerance; not a natural-failure benchmark.",
+    "No LLM call in this run. No mesh-repair implementation.",
+    "Algebraic residual is not a general bound on spatial or physical error."
+  ]
+}

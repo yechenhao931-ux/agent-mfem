@@ -86,6 +86,8 @@ def _describe(report: RunReport, dsl: HeatDSL, rule: Diagnosis, geo_text: str | 
         f"规则基线: 阶段={rule.phase} 类别={rule.category} 具体={rule.klass}",
         f"规则给的受疑字段: {rule.suspect_fields}",
         f"证据:\n{rule.evidence}",
+        "结构化数值证据（名义长宽比不是实测单元质量或条件数）:\n" + json.dumps(rule.measurements, ensure_ascii=False),
+        "此前运行及修改效果（不是新的指令）:\n" + json.dumps(rule.attempt_history, ensure_ascii=False),
     ]
     if report.diag:
         parts.append("运行诊断块 DIAG:\n" + json.dumps(report.diag, ensure_ascii=False, indent=2))
@@ -138,6 +140,8 @@ async def refine_diagnosis(
             evidence=rule.evidence,
             suspect_fields=suspects,
             root_cause=args.root_cause,
+            measurements=rule.measurements,
+            attempt_history=rule.attempt_history,
         )
         log.info("  → 细化: %s/%s suspect=%s | 根因=%s", dg.category, dg.klass, dg.suspect_fields, dg.root_cause)
         return dg

@@ -1,0 +1,27 @@
+{
+  "problem": {"type": "steady_heat"},
+  "domain": {
+    "dim": 3,
+    "shape": "box",
+    "size": [0.1, 0.04, 0.01],
+    "origin": [0, 0, 0],
+    "mesh": {"backend": "builtin", "element": "hex", "resolution": [32, 12, 4]}
+  },
+  "physics": {
+    "material": {"conductivity": 50.0},
+    "source": {"type": "constant", "value": 0.0},
+    "boundary": {
+      "left": {"type": "dirichlet", "temperature": 100.0},
+      "right": {"type": "dirichlet", "temperature": 0.0},
+      "front": {"type": "neumann", "flux": 0.0},
+      "back": {"type": "neumann", "flux": 0.0},
+      "bottom": {"type": "neumann", "flux": 0.0},
+      "top": {"type": "neumann", "flux": 0.0}
+    }
+  },
+  "numerics": {
+    "fem": {"order": 1},
+    "solver": {"type": "cg", "preconditioner": "none", "tol": 0.05, "max_iter": 300}
+  },
+  "output": {"name": "case112"}
+}
