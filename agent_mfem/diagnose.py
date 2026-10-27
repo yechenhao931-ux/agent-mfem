@@ -4,7 +4,7 @@ Deterministic, rule-based, no LLM (an LLM pass can refine later). Two steps:
 
 - `phys_check(diag, dsl)` — is the *result* physically sane? Converged, finite,
   and (for pure conduction) within the maximum-principle envelope set by the
-  boundary temperatures. Returns the failed checks.
+  boundary and (for transient heat) initial temperatures. Returns the failed checks.
 - `diagnose(report, dsl, phys)` — classify a failure into A/B/C (see FLOW §3.5.3)
   and reverse-locate the DSL fields to suspect. Compile failures reverse-map
   through the render `field_map`; runtime/physical failures map by class.
@@ -79,10 +79,12 @@ def phys_check(diag: dict | None, dsl: HeatDSL) -> PhysCheck:
 
     tmin, tmax = diag.get("T_min"), diag.get("T_max")
     temps = _bc_temps(dsl)
+    if dsl.problem.type == "transient_heat":
+        temps.append(dsl.physics.initial_temperature)
     bounds = (min(temps), max(temps)) if temps and not _has_source(dsl) else None
     if tmin is not None and tmax is not None:
         if bounds:
-            # Maximum principle: pure conduction stays within boundary temps.
+            # Transient conduction also retains heat from its initial state.
             lo, hi = bounds
             tol = max(1.0, 0.01 * (hi - lo))
             if tmin < lo - tol or tmax > hi + tol:

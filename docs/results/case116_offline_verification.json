@@ -1,0 +1,368 @@
+{
+  "case": "case116",
+  "llm_calls": 0,
+  "kind": "offline_fixed_DSL_validation",
+  "reference": "ideal_step_analytic_series_interpolated_in_H1_P2",
+  "samples": 483,
+  "field_limit_K": 0.5,
+  "reference_export_error": {
+    "max_K": 8.992967792664786e-08,
+    "rms_K": 4.5657949467972877e-08,
+    "max_relative_to_80K": 1.1241209740830981e-09,
+    "y_variation_K": 2.1316282072803006e-14
+  },
+  "spatial_change_K": 0.23910067338312047,
+  "final_comparison": {
+    "rms": 0.0016437212913997723,
+    "max": 0.0026040182074780205,
+    "at": [
+      0.013902439024390246,
+      0.0018780487804878048
+    ],
+    "span": 22.28897379161807,
+    "located": 1681,
+    "probed": 1681,
+    "missed": 0,
+    "origin": [
+      0.0,
+      0.0
+    ],
+    "size": [
+      0.02,
+      0.002
+    ],
+    "sampling_time": "60",
+    "notes": []
+  },
+  "rounds": {
+    "t1": {
+      "t_s": 1.0,
+      "dt_s": 0.02,
+      "nx": 80,
+      "diag": {
+        "converged": true,
+        "steps": 50,
+        "last_iterations": 7,
+        "last_residual": 4.33986e-13,
+        "ndofs": 405,
+        "num_elements": 320,
+        "num_materials": 1,
+        "num_bdr_attr": 4,
+        "nonfinite_nodes": 0,
+        "t_final": 1,
+        "T_min": 20,
+        "T_max": 100,
+        "T_mean": 90.0608
+      },
+      "physical": {
+        "ok": true,
+        "failures": [],
+        "expected_bounds": [
+          20.0,
+          100.0
+        ]
+      },
+      "error": {
+        "max_K": 0.15663085541174837,
+        "rms_K": 0.06390090767384128,
+        "max_relative_to_80K": 0.0019578856926468547,
+        "y_variation_K": 1.2789769243681803e-13
+      },
+      "ascii_series": true
+    },
+    "t4": {
+      "t_s": 4.0,
+      "dt_s": 0.02,
+      "nx": 80,
+      "diag": {
+        "converged": true,
+        "steps": 200,
+        "last_iterations": 5,
+        "last_residual": 4.6469e-14,
+        "ndofs": 405,
+        "num_elements": 320,
+        "num_materials": 1,
+        "num_bdr_attr": 4,
+        "nonfinite_nodes": 0,
+        "t_final": 4,
+        "T_min": 20,
+        "T_max": 99.9318,
+        "T_mean": 81.1633
+      },
+      "physical": {
+        "ok": true,
+        "failures": [],
+        "expected_bounds": [
+          20.0,
+          100.0
+        ]
+      },
+      "error": {
+        "max_K": 0.04135589277740337,
+        "rms_K": 0.02224001985131207,
+        "max_relative_to_80K": 0.0005169486597175421,
+        "y_variation_K": 1.2789769243681803e-13
+      },
+      "ascii_series": true
+    },
+    "t10": {
+      "t_s": 10.0,
+      "dt_s": 0.02,
+      "nx": 80,
+      "diag": {
+        "converged": true,
+        "steps": 500,
+        "last_iterations": 4,
+        "last_residual": 5.26659e-15,
+        "ndofs": 405,
+        "num_elements": 320,
+        "num_materials": 1,
+        "num_bdr_attr": 4,
+        "nonfinite_nodes": 0,
+        "t_final": 10,
+        "T_min": 20,
+        "T_max": 95.9327,
+        "T_mean": 70.8076
+      },
+      "physical": {
+        "ok": true,
+        "failures": [],
+        "expected_bounds": [
+          20.0,
+          100.0
+        ]
+      },
+      "error": {
+        "max_K": 0.02089105981491457,
+        "rms_K": 0.013015304652720055,
+        "max_relative_to_80K": 0.00026113824768643213,
+        "y_variation_K": 9.947598300641403e-14
+      },
+      "ascii_series": true
+    },
+    "t20": {
+      "t_s": 20.0,
+      "dt_s": 0.02,
+      "nx": 80,
+      "diag": {
+        "converged": true,
+        "steps": 1000,
+        "last_iterations": 3,
+        "last_residual": 5.94283e-15,
+        "ndofs": 405,
+        "num_elements": 320,
+        "num_materials": 1,
+        "num_bdr_attr": 4,
+        "nonfinite_nodes": 0,
+        "t_final": 20,
+        "T_min": 20,
+        "T_max": 81.7791,
+        "T_mean": 59.1756
+      },
+      "physical": {
+        "ok": true,
+        "failures": [],
+        "expected_bounds": [
+          20.0,
+          100.0
+        ]
+      },
+      "error": {
+        "max_K": 0.017073228320583667,
+        "rms_K": 0.008869296593492348,
+        "max_relative_to_80K": 0.00021341535400729584,
+        "y_variation_K": 1.1368683772161603e-13
+      },
+      "ascii_series": true
+    },
+    "t40": {
+      "t_s": 40.0,
+      "dt_s": 0.02,
+      "nx": 80,
+      "diag": {
+        "converged": true,
+        "steps": 2000,
+        "last_iterations": 2,
+        "last_residual": 5.7805e-15,
+        "ndofs": 405,
+        "num_elements": 320,
+        "num_materials": 1,
+        "num_bdr_attr": 4,
+        "nonfinite_nodes": 0,
+        "t_final": 40,
+        "T_min": 20,
+        "T_max": 57.9585,
+        "T_mean": 43.8677
+      },
+      "physical": {
+        "ok": true,
+        "failures": [],
+        "expected_bounds": [
+          20.0,
+          100.0
+        ]
+      },
+      "error": {
+        "max_K": 0.007797049606764972,
+        "rms_K": 0.003996122807179758,
+        "max_relative_to_80K": 9.746312008456215e-05,
+        "y_variation_K": 7.815970093361102e-14
+      },
+      "ascii_series": true
+    },
+    "t60": {
+      "t_s": 60.0,
+      "dt_s": 0.02,
+      "nx": 80,
+      "diag": {
+        "converged": true,
+        "steps": 3000,
+        "last_iterations": 2,
+        "last_residual": 5.64003e-15,
+        "ndofs": 405,
+        "num_elements": 320,
+        "num_materials": 1,
+        "num_bdr_attr": 4,
+        "nonfinite_nodes": 0,
+        "t_final": 60,
+        "T_min": 20,
+        "T_max": 43.1778,
+        "T_mean": 34.5714
+      },
+      "physical": {
+        "ok": true,
+        "failures": [],
+        "expected_bounds": [
+          20.0,
+          100.0
+        ]
+      },
+      "error": {
+        "max_K": 0.003390413810322457,
+        "rms_K": 0.001666820857143494,
+        "max_relative_to_80K": 4.238017262903071e-05,
+        "y_variation_K": 4.973799150320701e-14
+      },
+      "ascii_series": true
+    },
+    "coarse_dt": {
+      "t_s": 1.0,
+      "dt_s": 0.2,
+      "nx": 80,
+      "diag": {
+        "converged": true,
+        "steps": 5,
+        "last_iterations": 38,
+        "last_residual": 3.10418e-12,
+        "ndofs": 405,
+        "num_elements": 320,
+        "num_materials": 1,
+        "num_bdr_attr": 4,
+        "nonfinite_nodes": 0,
+        "t_final": 1,
+        "T_min": 20,
+        "T_max": 100,
+        "T_mean": 90.2541
+      },
+      "physical": {
+        "ok": true,
+        "failures": [],
+        "expected_bounds": [
+          20.0,
+          100.0
+        ]
+      },
+      "error": {
+        "max_K": 1.8214708100775,
+        "rms_K": 0.6241379069857859,
+        "max_relative_to_80K": 0.022768385125968748,
+        "y_variation_K": 1.7053025658242404e-13
+      },
+      "ascii_series": true
+    },
+    "medium_dt": {
+      "t_s": 1.0,
+      "dt_s": 0.1,
+      "nx": 80,
+      "diag": {
+        "converged": true,
+        "steps": 10,
+        "last_iterations": 27,
+        "last_residual": 1.74527e-12,
+        "ndofs": 405,
+        "num_elements": 320,
+        "num_materials": 1,
+        "num_bdr_attr": 4,
+        "nonfinite_nodes": 0,
+        "t_final": 1,
+        "T_min": 20,
+        "T_max": 100,
+        "T_mean": 90.1475
+      },
+      "physical": {
+        "ok": true,
+        "failures": [],
+        "expected_bounds": [
+          20.0,
+          100.0
+        ]
+      },
+      "error": {
+        "max_K": 0.7647817823940812,
+        "rms_K": 0.26992417508727423,
+        "max_relative_to_80K": 0.009559772279926016,
+        "y_variation_K": 2.8421709430404007e-13
+      },
+      "ascii_series": true
+    },
+    "fine_mesh": {
+      "t_s": 1.0,
+      "dt_s": 0.02,
+      "nx": 160,
+      "diag": {
+        "converged": true,
+        "steps": 50,
+        "last_iterations": 13,
+        "last_residual": 5.12081e-13,
+        "ndofs": 805,
+        "num_elements": 640,
+        "num_materials": 1,
+        "num_bdr_attr": 4,
+        "nonfinite_nodes": 0,
+        "t_final": 1,
+        "T_min": 20,
+        "T_max": 100,
+        "T_mean": 90.5398
+      },
+      "physical": {
+        "ok": true,
+        "failures": [],
+        "expected_bounds": [
+          20.0,
+          100.0
+        ]
+      },
+      "error": {
+        "max_K": 0.1328269237493842,
+        "rms_K": 0.049166820990141226,
+        "max_relative_to_80K": 0.0016603365468673026,
+        "y_variation_K": 3.126388037344441e-13
+      },
+      "ascii_series": true
+    }
+  },
+  "checks": {
+    "analytic_reference_export": true,
+    "reference_ascii_series": true,
+    "six_times_within_budget": true,
+    "physical_checks": true,
+    "converged_finite_steps": true,
+    "ascii_output_times": true,
+    "time_refinement_reduces_error": true,
+    "spatial_change_bounded": true,
+    "transverse_uniformity": true,
+    "cooling_monotone_at_samples": true,
+    "final_reference_comparison": true
+  },
+  "passed": true
+}

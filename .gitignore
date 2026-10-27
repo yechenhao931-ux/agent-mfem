@@ -42,3 +42,8 @@ solution/
 # Case115: independently solved, export-checked reference pair.
 !/case/case115/ref.gf
 !/case/case115/ref.mesh
+
+# Case116: analytical transient reference, including its timestamp guard.
+!/case/case116/ref.gf
+!/case/case116/ref.mesh
+!/case/case116/ref.meta

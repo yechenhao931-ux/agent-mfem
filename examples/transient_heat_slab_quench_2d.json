@@ -1,0 +1,24 @@
+{
+  "problem": {"type": "transient_heat"},
+  "domain": {
+    "dim": 2, "shape": "rectangle", "size": [0.02, 0.002], "origin": [0, 0],
+    "mesh": {"element": "quad", "resolution": [80, 4]}
+  },
+  "physics": {
+    "material": {"conductivity": 1, "density": 1000, "specific_heat": 1000},
+    "initial_temperature": 100,
+    "source": {"type": "constant", "value": 0},
+    "boundary": {
+      "left": {"type": "dirichlet", "temperature": 20},
+      "right": {"type": "dirichlet", "temperature": 20},
+      "bottom": {"type": "neumann", "flux": 0},
+      "top": {"type": "neumann", "flux": 0}
+    }
+  },
+  "numerics": {
+    "fem": {"order": 1},
+    "solver": {"type": "cg", "preconditioner": "jacobi", "tol": 1e-12, "max_iter": 1000},
+    "time": {"t_end": 60, "dt": 0.02, "scheme": "backward_euler"}
+  },
+  "output": {"name": "case116", "save_every": 50}
+}

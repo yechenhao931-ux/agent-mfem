@@ -484,3 +484,17 @@ venv/bin/python scripts/repeat_case.py case/case114 -k 5 --tol 0.005 --probe 81 
 第一条零API验证独立Q2参考及四个固定配置；第二条让LLM自行决定求解器补丁；
 第三条执行完整自然语言实验。离线多次失败不等于LLM自主走过同样路径。
 现有审阅器遇到残差恶化会停止，详见 [case114说明](../docs/CASE114_HIGH_CONTRAST_REPAIR.md)。
+
+## case116：COMSOL 有限平板骤冷的理想阶跃版本
+
+20 mm×2 mm 矩形截面，初温100℃，x两端瞬时降至20℃，y两侧绝热，模拟至60秒。
+以独立解析级数验证六个时刻，并提供最终 `ref.mesh/ref.gf/ref.meta`。
+
+```bash
+venv/bin/python scripts/verify_case116.py
+venv/bin/python scripts/repeat_case.py case/case116 -k 5 --tol 0.02 --temperature 1.0 --accuracy-mode report
+```
+
+这是 COMSOL 教程数学问题的有量纲适配，未复现其平滑阶跃加载。
+时间步收敛验证与在线空间 ZZ 分开；不保证触发多轮自愈。
+详见 [case116 来源与验收说明](../docs/CASE116_TRANSIENT_SLAB_QUENCH.md)。
