@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "case": "case118",
+  "problem": "transient_heat",
+  "t_end_s": 120.0,
+  "dimension": 3,
+  "domain_size_m": [
+    0.06,
+    0.04,
+    0.02
+  ],
+  "units": {
+    "coordinates": "m",
+    "temperature": "degC",
+    "temperature_error": "K"
+  },
+  "reference_method": "independent_Robin_eigenfunction_product",
+  "source_url": "https://doi.org/10.1080/10407790190053761",
+  "parameter_origin": "project_selected_adaptation_not_published_numeric_table",
+  "field_format": "MFEM H1 order 2",
+  "llm_calls": 0,
+  "files": {
+    "ref.mesh": {
+      "sha256": "bc566b1bedd2062f1c1d545242bcb73db1ae70600e96079db044721240b1238e",
+      "bytes": 364946
+    },
+    "ref.gf": {
+      "sha256": "d3f5da3435fc6de7462dd198a60d46393a8fb046a53426fb5eaef3c1bb348d16",
+      "bytes": 519345
+    },
+    "ref.meta": {
+      "sha256": "15bc60ccf53cfaa99378e281d30f77d1fea9533329aa9cf471fb96ca9cd82fbb",
+      "bytes": 33
+    }
+  },
+  "source_sha256": {
+    "case/case118/reference.cpp": "ad61cc71117b098bc3b907e973254b5cd0ee4bbde5cabeaa3e0cb1e367c17d29",
+    "scripts/case118_reference.py": "fa2527daa9b72c7d213dbe47641ef05dccb9baa9036b9c2dd705f7ef35c8de2a",
+    "scripts/verify_case118.py": "68fc617e6a5444fbb0db22671859ed035399596e4ba9e81d8ecaca0a08c0a547",
+    "scripts/prepare_references.py": "c3abbcea4bb8262af946adcd8c39f36048c9149ab582040001859e05f9db72b8"
+  },
+  "validation": {
+    "samples": 5256,
+    "max_K": 0.00031499887888486455,
+    "rms_K": 0.00015829293857837272,
+    "limit_K": 0.001,
+    "passed": true
+  },
+  "refinement": {
+    "base_max_K": 0.00031499887888486455,
+    "fine_max_K": 4.133126205374538e-05,
+    "passed": true
+  },
+  "rebuild_command": "venv/bin/python scripts/prepare_references.py --case 118",
+  "check_command": "venv/bin/python scripts/prepare_references.py --case 118 --check-only"
+}

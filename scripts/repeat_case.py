@@ -50,7 +50,7 @@ from agent_mfem.llm import LLMClient  # noqa: E402
 from agent_mfem.observability import RunLogger  # noqa: E402
 from agent_mfem.runner import is_built, mfem_dir  # noqa: E402
 from agent_mfem.result_review import ReviewPolicy  # noqa: E402
-from scripts.compare_fields import Score, score  # noqa: E402
+from scripts.compare_fields import Score, score, _read_meta  # noqa: E402
 
 # Fields the NL pins down. Any disagreement here means two runs read the same
 # sentence differently — the failure this benchmark exists to count.
@@ -120,6 +120,9 @@ def _score_dict(value) -> dict | None:
 
 
 def _score_run(case: Path, workdir: Path, run: dict, probe: int | None = None):
+    if run.get("halt_reason") == "result_review_unsupported_transient":
+        raise ValueError("--llm-result-review 当前仅支持稳态；瞬态任务在求解前停止，未生成温度场。"
+                         "请移除此参数；不是缺少 --dump-solution")
     if run.get("halt_reason") == "accuracy_dof_budget_exhausted":
         ndofs = (run.get("solver_diag") or {}).get("ndofs", "未知")
         raise ValueError(f"求解前自由度预算超限（ndofs={ndofs}），未生成本轮温度场；不是缺少 --dump-solution")
@@ -526,6 +529,12 @@ async def main() -> int:
         raise SystemExit(f"找不到 {prompt}")
     if not (args.case / "ref.gf").is_file():
         raise SystemExit(f"{args.case} 缺少参考解 ref.gf —— 先跑 reference.cpp")
+    if review_policy is not None:
+        reference_meta = _read_meta(args.case / "ref.gf") or {}
+        if reference_meta.get("problem") == "transient_heat":
+            p.error("--llm-result-review 当前仅支持稳态，但 ref.meta 声明该用例为瞬态。"
+                    "请移除此参数；可用 --accuracy-mode report 记录空间ZZ，"
+                    "或 adaptive 尝试网格加密/升阶（不包含时间误差审阅）。尚未调用模型或求解器。")
     if not is_built(mfem_dir()):
         raise SystemExit(f"MFEM 未编译: {mfem_dir()}")
 
@@ -582,11 +591,16 @@ async def main() -> int:
             print(f"    停止原因: {r['halt_reason']}")
         print(f"    {r['status']}  "
               + (f"Max {r['score'].rel_max:.4%}" if r.get("score") else "无分数"))
+        if r.get("halt_reason") == "result_review_unsupported_transient":
+            # Older reference fields may have no metadata. Preserve the first
+            # failed run, but do not spend more API calls on an unsupported mode.
+            print("    结果审阅不支持该瞬态任务，停止剩余重复；请移除 --llm-result-review 后重新运行。")
+            break
 
     _save_report(out, runs, args.tol)
     print(f"\n  明细 → {(out / 'summary.json').relative_to(ROOT)}")
     print(f"  各次产物 → {out.relative_to(ROOT)}/runNN/")
-    return 0
+    return 2 if any(r.get("halt_reason") == "result_review_unsupported_transient" for r in runs) else 0
 
 
 if __name__ == "__main__":

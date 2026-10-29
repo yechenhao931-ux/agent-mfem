@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "case": "case117",
+  "problem": "transient_heat",
+  "t_end_s": 10.0,
+  "dimension": 3,
+  "domain_size_m": [
+    0.01,
+    0.04,
+    0.04
+  ],
+  "units": {
+    "coordinates": "m",
+    "temperature": "degC",
+    "temperature_error": "K"
+  },
+  "reference_method": "independent_finite_domain_heat_kernel_with_time_quadrature",
+  "source_url": "https://doi.org/10.1016/j.ijheatmasstransfer.2011.02.014",
+  "parameter_origin": "project_selected_adaptation_not_published_numeric_table",
+  "field_format": "MFEM H1 order 2",
+  "llm_calls": 0,
+  "files": {
+    "ref.mesh": {
+      "sha256": "c6daec5ef0263dbdf143236031782cb86e642b8bd795fad7bcaca649b8ed2750",
+      "bytes": 534518
+    },
+    "ref.gf": {
+      "sha256": "67ce10103a81bc208dc34f7ce730892163b51d73891317faeecc05acb64b510c",
+      "bytes": 759785
+    },
+    "ref.meta": {
+      "sha256": "4d11d118e2fa70827c97605ebdf601fa5facf3e009925cc04c52f11ed53dca60",
+      "bytes": 32
+    }
+  },
+  "source_sha256": {
+    "case/case117/reference.cpp": "f4d73768a9a5717b8acb8553bfebba2b29f5b5c39398652b9ca77cfc3026527f",
+    "scripts/case117_reference.py": "2cf6f05ea79530a1917a91919a5fbd2267448bdd69fd259d4922d6812c4c2338",
+    "scripts/verify_case117.py": "0e796441c5cc8245539b13c1a91952cce1b00d8666bcef8d699e437b5aaed093",
+    "scripts/prepare_references.py": "c3abbcea4bb8262af946adcd8c39f36048c9149ab582040001859e05f9db72b8"
+  },
+  "validation": {
+    "samples": 5480,
+    "max_K": 0.07238781333835931,
+    "rms_K": 0.0038798219140768514,
+    "limit_K": 0.1,
+    "passed": true
+  },
+  "refinement": {
+    "base_max_K": 0.07238781333835931,
+    "fine_max_K": 0.01527433346931062,
+    "passed": true
+  },
+  "rebuild_command": "venv/bin/python scripts/prepare_references.py --case 117",
+  "check_command": "venv/bin/python scripts/prepare_references.py --case 117 --check-only"
+}

@@ -47,3 +47,15 @@ solution/
 !/case/case116/ref.gf
 !/case/case116/ref.mesh
 !/case/case116/ref.meta
+
+# Case117: independently evaluated heat-kernel reference and time guard.
+!/case/case117/ref.gf
+!/case/case117/ref.mesh
+!/case/case117/ref.meta
+!/case/case117/reference.json
+
+# Case118: Robin eigenfunction reference and final-time metadata.
+!/case/case118/ref.gf
+!/case/case118/ref.mesh
+!/case/case118/ref.meta
+!/case/case118/reference.json

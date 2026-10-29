@@ -1,0 +1,704 @@
+{
+  "case": "case117",
+  "llm_calls": 0,
+  "kind": "offline_fixed_DSL_validation",
+  "reference_kind": "independent_finite_domain_heat_kernel_with_time_quadrature",
+  "sample_count": 5480,
+  "field_limit_K": 1.0,
+  "reference_limit_K": 0.1,
+  "quadrature_change_K": {
+    "1.0": 1.1368683772161603e-13,
+    "5.0": 2.3447910280083306e-13,
+    "10.0": 6.195932655828074e-12
+  },
+  "image_change_K": 0.0,
+  "reference": {
+    "mesh": [
+      12,
+      40,
+      40
+    ],
+    "order": 2,
+    "export_error": {
+      "max_K": 0.573233050778363,
+      "rms_K": 0.019020499964510926,
+      "global_max_K": 0.020190309342240198,
+      "near_source_max_K": 0.573233050778363,
+      "max_relative_to_reference_rise": 0.014991231080171462
+    },
+    "ascii_series": true
+  },
+  "rounds": {
+    "baseline": {
+      "mesh": [
+        10,
+        20,
+        20
+      ],
+      "dt_s": 0.05,
+      "t_s": 10.0,
+      "diag": {
+        "converged": true,
+        "steps": 200,
+        "last_iterations": 7,
+        "last_residual": 5.546971473584595e-13,
+        "ndofs": 4851,
+        "num_elements": 4000,
+        "num_materials": 1,
+        "num_bdr_attr": 6,
+        "nonfinite_nodes": 0,
+        "t_final": 10,
+        "T_min": 19.999999970025826,
+        "T_max": 58.53183746434112,
+        "T_mean": 20.47165585658217,
+        "zz": {
+          "status": "ok",
+          "sampling": "all_solved_steps",
+          "sample_count": 200,
+          "invalid_samples": 0,
+          "temporal_error_assessed": false,
+          "worst_time": 0.05,
+          "worst_sample": {
+            "status": "ok",
+            "estimator": "ZZ_gradient_energy",
+            "interface_averaging": "within_material_attribute",
+            "error_estimate": 0.5901677446428588,
+            "energy_norm": 1.3547441959503188,
+            "hotspots": [
+              {
+                "element": 7,
+                "indicator": 0.19627921487530559
+              },
+              {
+                "element": 4,
+                "indicator": 0.19336306980045886
+              },
+              {
+                "element": 3,
+                "indicator": 0.18333994523328956
+              },
+              {
+                "element": 0,
+                "indicator": 0.18284748481915578
+              },
+              {
+                "element": 6,
+                "indicator": 0.15891405121923635
+              }
+            ]
+          },
+          "final_sample": {
+            "status": "ok",
+            "estimator": "ZZ_gradient_energy",
+            "interface_averaging": "within_material_attribute",
+            "error_estimate": 1.1672506382274717,
+            "energy_norm": 7.75452414103038,
+            "hotspots": [
+              {
+                "element": 7,
+                "indicator": 0.33041427577654114
+              },
+              {
+                "element": 8,
+                "indicator": 0.2965605049573782
+              },
+              {
+                "element": 6,
+                "indicator": 0.2919736459498437
+              },
+              {
+                "element": 0,
+                "indicator": 0.2783373066010458
+              },
+              {
+                "element": 1,
+                "indicator": 0.25867908267587
+              }
+            ]
+          }
+        }
+      },
+      "physical": {
+        "ok": true,
+        "failures": [],
+        "expected_bounds": null
+      },
+      "assembled_power_W": 2.4,
+      "stored_energy_J": 24.000000037284867,
+      "error": {
+        "max_K": 1.9069477852013748,
+        "rms_K": 0.11568878706104446,
+        "global_max_K": 1.2067268408464784,
+        "near_source_max_K": 1.9069477852013748,
+        "max_relative_to_reference_rise": 0.04987063266320309
+      },
+      "ascii_series": true
+    },
+    "space_fine": {
+      "mesh": [
+        20,
+        40,
+        40
+      ],
+      "dt_s": 0.05,
+      "t_s": 10.0,
+      "diag": {
+        "converged": true,
+        "steps": 200,
+        "last_iterations": 5,
+        "last_residual": 3.667104726036037e-13,
+        "ndofs": 35301,
+        "num_elements": 32000,
+        "num_materials": 1,
+        "num_bdr_attr": 6,
+        "nonfinite_nodes": 0,
+        "t_final": 10,
+        "T_min": 20,
+        "T_max": 58.311664334791146,
+        "T_mean": 20.427485130642243,
+        "zz": {
+          "status": "ok",
+          "sampling": "all_solved_steps",
+          "sample_count": 200,
+          "invalid_samples": 0,
+          "temporal_error_assessed": false,
+          "worst_time": 0.05,
+          "worst_sample": {
+            "status": "ok",
+            "estimator": "ZZ_gradient_energy",
+            "interface_averaging": "within_material_attribute",
+            "error_estimate": 0.5697312384120194,
+            "energy_norm": 1.809846198750919,
+            "hotspots": [
+              {
+                "element": 68,
+                "indicator": 0.10071848396672514
+              },
+              {
+                "element": 54,
+                "indicator": 0.09238985680455755
+              },
+              {
+                "element": 64,
+                "indicator": 0.09234878596414452
+              },
+              {
+                "element": 8,
+                "indicator": 0.09219807261581689
+              },
+              {
+                "element": 9,
+                "indicator": 0.09214918435962996
+              }
+            ]
+          },
+          "final_sample": {
+            "status": "ok",
+            "estimator": "ZZ_gradient_energy",
+            "interface_averaging": "within_material_attribute",
+            "error_estimate": 0.6697821664311692,
+            "energy_norm": 7.857472912126217,
+            "hotspots": [
+              {
+                "element": 68,
+                "indicator": 0.10408626895435479
+              },
+              {
+                "element": 71,
+                "indicator": 0.097271614963409
+              },
+              {
+                "element": 69,
+                "indicator": 0.09681085670611235
+              },
+              {
+                "element": 70,
+                "indicator": 0.08568971705656829
+              },
+              {
+                "element": 52,
+                "indicator": 0.08361282158015884
+              }
+            ]
+          }
+        }
+      },
+      "physical": {
+        "ok": true,
+        "failures": [],
+        "expected_bounds": null
+      },
+      "assembled_power_W": 2.4,
+      "stored_energy_J": 23.999999064912565,
+      "error": {
+        "max_K": 1.2240458759912158,
+        "rms_K": 0.05461770390176875,
+        "global_max_K": 0.5137417554892778,
+        "near_source_max_K": 1.2240458759912158,
+        "max_relative_to_reference_rise": 0.032011333880345494
+      },
+      "ascii_series": true
+    },
+    "time_coarse": {
+      "mesh": [
+        20,
+        40,
+        40
+      ],
+      "dt_s": 0.5,
+      "t_s": 10.0,
+      "diag": {
+        "converged": true,
+        "steps": 20,
+        "last_iterations": 31,
+        "last_residual": 9.919765001012208e-13,
+        "ndofs": 35301,
+        "num_elements": 32000,
+        "num_materials": 1,
+        "num_bdr_attr": 6,
+        "nonfinite_nodes": 0,
+        "t_final": 10,
+        "T_min": 20,
+        "T_max": 58.105806000712896,
+        "T_mean": 20.42711182488305,
+        "zz": {
+          "status": "ok",
+          "sampling": "all_solved_steps",
+          "sample_count": 20,
+          "invalid_samples": 0,
+          "temporal_error_assessed": false,
+          "worst_time": 0.5,
+          "worst_sample": {
+            "status": "ok",
+            "estimator": "ZZ_gradient_energy",
+            "interface_averaging": "within_material_attribute",
+            "error_estimate": 0.5788339025454304,
+            "energy_norm": 3.576649650761071,
+            "hotspots": [
+              {
+                "element": 68,
+                "indicator": 0.10564672467822148
+              },
+              {
+                "element": 71,
+                "indicator": 0.09190204310080147
+              },
+              {
+                "element": 69,
+                "indicator": 0.09188245101786939
+              },
+              {
+                "element": 64,
+                "indicator": 0.08569906481686404
+              },
+              {
+                "element": 54,
+                "indicator": 0.08569148726642026
+              }
+            ]
+          },
+          "final_sample": {
+            "status": "ok",
+            "estimator": "ZZ_gradient_energy",
+            "interface_averaging": "within_material_attribute",
+            "error_estimate": 0.6686941808919719,
+            "energy_norm": 7.818246952682618,
+            "hotspots": [
+              {
+                "element": 68,
+                "indicator": 0.10406746316655058
+              },
+              {
+                "element": 71,
+                "indicator": 0.09724808557248349
+              },
+              {
+                "element": 69,
+                "indicator": 0.09678825221908975
+              },
+              {
+                "element": 70,
+                "indicator": 0.08566465353044073
+              },
+              {
+                "element": 52,
+                "indicator": 0.08357743088354327
+              }
+            ]
+          }
+        }
+      },
+      "physical": {
+        "ok": true,
+        "failures": [],
+        "expected_bounds": null
+      },
+      "assembled_power_W": 2.4,
+      "stored_energy_J": 23.999983918171562,
+      "error": {
+        "max_K": 1.3238290373525246,
+        "rms_K": 0.06463212436920639,
+        "global_max_K": 0.6547576525677954,
+        "near_source_max_K": 1.3238290373525246,
+        "max_relative_to_reference_rise": 0.034620870137625576
+      },
+      "ascii_series": true
+    },
+    "time_fine": {
+      "mesh": [
+        20,
+        40,
+        40
+      ],
+      "dt_s": 0.025,
+      "t_s": 10.0,
+      "diag": {
+        "converged": true,
+        "steps": 400,
+        "last_iterations": 5,
+        "last_residual": 5.3945777917140003e-14,
+        "ndofs": 35301,
+        "num_elements": 32000,
+        "num_materials": 1,
+        "num_bdr_attr": 6,
+        "nonfinite_nodes": 0,
+        "t_final": 10,
+        "T_min": 20,
+        "T_max": 58.322906483761294,
+        "T_mean": 20.427506017587948,
+        "zz": {
+          "status": "ok",
+          "sampling": "all_solved_steps",
+          "sample_count": 400,
+          "invalid_samples": 0,
+          "temporal_error_assessed": false,
+          "worst_time": 0.025,
+          "worst_sample": {
+            "status": "ok",
+            "estimator": "ZZ_gradient_energy",
+            "interface_averaging": "within_material_attribute",
+            "error_estimate": 0.5180183409427396,
+            "energy_norm": 1.3778327408658537,
+            "hotspots": [
+              {
+                "element": 68,
+                "indicator": 0.08867492615411707
+              },
+              {
+                "element": 54,
+                "indicator": 0.08269337617311973
+              },
+              {
+                "element": 64,
+                "indicator": 0.08265346833114312
+              },
+              {
+                "element": 8,
+                "indicator": 0.082514320603405
+              },
+              {
+                "element": 9,
+                "indicator": 0.08246682297344103
+              }
+            ]
+          },
+          "final_sample": {
+            "status": "ok",
+            "estimator": "ZZ_gradient_energy",
+            "interface_averaging": "within_material_attribute",
+            "error_estimate": 0.6698413785683313,
+            "energy_norm": 7.859620632257585,
+            "hotspots": [
+              {
+                "element": 68,
+                "indicator": 0.1040873459350645
+              },
+              {
+                "element": 71,
+                "indicator": 0.09727290519612826
+              },
+              {
+                "element": 69,
+                "indicator": 0.09681211471690657
+              },
+              {
+                "element": 70,
+                "indicator": 0.08569108294852924
+              },
+              {
+                "element": 52,
+                "indicator": 0.08361473078963633
+              }
+            ]
+          }
+        }
+      },
+      "physical": {
+        "ok": true,
+        "failures": [],
+        "expected_bounds": null
+      },
+      "assembled_power_W": 2.4,
+      "stored_energy_J": 23.999999285460717,
+      "error": {
+        "max_K": 1.218498000399677,
+        "rms_K": 0.05443946699548053,
+        "global_max_K": 0.5059594826703631,
+        "near_source_max_K": 1.218498000399677,
+        "max_relative_to_reference_rise": 0.0318662454474928
+      },
+      "ascii_series": true
+    },
+    "early": {
+      "mesh": [
+        20,
+        40,
+        40
+      ],
+      "dt_s": 0.025,
+      "t_s": 1.0,
+      "diag": {
+        "converged": true,
+        "steps": 40,
+        "last_iterations": 9,
+        "last_residual": 3.0659740489224663e-13,
+        "ndofs": 35301,
+        "num_elements": 32000,
+        "num_materials": 1,
+        "num_bdr_attr": 6,
+        "nonfinite_nodes": 0,
+        "t_final": 1,
+        "T_min": 19.999982013892506,
+        "T_max": 37.78096992703134,
+        "T_mean": 20.049835920503103,
+        "zz": {
+          "status": "ok",
+          "sampling": "all_solved_steps",
+          "sample_count": 40,
+          "invalid_samples": 0,
+          "temporal_error_assessed": false,
+          "worst_time": 0.025,
+          "worst_sample": {
+            "status": "ok",
+            "estimator": "ZZ_gradient_energy",
+            "interface_averaging": "within_material_attribute",
+            "error_estimate": 0.5180183409427396,
+            "energy_norm": 1.3778327408658537,
+            "hotspots": [
+              {
+                "element": 68,
+                "indicator": 0.08867492615411707
+              },
+              {
+                "element": 54,
+                "indicator": 0.08269337617311973
+              },
+              {
+                "element": 64,
+                "indicator": 0.08265346833114312
+              },
+              {
+                "element": 8,
+                "indicator": 0.082514320603405
+              },
+              {
+                "element": 9,
+                "indicator": 0.08246682297344103
+              }
+            ]
+          },
+          "final_sample": {
+            "status": "ok",
+            "estimator": "ZZ_gradient_energy",
+            "interface_averaging": "within_material_attribute",
+            "error_estimate": 0.607642465661419,
+            "energy_norm": 4.921388075509727,
+            "hotspots": [
+              {
+                "element": 68,
+                "indicator": 0.10463661395084539
+              },
+              {
+                "element": 71,
+                "indicator": 0.09564981970984968
+              },
+              {
+                "element": 69,
+                "indicator": 0.09561629763570086
+              },
+              {
+                "element": 70,
+                "indicator": 0.0833659118831194
+              },
+              {
+                "element": 52,
+                "indicator": 0.08086661153842264
+              }
+            ]
+          }
+        }
+      },
+      "physical": {
+        "ok": true,
+        "failures": [],
+        "expected_bounds": null
+      },
+      "assembled_power_W": 2.4,
+      "stored_energy_J": 2.400000000000476,
+      "error": {
+        "max_K": 1.232721121773281,
+        "rms_K": 0.05314791308760843,
+        "global_max_K": 0.45923833831348304,
+        "near_source_max_K": 1.232721121773281,
+        "max_relative_to_reference_rise": 0.06916415290033537
+      },
+      "ascii_series": true
+    },
+    "middle": {
+      "mesh": [
+        20,
+        40,
+        40
+      ],
+      "dt_s": 0.025,
+      "t_s": 5.0,
+      "diag": {
+        "converged": true,
+        "steps": 200,
+        "last_iterations": 6,
+        "last_residual": 2.8707022325455407e-14,
+        "ndofs": 35301,
+        "num_elements": 32000,
+        "num_materials": 1,
+        "num_bdr_attr": 6,
+        "nonfinite_nodes": 0,
+        "t_final": 5,
+        "T_min": 19.99999999999996,
+        "T_max": 52.6621965658291,
+        "T_mean": 20.22245053348494,
+        "zz": {
+          "status": "ok",
+          "sampling": "all_solved_steps",
+          "sample_count": 200,
+          "invalid_samples": 0,
+          "temporal_error_assessed": false,
+          "worst_time": 0.025,
+          "worst_sample": {
+            "status": "ok",
+            "estimator": "ZZ_gradient_energy",
+            "interface_averaging": "within_material_attribute",
+            "error_estimate": 0.5180183409427396,
+            "energy_norm": 1.3778327408658537,
+            "hotspots": [
+              {
+                "element": 68,
+                "indicator": 0.08867492615411707
+              },
+              {
+                "element": 54,
+                "indicator": 0.08269337617311973
+              },
+              {
+                "element": 64,
+                "indicator": 0.08265346833114312
+              },
+              {
+                "element": 8,
+                "indicator": 0.082514320603405
+              },
+              {
+                "element": 9,
+                "indicator": 0.08246682297344103
+              }
+            ]
+          },
+          "final_sample": {
+            "status": "ok",
+            "estimator": "ZZ_gradient_energy",
+            "interface_averaging": "within_material_attribute",
+            "error_estimate": 0.6498277295973087,
+            "energy_norm": 7.063930314965812,
+            "hotspots": [
+              {
+                "element": 68,
+                "indicator": 0.10350505000014101
+              },
+              {
+                "element": 71,
+                "indicator": 0.09663947512036516
+              },
+              {
+                "element": 69,
+                "indicator": 0.09619417384404799
+              },
+              {
+                "element": 70,
+                "indicator": 0.08505069466821731
+              },
+              {
+                "element": 52,
+                "indicator": 0.08278093578885898
+              }
+            ]
+          }
+        }
+      },
+      "physical": {
+        "ok": true,
+        "failures": [],
+        "expected_bounds": null
+      },
+      "assembled_power_W": 2.4,
+      "stored_energy_J": 12.000000000003793,
+      "error": {
+        "max_K": 1.220682531294429,
+        "rms_K": 0.05410613845679094,
+        "global_max_K": 0.49549017547910523,
+        "near_source_max_K": 1.220682531294429,
+        "max_relative_to_reference_rise": 0.037455582621028015
+      },
+      "ascii_series": true
+    }
+  },
+  "final_comparison": {
+    "rms": 0.01501685987879351,
+    "max": 0.5253691443371977,
+    "at": [
+      0.00029411764705882356,
+      0.003529411764705882,
+      0.003529411764705882
+    ],
+    "span": 34.18380491020314,
+    "located": 4913,
+    "probed": 4913,
+    "missed": 0,
+    "origin": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "size": [
+      0.01,
+      0.04,
+      0.04
+    ],
+    "sampling_time": "10",
+    "notes": []
+  },
+  "checks": {
+    "reference_quadrature": true,
+    "reference_image_truncation": true,
+    "reference_GF_interpolation": false,
+    "reference_ascii": true,
+    "power_2_4_W": true,
+    "positive_bounded_storage": true,
+    "physical_and_solver": true,
+    "complete_steps_and_series": true,
+    "spatial_refinement_reduces_error": true,
+    "time_refinement_reduces_error": true,
+    "three_times_within_budget": false,
+    "final_GF_comparison": true,
+    "zz_evidence_available": true
+  },
+  "passed": false
+}

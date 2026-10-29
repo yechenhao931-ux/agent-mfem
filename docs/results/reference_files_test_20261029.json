@@ -1,0 +1,199 @@
+{
+  "date": "2026-10-29",
+  "kind": "local_reference_and_standard_DSL_validation",
+  "remote_llm_calls": 0,
+  "unit_tests": {
+    "count": 331,
+    "status": "passed",
+    "seconds": 79.868,
+    "log": "out/verification_20261029_tests.log"
+  },
+  "artifacts": "out/reference_flow_20261029_dct_ypsb",
+  "reference_bundles": {
+    "case117": {
+      "t_end_s": 10.0,
+      "validation": {
+        "samples": 5480,
+        "max_K": 0.07238781333835931,
+        "rms_K": 0.0038798219140768514,
+        "limit_K": 0.1,
+        "passed": true
+      }
+    },
+    "case118": {
+      "t_end_s": 120.0,
+      "validation": {
+        "samples": 5256,
+        "max_K": 0.00031499887888486455,
+        "rms_K": 0.00015829293857837272,
+        "limit_K": 0.001,
+        "passed": true
+      }
+    }
+  },
+  "cases": [
+    {
+      "case": "case117",
+      "status": "done",
+      "gf_exists": true,
+      "seconds": 8.185126041993499,
+      "mesh": {
+        "element": "hex",
+        "resolution": [
+          10,
+          20,
+          20
+        ],
+        "refine": 0,
+        "backend": "builtin",
+        "geometry": "generate",
+        "geo_file": null,
+        "msh_file": "mesh.msh"
+      },
+      "fem": {
+        "order": 1
+      },
+      "time": {
+        "t_end": 10.0,
+        "dt": 0.05,
+        "scheme": "backward_euler"
+      },
+      "physical": {
+        "ok": true,
+        "failures": [],
+        "expected_bounds": null
+      },
+      "accuracy": {
+        "status": "needs_refinement",
+        "reason": "maximum per-step spatial ZZ; time error NOT assessed",
+        "target": 0.02,
+        "relative_indicator": 0.4356303916318837,
+        "estimator": "ZZ_gradient_energy",
+        "scope": "spatial_indicator_only_not_true_RMS_or_physics_acceptance",
+        "temporal_status": "not_assessed",
+        "sample_count": 200,
+        "worst_time": 0.05
+      },
+      "field_score": {
+        "rms": 0.0431134619602341,
+        "max": 1.2077013566489043,
+        "at": [
+          0.00029411764705882356,
+          0.003529411764705882,
+          0.0011764705882352942
+        ],
+        "span": 34.18407298802033,
+        "located": 4913,
+        "probed": 4913,
+        "missed": 0,
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "size": [
+          0.01,
+          0.04,
+          0.04
+        ],
+        "sampling_time": "10",
+        "notes": [],
+        "relative_max": 0.035329358121606466,
+        "relative_rms": 0.0012612148931270722
+      },
+      "documented_reference_tolerance": 0.03,
+      "reference_tolerance_passed": false,
+      "trace": [
+        "SANITY_CHECK → errors=0 warnings=0 suggestions=1",
+        "RUN → phase=done converged=True",
+        "PHYS_CHECK → ok=True []",
+        "ACCURACY_CHECK → needs_refinement ZZ=0.4356303916318837 target=0.02 (maximum per-step spatial ZZ; time error NOT assessed)",
+        "ACCURACY_WARNING → ZZ needs_refinement: maximum per-step spatial ZZ; time error NOT assessed; report-only, no accuracy patch",
+        "DONE ✅"
+      ]
+    },
+    {
+      "case": "case118",
+      "status": "done",
+      "gf_exists": true,
+      "seconds": 1.912564832950011,
+      "mesh": {
+        "element": "hex",
+        "resolution": [
+          12,
+          8,
+          4
+        ],
+        "refine": 0,
+        "backend": "builtin",
+        "geometry": "generate",
+        "geo_file": null,
+        "msh_file": "mesh.msh"
+      },
+      "fem": {
+        "order": 1
+      },
+      "time": {
+        "t_end": 120.0,
+        "dt": 1.0,
+        "scheme": "backward_euler"
+      },
+      "physical": {
+        "ok": true,
+        "failures": [],
+        "expected_bounds": [
+          20.0,
+          100.0
+        ]
+      },
+      "accuracy": {
+        "status": "needs_refinement",
+        "reason": "maximum per-step spatial ZZ; time error NOT assessed",
+        "target": 0.02,
+        "relative_indicator": 0.4589974596218478,
+        "estimator": "ZZ_gradient_energy",
+        "scope": "spatial_indicator_only_not_true_RMS_or_physics_acceptance",
+        "temporal_status": "not_assessed",
+        "sample_count": 120,
+        "worst_time": 1
+      },
+      "field_score": {
+        "rms": 0.07079692342032547,
+        "max": 0.21959302744267006,
+        "at": [
+          0.03,
+          0.02,
+          0.01
+        ],
+        "span": 9.221914932390241,
+        "located": 4913,
+        "probed": 4913,
+        "missed": 0,
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "size": [
+          0.06,
+          0.04,
+          0.02
+        ],
+        "sampling_time": "120",
+        "notes": [],
+        "relative_max": 0.02381208556493954,
+        "relative_rms": 0.007677030631855494
+      },
+      "documented_reference_tolerance": 0.02,
+      "reference_tolerance_passed": false,
+      "trace": [
+        "SANITY_CHECK → ok",
+        "RUN → phase=done converged=True",
+        "PHYS_CHECK → ok=True []",
+        "ACCURACY_CHECK → needs_refinement ZZ=0.4589974596218478 target=0.02 (maximum per-step spatial ZZ; time error NOT assessed)",
+        "ACCURACY_WARNING → ZZ needs_refinement: maximum per-step spatial ZZ; time error NOT assessed; report-only, no accuracy patch",
+        "DONE ✅"
+      ]
+    }
+  ]
+}

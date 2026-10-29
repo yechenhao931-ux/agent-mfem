@@ -1,0 +1,26 @@
+{
+  "problem": {"type": "transient_heat"},
+  "domain": {
+    "dim": 3, "shape": "box", "size": [0.06, 0.04, 0.02], "origin": [0, 0, 0],
+    "mesh": {"element": "hex", "resolution": [12, 8, 4]}
+  },
+  "physics": {
+    "material": {"conductivity": 5, "density": 2500, "specific_heat": 800},
+    "initial_temperature": 100,
+    "source": {"type": "constant", "value": 0},
+    "boundary": {
+      "left": {"type": "convection", "h": 100, "t_inf": 20},
+      "right": {"type": "convection", "h": 100, "t_inf": 20},
+      "front": {"type": "convection", "h": 50, "t_inf": 20},
+      "back": {"type": "convection", "h": 50, "t_inf": 20},
+      "bottom": {"type": "convection", "h": 200, "t_inf": 20},
+      "top": {"type": "convection", "h": 200, "t_inf": 20}
+    }
+  },
+  "numerics": {
+    "fem": {"order": 1},
+    "solver": {"type": "cg", "preconditioner": "jacobi", "tol": 1e-11, "max_iter": 1000},
+    "time": {"t_end": 120, "dt": 1, "scheme": "backward_euler"}
+  },
+  "output": {"name": "case118", "save_every": 1}
+}

@@ -1,0 +1,666 @@
+{
+  "case": "case118",
+  "kind": "offline_fixed_DSL_validation",
+  "llm_calls": 0,
+  "samples": 5256,
+  "reference_kind": "independent_Robin_eigenfunction_product",
+  "field_limit_K": 0.5,
+  "reference_limit_K": 0.001,
+  "initial_energy_J": 7679.999999999999,
+  "series_change_K": {
+    "1.0": 1.4210854715202004e-14,
+    "10.0": 0.0,
+    "30.0": 0.0,
+    "60.0": 0.0,
+    "120.0": 0.0
+  },
+  "references": {
+    "reference": {
+      "scale": 1,
+      "error": {
+        "max_K": 0.00031499887888486455,
+        "rms_K": 0.00015829293857837272,
+        "max_relative_to_initial_80K": 3.9374859860608066e-06
+      },
+      "ascii_series": true
+    },
+    "reference_fine": {
+      "scale": 2,
+      "error": {
+        "max_K": 4.133126205374538e-05,
+        "rms_K": 1.4210929446647057e-05,
+        "max_relative_to_initial_80K": 5.166407756718173e-07
+      },
+      "ascii_series": true
+    }
+  },
+  "rounds": {
+    "baseline": {
+      "mesh": [
+        12,
+        8,
+        4
+      ],
+      "order": 1,
+      "dt_s": 1.0,
+      "t_s": 120.0,
+      "diag": {
+        "converged": true,
+        "steps": 120,
+        "last_iterations": 15,
+        "last_residual": 2.3322349216069983e-11,
+        "ndofs": 585,
+        "num_elements": 384,
+        "num_materials": 1,
+        "num_bdr_attr": 6,
+        "nonfinite_nodes": 0,
+        "t_final": 120,
+        "T_min": 34.035904107846946,
+        "T_max": 44.32481039635867,
+        "T_mean": 39.435354089652385,
+        "zz": {
+          "status": "ok",
+          "sampling": "all_solved_steps",
+          "sample_count": 120,
+          "invalid_samples": 0,
+          "temporal_error_assessed": false,
+          "worst_time": 1,
+          "worst_sample": {
+            "status": "ok",
+            "estimator": "ZZ_gradient_energy",
+            "interface_averaging": "within_material_attribute",
+            "error_estimate": 4.086864103463383,
+            "energy_norm": 8.903892642086538,
+            "hotspots": [
+              {
+                "element": 270,
+                "indicator": 0.23568078879651547
+              },
+              {
+                "element": 369,
+                "indicator": 0.23568078879651416
+              },
+              {
+                "element": 378,
+                "indicator": 0.23568078879651394
+              },
+              {
+                "element": 139,
+                "indicator": 0.23568078879651344
+              },
+              {
+                "element": 116,
+                "indicator": 0.2356807887965133
+              }
+            ]
+          },
+          "final_sample": {
+            "status": "ok",
+            "estimator": "ZZ_gradient_energy",
+            "interface_averaging": "within_material_attribute",
+            "error_estimate": 1.6780128289390621,
+            "energy_norm": 7.3072657963758765,
+            "hotspots": [
+              {
+                "element": 190,
+                "indicator": 0.09621837569499452
+              },
+              {
+                "element": 326,
+                "indicator": 0.09621837569499436
+              },
+              {
+                "element": 57,
+                "indicator": 0.09621837569499436
+              },
+              {
+                "element": 193,
+                "indicator": 0.09621837569499424
+              },
+              {
+                "element": 242,
+                "indicator": 0.09621837569499403
+              }
+            ]
+          }
+        }
+      },
+      "physical": {
+        "ok": true,
+        "failures": [],
+        "expected_bounds": [
+          20.0,
+          100.0
+        ]
+      },
+      "error": {
+        "max_K": 0.2195930274425919,
+        "rms_K": 0.07807553445242371,
+        "max_relative_to_initial_80K": 0.0027449128430323986
+      },
+      "stored_energy_J": 1947.6068108340517,
+      "convective_loss_J": 5732.393189165939,
+      "final_outward_power_W": 22.24738987105576,
+      "max_step_energy_closure_relative": 2.6201263381153696e-15,
+      "discrete_energy_closure_relative": 1.1842378929335004e-15,
+      "stored_energy_relative_error": 0.00036935630102991616,
+      "power_relative_error": 0.005607378673749023,
+      "symmetry_max_K": 1.2789769243681803e-13,
+      "ascii_series": true,
+      "zz": {
+        "status": "needs_refinement",
+        "reason": "maximum per-step spatial ZZ; time error NOT assessed",
+        "target": 0.02,
+        "relative_indicator": 0.4589974596218478,
+        "estimator": "ZZ_gradient_energy",
+        "scope": "spatial_indicator_only_not_true_RMS_or_physics_acceptance",
+        "temporal_status": "not_assessed",
+        "sample_count": 120,
+        "worst_time": 1
+      }
+    },
+    "space_fine": {
+      "mesh": [
+        24,
+        16,
+        8
+      ],
+      "order": 1,
+      "dt_s": 1.0,
+      "t_s": 120.0,
+      "diag": {
+        "converged": true,
+        "steps": 120,
+        "last_iterations": 13,
+        "last_residual": 5.930130811997139e-12,
+        "ndofs": 3825,
+        "num_elements": 3072,
+        "num_materials": 1,
+        "num_bdr_attr": 6,
+        "nonfinite_nodes": 0,
+        "t_final": 120,
+        "T_min": 34.023446110673774,
+        "T_max": 44.29456066347824,
+        "T_mean": 39.932324513583914
+      },
+      "physical": {
+        "ok": true,
+        "failures": [],
+        "expected_bounds": [
+          20.0,
+          100.0
+        ]
+      },
+      "error": {
+        "max_K": 0.18934329456215693,
+        "rms_K": 0.11942284207026507,
+        "max_relative_to_initial_80K": 0.0023667911820269617
+      },
+      "stored_energy_J": 1959.4331917551453,
+      "convective_loss_J": 5720.566808244813,
+      "final_outward_power_W": 22.283178390580478,
+      "max_step_energy_closure_relative": 9.472052771760293e-15,
+      "discrete_energy_closure_relative": 5.329070518200752e-15,
+      "stored_energy_relative_error": 0.0057006639448529735,
+      "power_relative_error": 0.007225060546294847,
+      "symmetry_max_K": 2.4158453015843406e-13,
+      "ascii_series": true,
+      "zz": null
+    },
+    "p2": {
+      "mesh": [
+        12,
+        8,
+        4
+      ],
+      "order": 2,
+      "dt_s": 1.0,
+      "t_s": 120.0,
+      "diag": {
+        "converged": true,
+        "steps": 120,
+        "last_iterations": 17,
+        "last_residual": 6.858258633457835e-12,
+        "ndofs": 3825,
+        "num_elements": 384,
+        "num_materials": 1,
+        "num_bdr_attr": 6,
+        "nonfinite_nodes": 0,
+        "t_final": 120,
+        "T_min": 34.019238667894136,
+        "T_max": 44.2843752417587,
+        "T_mean": 39.92507088568851,
+        "zz": {
+          "status": "ok",
+          "sampling": "all_solved_steps",
+          "sample_count": 120,
+          "invalid_samples": 0,
+          "temporal_error_assessed": false,
+          "worst_time": 1,
+          "worst_sample": {
+            "status": "ok",
+            "estimator": "ZZ_gradient_energy",
+            "interface_averaging": "within_material_attribute",
+            "error_estimate": 1.4278095869610572,
+            "energy_norm": 12.938159207772378,
+            "hotspots": [
+              {
+                "element": 116,
+                "indicator": 0.08055866653994213
+              },
+              {
+                "element": 273,
+                "indicator": 0.0805586665399394
+              },
+              {
+                "element": 270,
+                "indicator": 0.08055866653993915
+              },
+              {
+                "element": 378,
+                "indicator": 0.0805586665399386
+              },
+              {
+                "element": 369,
+                "indicator": 0.08055866653993789
+              }
+            ]
+          },
+          "final_sample": {
+            "status": "ok",
+            "estimator": "ZZ_gradient_energy",
+            "interface_averaging": "within_material_attribute",
+            "error_estimate": 0.008133300002146902,
+            "energy_norm": 7.5051247718830165,
+            "hotspots": [
+              {
+                "element": 190,
+                "indicator": 0.0005541751444772407
+              },
+              {
+                "element": 165,
+                "indicator": 0.0005541751444767581
+              },
+              {
+                "element": 57,
+                "indicator": 0.0005541751444767023
+              },
+              {
+                "element": 193,
+                "indicator": 0.0005541751444765677
+              },
+              {
+                "element": 326,
+                "indicator": 0.0005541751444761681
+              }
+            ]
+          }
+        }
+      },
+      "physical": {
+        "ok": true,
+        "failures": [],
+        "expected_bounds": [
+          20.0,
+          100.0
+        ]
+      },
+      "error": {
+        "max_K": 0.17915787284262308,
+        "rms_K": 0.15597773057422165,
+        "max_relative_to_initial_80K": 0.0022394734105327884
+      },
+      "stored_energy_J": 1963.3634637325326,
+      "convective_loss_J": 5716.636536267476,
+      "final_outward_power_W": 22.29499044161651,
+      "max_step_energy_closure_relative": 4.884981308350694e-15,
+      "discrete_energy_closure_relative": 1.3026616822268504e-15,
+      "stored_energy_relative_error": 0.007717919319404261,
+      "power_relative_error": 0.007758978715929563,
+      "symmetry_max_K": 7.176481631177012e-13,
+      "ascii_series": true,
+      "zz": {
+        "status": "needs_refinement",
+        "reason": "maximum per-step spatial ZZ; time error NOT assessed",
+        "target": 0.02,
+        "relative_indicator": 0.11035647065645358,
+        "estimator": "ZZ_gradient_energy",
+        "scope": "spatial_indicator_only_not_true_RMS_or_physics_acceptance",
+        "temporal_status": "not_assessed",
+        "sample_count": 120,
+        "worst_time": 1
+      }
+    },
+    "time_coarse": {
+      "mesh": [
+        12,
+        8,
+        4
+      ],
+      "order": 2,
+      "dt_s": 5.0,
+      "t_s": 120.0,
+      "diag": {
+        "converged": true,
+        "steps": 24,
+        "last_iterations": 30,
+        "last_residual": 2.290037721896688e-11,
+        "ndofs": 3825,
+        "num_elements": 384,
+        "num_materials": 1,
+        "num_bdr_attr": 6,
+        "nonfinite_nodes": 0,
+        "t_final": 120,
+        "T_min": 34.46156729213923,
+        "T_max": 44.98412170595539,
+        "T_mean": 40.5254843767103
+      },
+      "physical": {
+        "ok": true,
+        "failures": [],
+        "expected_bounds": [
+          20.0,
+          100.0
+        ]
+      },
+      "error": {
+        "max_K": 0.8789043370393088,
+        "rms_K": 0.7684439761091917,
+        "max_relative_to_initial_80K": 0.01098630421299136
+      },
+      "stored_energy_J": 2022.4287833119008,
+      "convective_loss_J": 5657.571216687962,
+      "final_outward_power_W": 22.969679722023574,
+      "max_step_energy_closure_relative": 5.600149973380067e-15,
+      "discrete_energy_closure_relative": 1.7763568394002508e-14,
+      "stored_energy_relative_error": 0.03803384505090453,
+      "power_relative_error": 0.03825570316863184,
+      "symmetry_max_K": 4.973799150320701e-13,
+      "ascii_series": true,
+      "zz": null
+    },
+    "time_fine": {
+      "mesh": [
+        12,
+        8,
+        4
+      ],
+      "order": 2,
+      "dt_s": 0.1,
+      "t_s": 120.0,
+      "diag": {
+        "converged": true,
+        "steps": 1200,
+        "last_iterations": 19,
+        "last_residual": 1.6361724288908412e-12,
+        "ndofs": 3825,
+        "num_elements": 384,
+        "num_materials": 1,
+        "num_bdr_attr": 6,
+        "nonfinite_nodes": 0,
+        "t_final": 120,
+        "T_min": 33.91853807824626,
+        "T_max": 44.12324510792688,
+        "T_mean": 39.78760422178328
+      },
+      "physical": {
+        "ok": true,
+        "failures": [],
+        "expected_bounds": [
+          20.0,
+          100.0
+        ]
+      },
+      "error": {
+        "max_K": 0.018290857197499122,
+        "rms_K": 0.01574432076485575,
+        "max_relative_to_initial_80K": 0.00022863571496873903
+      },
+      "stored_energy_J": 1949.8373144684201,
+      "convective_loss_J": 5730.162685531725,
+      "final_outward_power_W": 22.14059761619205,
+      "max_step_energy_closure_relative": 9.496898927711406e-15,
+      "discrete_energy_closure_relative": 1.9066230076229357e-14,
+      "stored_energy_relative_error": 0.0007754742527520294,
+      "power_relative_error": 0.000780247037247645,
+      "symmetry_max_K": 2.1316282072803006e-13,
+      "ascii_series": true,
+      "zz": null
+    },
+    "t1": {
+      "mesh": [
+        12,
+        8,
+        4
+      ],
+      "order": 2,
+      "dt_s": 0.1,
+      "t_s": 1.0,
+      "diag": {
+        "converged": true,
+        "steps": 10,
+        "last_iterations": 22,
+        "last_residual": 9.636495580602997e-12,
+        "ndofs": 3825,
+        "num_elements": 384,
+        "num_materials": 1,
+        "num_bdr_attr": 6,
+        "nonfinite_nodes": 0,
+        "t_final": 1,
+        "T_min": 90.85546976681277,
+        "T_max": 99.99626696876707,
+        "T_mean": 98.14398268409309
+      },
+      "physical": {
+        "ok": true,
+        "failures": [],
+        "expected_bounds": [
+          20.0,
+          100.0
+        ]
+      },
+      "error": {
+        "max_K": 0.2895538270708897,
+        "rms_K": 0.11622569446209421,
+        "max_relative_to_initial_80K": 0.0036194228383861216
+      },
+      "stored_energy_J": 7584.890259005258,
+      "convective_loss_J": 95.1097409947482,
+      "final_outward_power_W": 93.02305518866227,
+      "max_step_energy_closure_relative": 9.403706566058947e-15,
+      "discrete_energy_closure_relative": 8.289665250534503e-16,
+      "stored_energy_relative_error": 6.859181650706217e-06,
+      "power_relative_error": 0.000720591045115355,
+      "symmetry_max_K": 2.984279490192421e-13,
+      "ascii_series": true,
+      "zz": null
+    },
+    "t10": {
+      "mesh": [
+        12,
+        8,
+        4
+      ],
+      "order": 2,
+      "dt_s": 0.1,
+      "t_s": 10.0,
+      "diag": {
+        "converged": true,
+        "steps": 100,
+        "last_iterations": 21,
+        "last_residual": 3.685213584832738e-12,
+        "ndofs": 3825,
+        "num_elements": 384,
+        "num_materials": 1,
+        "num_bdr_attr": 6,
+        "nonfinite_nodes": 0,
+        "t_final": 10,
+        "T_min": 74.86539397147848,
+        "T_max": 97.09108903751213,
+        "T_mean": 89.58380164751989
+      },
+      "physical": {
+        "ok": true,
+        "failures": [],
+        "expected_bounds": [
+          20.0,
+          100.0
+        ]
+      },
+      "error": {
+        "max_K": 0.029658244068542672,
+        "rms_K": 0.010837426270214121,
+        "max_relative_to_initial_80K": 0.0003707280508567834
+      },
+      "stored_energy_J": 6822.600838519171,
+      "convective_loss_J": 857.3991614808809,
+      "final_outward_power_W": 78.91725364786032,
+      "max_step_energy_closure_relative": 9.403706566058947e-15,
+      "discrete_energy_closure_relative": 6.868579779014303e-15,
+      "stored_energy_relative_error": 7.416360050509517e-05,
+      "power_relative_error": 0.00019596111189105824,
+      "symmetry_max_K": 3.268496584496461e-13,
+      "ascii_series": true,
+      "zz": null
+    },
+    "t30": {
+      "mesh": [
+        12,
+        8,
+        4
+      ],
+      "order": 2,
+      "dt_s": 0.1,
+      "t_s": 30.0,
+      "diag": {
+        "converged": true,
+        "steps": 300,
+        "last_iterations": 19,
+        "last_residual": 6.710289445188164e-12,
+        "ndofs": 3825,
+        "num_elements": 384,
+        "num_materials": 1,
+        "num_bdr_attr": 6,
+        "nonfinite_nodes": 0,
+        "t_final": 30,
+        "T_min": 60.745320570691476,
+        "T_max": 84.21811782941043,
+        "T_mean": 75.15258599323475
+      },
+      "physical": {
+        "ok": true,
+        "failures": [],
+        "expected_bounds": [
+          20.0,
+          100.0
+        ]
+      },
+      "error": {
+        "max_K": 0.021165750844218678,
+        "rms_K": 0.01259122952709522,
+        "max_relative_to_initial_80K": 0.0002645718855527335
+      },
+      "stored_energy_J": 5424.545233226085,
+      "convective_loss_J": 2255.454766773869,
+      "final_outward_power_W": 61.98129961766438,
+      "max_step_energy_closure_relative": 9.496898927711406e-15,
+      "discrete_energy_closure_relative": 5.9211894646675026e-15,
+      "stored_energy_relative_error": 0.0002015133055965542,
+      "power_relative_error": 0.00022470191508781794,
+      "symmetry_max_K": 2.984279490192421e-13,
+      "ascii_series": true,
+      "zz": null
+    },
+    "t60": {
+      "mesh": [
+        12,
+        8,
+        4
+      ],
+      "order": 2,
+      "dt_s": 0.1,
+      "t_s": 60.0,
+      "diag": {
+        "converged": true,
+        "steps": 600,
+        "last_iterations": 19,
+        "last_residual": 3.2475551704527462e-12,
+        "ndofs": 3825,
+        "num_elements": 384,
+        "num_materials": 1,
+        "num_bdr_attr": 6,
+        "nonfinite_nodes": 0,
+        "t_final": 60,
+        "T_min": 47.995820769701346,
+        "T_max": 66.96308776738438,
+        "T_mean": 59.13783553575628
+      },
+      "physical": {
+        "ok": true,
+        "failures": [],
+        "expected_bounds": [
+          20.0,
+          100.0
+        ]
+      },
+      "error": {
+        "max_K": 0.019538555529969415,
+        "rms_K": 0.016008458204787933,
+        "max_relative_to_initial_80K": 0.0002442319441246177
+      },
+      "stored_energy_J": 3854.2551968153102,
+      "convective_loss_J": 3825.7448031846957,
+      "final_outward_power_W": 43.858378547031826,
+      "max_step_energy_closure_relative": 9.496898927711406e-15,
+      "discrete_energy_closure_relative": 8.289665250534503e-16,
+      "stored_energy_relative_error": 0.00039266415380426173,
+      "power_relative_error": 0.0004060883525621162,
+      "symmetry_max_K": 2.7000623958883807e-13,
+      "ascii_series": true,
+      "zz": null
+    }
+  },
+  "final_comparison": {
+    "rms": 0.0158388420120429,
+    "max": 0.018351746669573288,
+    "at": [
+      0.03,
+      0.02,
+      0.013529411764705884
+    ],
+    "span": 9.221914932390241,
+    "located": 4913,
+    "probed": 4913,
+    "missed": 0,
+    "origin": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "size": [
+      0.06,
+      0.04,
+      0.02
+    ],
+    "sampling_time": "120",
+    "notes": []
+  },
+  "checks": {
+    "series_truncation": true,
+    "reference_interpolation": true,
+    "reference_refinement": true,
+    "reference_ascii": true,
+    "physical_solver_and_steps": true,
+    "output_series": true,
+    "five_times_within_budget": true,
+    "mesh_refinement_reduces_error": true,
+    "p_refinement_reduces_error": true,
+    "time_refinement_reduces_error": true,
+    "energy_balance_every_configuration": true,
+    "energy_and_power_accuracy": true,
+    "symmetry": true,
+    "final_GF_comparison": true,
+    "zz_available": true
+  },
+  "passed": true
+}

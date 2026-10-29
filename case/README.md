@@ -498,3 +498,40 @@ venv/bin/python scripts/repeat_case.py case/case116 -k 5 --tol 0.02 --temperatur
 这是 COMSOL 教程数学问题的有量纲适配，未复现其平滑阶跃加载。
 时间步收敛验证与在线空间 ZZ 分开；不保证触发多轮自愈。
 详见 [case116 来源与验收说明](../docs/CASE116_TRANSIENT_SLAB_QUENCH.md)。
+
+## case117：三维局部矩形面热流瞬态导热
+
+10×40×40 mm均质板，在x=0面靠原点的4×6 mm区域持续向内输入10⁵ W/m²，
+两张远端侧面固定20℃，其余绝热，计算至10 s。独立有限域热核积分提供参考，
+同时检查实际组装功率2.4 W、热点探针、多时刻误差及空间/时间收敛。
+
+```bash
+venv/bin/python scripts/verify_case117.py
+venv/bin/python scripts/repeat_case.py case/case117 -k 5 --tol 0.03 --temperature 1.0 --accuracy-mode report
+```
+
+提供10 s的`ref.gf/ref.mesh/ref.meta`。参数为参考公开论文数学形式后的自选适配，
+离线数值对照不等于LLM已自主修复。详见 [case117说明](../docs/CASE117_PARTIAL_FACE_TRANSIENT.md)。
+
+## case118：长方体六面对流冷却的三维瞬态解析验证
+
+60×40×20 mm均质块，初温100℃，六面与20℃环境对流；三个方向的换热系数分别为100、50、200。
+计算至120 s，以独立Robin特征函数乘积解验证五个时刻、表面/棱/角点温度及逐步能量收支。
+
+```bash
+venv/bin/python scripts/verify_case118.py
+venv/bin/python scripts/repeat_case.py case/case118 -k 5 --tol 0.02 --temperature 1.0 --accuracy-mode report
+```
+
+提供120 s参考`ref.mesh/ref.gf/ref.meta`。这是根据三维瞬态解析验证方法设计的自选参数算例，
+不等于论文原始数值表复现。详见 [case118说明](../docs/CASE118_CUBOID_CONVECTION_TRANSIENT.md)。
+
+case117/118可单独准备参考文件，无需重复求解全部候选配置：
+
+```bash
+venv/bin/python scripts/prepare_references.py
+venv/bin/python scripts/prepare_references.py --check-only
+```
+
+每例保存最终时刻的`ref.gf/ref.mesh/ref.meta`及`reference.json`来源/精度/校验清单；
+检查包括文件配对、时间标记、SHA-256和与独立解析场的采样比较。
