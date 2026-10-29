@@ -23,6 +23,7 @@ from typing import Annotated, Any, Literal, Union
 from pydantic import BaseModel, ConfigDict, Field, FiniteFloat, field_validator, model_validator
 
 from agent_mfem.dsl.faces import FACES_BY_DIM
+from agent_mfem.dsl.time_function import TimeExpression
 
 # ----------------------------------------------------------------------------
 # problem
@@ -303,20 +304,26 @@ class Region(BaseModel):
 
 class DirichletBC(BaseModel):
     type: Literal["dirichlet"]
-    temperature: float = Field(..., description="Prescribed boundary temperature T_b (°C).")
+    temperature: FiniteFloat | TimeExpression = Field(
+        ..., description="Boundary temperature in °C: constant number, or transient-only "
+        "{type:'expression', expression:'100*sin(pi*t/40)'} with t in seconds."
+    )
 
 
 class NeumannBC(BaseModel):
     type: Literal["neumann"]
-    flux: float = Field(
-        0.0, description="Prescribed outward heat flux q = -k·∂T/∂n (W/m^2). 0 = adiabatic."
+    flux: FiniteFloat | TimeExpression = Field(
+        0.0, description="Outward flux q=-k*dT/dn in W/m²: constant or transient time-expression object. "
+        "Negative means heat entering the solid; 0 = adiabatic."
     )
 
 
 class ConvectionBC(BaseModel):
     type: Literal["convection"]
-    h: float = Field(..., gt=0, description="Convective coefficient h, W/(m^2·K).")
-    t_inf: float = Field(..., description="Ambient temperature T_inf (°C).")
+    h: Annotated[FiniteFloat,Field(gt=0)] | TimeExpression = Field(
+        ..., description="Convection h in W/(m²*K): positive constant or transient expression, strictly positive over the whole interval.")
+    t_inf: FiniteFloat | TimeExpression = Field(
+        ..., description="Ambient temperature in °C: constant or transient expression with t in seconds.")
 
 
 # Discriminated union: `type` selects the BC variant.
@@ -514,12 +521,29 @@ class HeatDSL(BaseModel):
     @model_validator(mode="after")
     def _check_transient(self) -> "HeatDSL":
         """transient_heat needs time-stepping, an initial temperature, and ρc."""
+        expressions = [value for bc in self.physics.boundary.values()
+                       for value in (getattr(bc,key,None) for key in ('temperature','flux','h','t_inf'))
+                       if isinstance(value,TimeExpression)]
         if self.problem.type != "transient_heat":
+            if expressions:
+                raise ValueError("time-dependent boundary data requires transient_heat")
             return self
         if self.numerics.time is None:
             raise ValueError("transient_heat needs numerics.time (t_end, dt)")
         if self.physics.initial_temperature is None:
             raise ValueError("transient_heat needs physics.initial_temperature")
+        time = self.numerics.time
+        end = max(time.t_end,time.dt*int(time.t_end/time.dt+.5))
+        for expression in expressions:
+            expression.bounds(0.,end)
+        for face,bc in self.physics.boundary.items():
+            if isinstance(bc,ConvectionBC) and (isinstance(bc.h,TimeExpression) or isinstance(bc.t_inf,TimeExpression)):
+                hlo,hhi = bc.h.bounds(0.,end) if isinstance(bc.h,TimeExpression) else (bc.h,bc.h)
+                tlo,thi = bc.t_inf.bounds(0.,end) if isinstance(bc.t_inf,TimeExpression) else (bc.t_inf,bc.t_inf)
+                if hlo<=0:
+                    raise ValueError(f"physics.boundary.{face}.h(t) must remain strictly positive")
+                if not all(isfinite(v) for v in (hlo*tlo,hlo*thi,hhi*tlo,hhi*thi,time.dt*hhi)):
+                    raise ValueError(f"physics.boundary.{face}: nonfinite h*T_inf or dt*h")
         if self.physics.regions:
             for r in self.physics.regions:
                 if r.density is None or r.specific_heat is None:

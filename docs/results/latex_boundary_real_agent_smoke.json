@@ -1,0 +1,193 @@
+{
+  "kind": "real_LLM_LaTeX_NL_to_DSL_and_MFEM_smoke_test",
+  "date": "2026-10-29",
+  "scope": "two_controlled_examples_not_general_LaTeX_or_accuracy_guarantee",
+  "expected_DSL_or_reference_solution_sent_to_model": false,
+  "artifacts_dir": "/Users/ych/Desktop/GraduationProject/agent-mfem/out/latex_boundary_agent_d6k18j69",
+  "rows": [
+    {
+      "example": "examples/transient_heat_time_boundary_3d.txt",
+      "prompt_sha256": "4adea1efaaab2f99fe503fabdc58565f303afa5d3f354e34ba851b97796c9451",
+      "model": "ecnu-max",
+      "parse_rounds": 2,
+      "checks": {
+        "transient": true,
+        "geometry": true,
+        "material": true,
+        "initial_temperature": true,
+        "source": true,
+        "time": true,
+        "mesh": true,
+        "order": true,
+        "left.type": true,
+        "left.temperature": true,
+        "right.type": true,
+        "right.temperature": true,
+        "front.type": true,
+        "front.flux": true,
+        "back.type": true,
+        "back.flux": true,
+        "bottom.type": true,
+        "bottom.flux": true,
+        "top.type": true,
+        "top.flux": true
+      },
+      "status": "done",
+      "halt_reason": null,
+      "boundary": {
+        "left": {
+          "type": "dirichlet",
+          "temperature": 0.0
+        },
+        "right": {
+          "type": "dirichlet",
+          "temperature": {
+            "type": "expression",
+            "expression": "100*sin(pi*t/40)"
+          }
+        },
+        "front": {
+          "type": "neumann",
+          "flux": 0.0
+        },
+        "back": {
+          "type": "neumann",
+          "flux": 0.0
+        },
+        "bottom": {
+          "type": "neumann",
+          "flux": 0.0
+        },
+        "top": {
+          "type": "neumann",
+          "flux": 0.0
+        }
+      },
+      "trace": [
+        "SANITY_CHECK → ok",
+        "RUN → phase=done converged=True",
+        "PHYS_CHECK → ok=True []",
+        "ACCURACY_CHECK → needs_refinement ZZ=0.06853698048826719 target=0.02 (maximum per-step spatial ZZ; time error NOT assessed)",
+        "ACCURACY_WARNING → ZZ needs_refinement: maximum per-step spatial ZZ; time error NOT assessed; report-only, no accuracy patch",
+        "DONE ✅"
+      ],
+      "gf_exists": true,
+      "mesh_exists": true,
+      "pvd_exists": true,
+      "point_temperatures_C": [
+        36.553300498416185,
+        58.778525229247336
+      ],
+      "usage": {
+        "prompt_tokens": 16582,
+        "completion_tokens": 541,
+        "total_tokens": 17123,
+        "token_source": "api_usage",
+        "usage_reported_calls": 2,
+        "usage_missing_calls": 0,
+        "usage_complete": true
+      },
+      "seconds": 11.427484832936898
+    },
+    {
+      "example": "examples/transient_heat_time_loads_3d.txt",
+      "prompt_sha256": "6eee9dc78a631e3f02a9bfb1e7bcf8adc82022a8f2d5cd020c2cce1f100c18d1",
+      "model": "ecnu-max",
+      "parse_rounds": 2,
+      "checks": {
+        "transient": true,
+        "geometry": true,
+        "material": true,
+        "initial_temperature": true,
+        "source": true,
+        "time": true,
+        "mesh": true,
+        "order": true,
+        "left.type": true,
+        "left.flux": true,
+        "right.type": true,
+        "right.h": true,
+        "right.t_inf": true,
+        "front.type": true,
+        "front.flux": true,
+        "back.type": true,
+        "back.flux": true,
+        "bottom.type": true,
+        "bottom.flux": true,
+        "top.type": true,
+        "top.flux": true
+      },
+      "status": "done",
+      "halt_reason": null,
+      "boundary": {
+        "left": {
+          "type": "neumann",
+          "flux": {
+            "type": "expression",
+            "expression": "-(1000+500*t)"
+          }
+        },
+        "right": {
+          "type": "convection",
+          "h": {
+            "type": "expression",
+            "expression": "20+5*t"
+          },
+          "t_inf": {
+            "type": "expression",
+            "expression": "20+2*t"
+          }
+        },
+        "front": {
+          "type": "neumann",
+          "flux": 0.0
+        },
+        "back": {
+          "type": "neumann",
+          "flux": 0.0
+        },
+        "bottom": {
+          "type": "neumann",
+          "flux": 0.0
+        },
+        "top": {
+          "type": "neumann",
+          "flux": 0.0
+        }
+      },
+      "trace": [
+        "SANITY_CHECK → ok",
+        "RUN → phase=done converged=True",
+        "PHYS_CHECK → ok=True []",
+        "ACCURACY_CHECK → needs_refinement ZZ=0.2164653514688488 target=0.02 (maximum per-step spatial ZZ; time error NOT assessed)",
+        "ACCURACY_WARNING → ZZ needs_refinement: maximum per-step spatial ZZ; time error NOT assessed; report-only, no accuracy patch",
+        "DONE ✅"
+      ],
+      "gf_exists": true,
+      "mesh_exists": true,
+      "pvd_exists": true,
+      "point_temperatures_C": [
+        20.34835596196028,
+        20.001282054700305,
+        20.01568784291235
+      ],
+      "usage": {
+        "prompt_tokens": 16737,
+        "completion_tokens": 584,
+        "total_tokens": 17321,
+        "token_source": "api_usage",
+        "usage_reported_calls": 2,
+        "usage_missing_calls": 0,
+        "usage_complete": true
+      },
+      "seconds": 12.49227483314462
+    }
+  ],
+  "passed": true,
+  "related_tests": {
+    "command": "venv/bin/python -m unittest tests.test_time_boundary tests.test_time_boundary_loads tests.test_intent_snapshot -v",
+    "tests": 22,
+    "seconds": 14.814,
+    "passed": true
+  }
+}

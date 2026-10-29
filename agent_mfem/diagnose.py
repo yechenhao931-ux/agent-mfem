@@ -19,7 +19,7 @@ import math
 from dataclasses import dataclass, field
 
 from agent_mfem.dsl import HeatDSL, render
-from agent_mfem.dsl.schema import GaussianSource
+from agent_mfem.dsl.schema import GaussianSource, TimeExpression
 from agent_mfem.runner import RunReport
 
 _BLOWUP = 1e7  # |T| beyond this is a blow-up even if technically finite
@@ -41,19 +41,30 @@ def _bc_temps(dsl: HeatDSL) -> list[float]:
     """Prescribed temperatures: Dirichlet values + convection ambients."""
     temps: list[float] = []
     for bc in dsl.physics.boundary.values():
-        if bc.type == "dirichlet":
-            temps.append(bc.temperature)
-        elif bc.type == "convection":
-            temps.append(bc.t_inf)
+        if bc.type in ('dirichlet','convection'):
+            value = bc.temperature if bc.type=='dirichlet' else bc.t_inf
+            if isinstance(value,TimeExpression):
+                time = dsl.numerics.time
+                end = max(time.t_end,time.dt*int(time.t_end/time.dt+.5))
+                temps.extend(value.bounds(0.,end))
+            else:
+                temps.append(value)
     return temps
 
 
 def _has_source(dsl: HeatDSL) -> bool:
     # A prescribed flux is an energy input/output even when every body source
     # is zero. Either sign invalidates the ambient-only temperature envelope.
-    if any(bc.type == "neumann" and bc.flux != 0.0
-           for bc in dsl.physics.boundary.values()):
-        return True
+    for bc in dsl.physics.boundary.values():
+        if bc.type == 'neumann':
+            flux = bc.flux
+            if isinstance(flux,TimeExpression):
+                time = dsl.numerics.time
+                end = max(time.t_end,time.dt*int(time.t_end/time.dt+.5))
+                if flux.bounds(0.,end)!=(0.,0.):
+                    return True
+            elif flux!=0.:
+                return True
     if dsl.physics.surface_sources:
         return True
     if dsl.physics.regions:

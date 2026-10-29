@@ -42,6 +42,7 @@ from agent_mfem.dsl.schema import (
     NeumannBC,
     HeatDSL,
     SlitSurfaceSource,
+    TimeExpression,
 )
 
 
@@ -82,6 +83,17 @@ _SOLVER_CLASS = {
 def _f(x: float) -> str:
     """Format a float as the C++ expects (1.0, 100.0, 1e-08)."""
     return repr(float(x))
+
+
+def _time_value_cpp(value) -> str:
+    return value.to_cpp() if isinstance(value,TimeExpression) else _f(value)
+
+
+def _boundary_coefficient(name,expression,dynamic):
+    if dynamic:
+        return (f'   FunctionCoefficient {name}([&](const Vector &) {{ '
+                f'const double t = boundary_time; return {expression}; }});')
+    return f'   ConstantCoefficient {name}({expression});'
 
 
 def _is_moving(src) -> bool:
@@ -691,9 +703,10 @@ def _render_transient(
 ) -> RenderResult:
     """Render a validated transient-heat DSL: ρc ∂T/∂t = ∇·(k∇T) + f (Backward Euler).
 
-    Split T = w + T_D with T_D the constant Dirichlet lift and w ≡ 0 on essential
+    Split T = w + T_D with w ≡ 0 on essential
     dofs, so each step solves the SPD system (M + dt·K) w^{n+1} = M w^n + dt(b − K T_D)
-    under *homogeneous* essential BCs — one symmetric elimination, no per-step lift.
+    under *homogeneous* essential BCs with the same symmetric system reused.
+    A time-dependent lift additionally contributes -M(T_D^{n+1}-T_D^n).
     Boundary markers/coefficients live at function scope (alive through every Assemble).
     Verified against the steady limit (max|transient_∞ − steady| ~ 1e-7).
     """
@@ -712,6 +725,14 @@ def _render_transient(
     dynamic_slits = [(i, src) for i, src in enumerate(surface_sources) if _is_time_dependent_slit(src)]
     static_slits = [(i, src) for i, src in enumerate(surface_sources) if not _is_time_dependent_slit(src)]
     dynamic_load = moving_body or bool(dynamic_slits)
+    time_dirichlet = any(isinstance(v,DirichletBC) and isinstance(v.temperature,TimeExpression)
+                         for v in bc.values())
+    time_boundary_load = any(
+        (isinstance(v,NeumannBC) and isinstance(v.flux,TimeExpression)) or
+        (isinstance(v,ConvectionBC) and (isinstance(v.h,TimeExpression) or isinstance(v.t_inf,TimeExpression)))
+        for v in bc.values())
+    time_robin_matrix = any(isinstance(v,ConvectionBC) and isinstance(v.h,TimeExpression) for v in bc.values())
+    refresh_rhs = time_dirichlet or time_boundary_load
     b = _Builder()
 
     # ---------- Header ----------
@@ -721,7 +742,7 @@ def _render_transient(
         "#include <fstream>",
         "#include <iostream>",
     ]
-    if gaussian or surface_sources or estimate_error:
+    if gaussian or surface_sources or estimate_error or refresh_rhs:
         header.append("#include <cmath>")   # exp/cos/sin/fabs for localized sources
     if estimate_error:
         header += ['#include <sstream>', '#include <iomanip>', '#include <algorithm>',
@@ -796,7 +817,7 @@ def _render_transient(
     neumann = [(f, bc[f]) for f in faces if isinstance(bc[f], NeumannBC)]
     convection = [(f, bc[f]) for f in faces if isinstance(bc[f], ConvectionBC)]
 
-    # ---------- Essential (Dirichlet) BCs + constant lift T_D ----------
+    # ---------- Essential (Dirichlet) BCs + lift T_D ----------
     b.add(
         "   // ---------- Essential BCs (Dirichlet) ----------",
         "   Array<int> ess_bdr(mesh.bdr_attributes.Max());",
@@ -812,17 +833,22 @@ def _render_transient(
         "   fespace.GetEssentialTrueDofs(ess_bdr, ess_tdof_list);",
     )
     b.blank()
-    b.add(
-        "   // ---------- Dirichlet lift T_D (held constant in time) ----------",
-        "   GridFunction Td(&fespace);",
-        "   Td = 0.0;",
-    )
+    b.add("   GridFunction Td(&fespace);")
+    if time_dirichlet:
+        b.add("   // Reproject the time-dependent lift at each solved time.",
+              "   auto update_Td = [&](double t) -> bool {", "   Td = 0.0;")
+    else:
+        b.add("   // ---------- Dirichlet lift T_D (held constant in time) ----------", "   Td = 0.0;")
     for face, spec in dirichlet:
         b.add(
             f"   {{ Array<int> mk(mesh.bdr_attributes.Max()); mk = 0; mk[{attr[face]} - 1] = 1; "
-            f"ConstantCoefficient v({_f(spec.temperature)}); Td.ProjectBdrCoefficient(v, mk); }}   // {face}",
+            f"ConstantCoefficient v({spec.temperature.to_cpp() if isinstance(spec.temperature,TimeExpression) else _f(spec.temperature)}); "
+            f"Td.ProjectBdrCoefficient(v, mk); }}   // {face}",
             field=f"physics.boundary.{face}",
         )
+    if time_dirichlet:
+        b.add('      if (Td.CheckFinite()) { cerr << "Nonfinite Dirichlet lift at t=" << t << endl; return false; }',
+              "      return true;", "   };", "   if (!update_Td(0.0)) { return 2; }")
     b.blank()
 
     # ---------- Coefficients: k, ρc, f (PWConst per region / global constant) ----------
@@ -869,6 +895,8 @@ def _render_transient(
     b.blank()
 
     # ---------- Boundary markers + coefficients (function scope: alive through Assembles) ----------
+    if time_boundary_load:
+        b.add('   double boundary_time = 0.0;')
     if neumann or convection or surface_sources:
         b.add("   // ---------- Boundary markers + coefficients ----------")
     for face, spec in neumann:
@@ -876,15 +904,19 @@ def _render_transient(
             continue  # adiabatic
         b.add(
             f"   Array<int> mk_{face}(mesh.bdr_attributes.Max()); mk_{face} = 0; mk_{face}[{attr[face]} - 1] = 1;",
-            f"   ConstantCoefficient q_{face}({_f(-spec.flux)});   // {face} Neumann",
+            _boundary_coefficient(f'q_{face}',f'-({_time_value_cpp(spec.flux)})',True)
+            if isinstance(spec.flux,TimeExpression) else f"   ConstantCoefficient q_{face}({_f(-spec.flux)});   // {face} Neumann",
             field=f"physics.boundary.{face}",
         )
     for face, spec in convection:
+        dynamic_h = isinstance(spec.h,TimeExpression)
+        dynamic_robin = dynamic_h or isinstance(spec.t_inf,TimeExpression)
+        product = f'({_time_value_cpp(spec.h)})*({_time_value_cpp(spec.t_inf)})' if dynamic_robin else _f(spec.h*spec.t_inf)
         b.add(
             f"   Array<int> mk_{face}(mesh.bdr_attributes.Max()); mk_{face} = 0; mk_{face}[{attr[face]} - 1] = 1;",
-            f"   ConstantCoefficient hTinf_{face}({_f(spec.h * spec.t_inf)});   // {face} Robin rhs",
-            f"   ConstantCoefficient h_{face}({_f(spec.h)});                    // {face} Robin mass",
-            f"   ConstantCoefficient hdt_{face}({_f(spec.h * tcfg.dt)});        // {face} Robin mass × dt",
+            _boundary_coefficient(f'hTinf_{face}',product,dynamic_robin),
+            _boundary_coefficient(f'h_{face}',_time_value_cpp(spec.h),dynamic_h),
+            _boundary_coefficient(f'hdt_{face}',f'dt*({_time_value_cpp(spec.h)})' if dynamic_h else _f(spec.h*tcfg.dt),dynamic_h),
             field=f"physics.boundary.{face}",
         )
     for i, src in enumerate(surface_sources):
@@ -987,8 +1019,10 @@ def _render_transient(
         "   w -= Td;",
         "   for (int i = 0; i < ess_tdof_list.Size(); ++i) { w(ess_tdof_list[i]) = 0.0; }",
     )
-    if dynamic_load:
+    if dynamic_load or refresh_rhs:
         b.add("   Vector geff(g.Size());   // per-step forcing = static g + dynamic loads")
+    if time_dirichlet:
+        b.add("   Vector Td_previous(Td.Size()), delta_Td(Td.Size()), Mdelta_Td(Td.Size());")
     b.blank()
 
     # ---------- Solver for S (reused each step) ----------
@@ -1048,6 +1082,32 @@ def _render_transient(
         "   for (int n = 1; n <= nsteps; ++n)",
         "   {",
     )
+    if time_boundary_load:
+        b.add('      boundary_time = n * dt;', '      const double t = boundary_time;')
+    if time_robin_matrix:
+        for face,spec in convection:
+            if isinstance(spec.h,TimeExpression):
+                hvalue = _time_value_cpp(spec.h)
+                b.add(f'      if (!std::isfinite({hvalue}) || ({hvalue}) <= 0.0) {{',
+                      f'         cerr << "Invalid time-dependent h on {face} at t=" << t << endl; return 2;', '      }')
+        # Update clears old values/elimination data; assembling without it would
+        # accumulate Robin terms. Both K*Td and M+dt*K use the new-time h.
+        b.add('      Kform.Update(); Kform.Assemble(); Kform.Finalize();',
+              '      Sform.Update(); Sform.Assemble();',
+              '      Sform.FormSystemMatrix(ess_tdof_list, Smat);',
+              '      solver.SetOperator(Smat);')
+        if dsl.numerics.solver.preconditioner == 'jacobi':
+            b.add('      Sprec.SetOperator(Smat);')
+    if time_boundary_load:
+        b.add('      bload.Assemble();',
+              '      if (bload.CheckFinite()) { cerr << "Nonfinite time-dependent boundary load" << endl; return 2; }')
+    if time_dirichlet:
+        b.add("      Td_previous = Td;",
+              "      if (!update_Td(n * dt)) { return 2; }",
+              "      delta_Td = Td; delta_Td -= Td_previous;",
+              "      Mform.SpMat().Mult(delta_Td, Mdelta_Td);")
+    if refresh_rhs:
+        b.add("      Kform.SpMat().Mult(Td, KTd);", "      geff = bload; geff -= KTd;")
     if dynamic_load:
         if moving_body:
             b.add("      f_coef.SetTime(n * dt);     // moving body hotspot")
@@ -1055,14 +1115,19 @@ def _render_transient(
             b.add(f"      qslit_{i}.SetTime(n * dt);   // moving/timed surface slit")
         b.add(
             "      bdynamic.Assemble();",
-            "      geff = g;",
-            "      geff += bdynamic;",
         )
-    forcing = "geff" if dynamic_load else "g"
+        if not refresh_rhs:
+            b.add("      geff = g;")
+        b.add("      geff += bdynamic;")
+    forcing = "geff" if dynamic_load or refresh_rhs else "g"
     b.add(
         "      Mform.SpMat().Mult(w, Mw);",
         "      r = Mw;",
         f"      r.Add(dt, {forcing});",
+    )
+    if time_dirichlet:
+        b.add("      r -= Mdelta_Td;   // backward-Euler lift change, including consistent mass coupling")
+    b.add(
         "      for (int i = 0; i < ess_tdof_list.Size(); ++i) { r(ess_tdof_list[i]) = 0.0; }",
         "      solver.Mult(r, w);",
         "      if (!solver.GetConverged()) { all_converged = false; }",

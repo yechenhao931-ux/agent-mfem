@@ -239,6 +239,12 @@ python demo/flow_demo.py --yes --dump-solution --prompt case/case101/prompt.txt
 
 `--prompt` 不可与位置参数或 `--sanity-only` 同时使用；相对文件路径以当前工作目录为准。
 
+瞬态边界的温度、Neumann热流、对流系数和环境温度支持时间公式，例如`T(t)=100*sin(pi*t/40)`。DSL的`temperature`可写成
+`{"type":"expression","expression":"100*sin(pi*t/40)"}`；自然语言解析工具默认已接入，t以秒计。
+`flux/h/t_inf`使用相同对象；对流系数变化时每步更新系统矩阵。支持四则运算及sin/cos/exp，保留常数写法。
+自然语言需求可直接用LaTeX公式（分式、上下标、隐式乘法和单位），由模型转换为受限DSL表达式；两个`.txt`示例已采用此格式。
+示例与独立数值验证见[时变边界](docs/TIME_DEPENDENT_BOUNDARIES.md)。
+
 `--yes` 自动采纳修复建议；去掉该参数可人工确认。使用现成 DSL，可以先进行不调用 LLM / MFEM 的检查：
 
 ```bash

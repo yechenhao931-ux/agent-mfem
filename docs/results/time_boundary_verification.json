@@ -1,0 +1,47 @@
+{
+  "benchmark": "NAFEMS T3",
+  "source": "https://docs.software.vt.edu/abaqusv2025/English/SIMACAEBMKRefMap/simabmk-c-t3.htm",
+  "llm_calls": 0,
+  "kind": "fixed_DSL_time_boundary_validation",
+  "analytic_series_change_K": 6.847420124245218e-07,
+  "rounds": [
+    {
+      "dt": 0.4,
+      "target_point_C": 36.40455554528268,
+      "official_target_C": 36.6,
+      "analytic_target_C": 36.603115918122356,
+      "max_error_K": 0.3216495252016429,
+      "right_boundary_C": 58.778525229247336,
+      "expected_boundary_C": 58.77852522924732,
+      "converged": true
+    },
+    {
+      "dt": 0.1,
+      "target_point_C": 36.553300498416185,
+      "official_target_C": 36.6,
+      "analytic_target_C": 36.603115918122356,
+      "max_error_K": 0.08305915136050857,
+      "right_boundary_C": 58.778525229247336,
+      "expected_boundary_C": 58.77852522924732,
+      "converged": true
+    },
+    {
+      "dt": 0.025,
+      "target_point_C": 36.59060864172474,
+      "official_target_C": 36.6,
+      "analytic_target_C": 36.603115918122356,
+      "max_error_K": 0.02322958346739057,
+      "right_boundary_C": 58.778525229247336,
+      "expected_boundary_C": 58.77852522924732,
+      "converged": true
+    }
+  ],
+  "checks": {
+    "analytic_series_converged": true,
+    "time_error_decreases": true,
+    "fine_field_error": true,
+    "official_point": true,
+    "boundary_evaluated_at_final_time": true
+  },
+  "passed": true
+}

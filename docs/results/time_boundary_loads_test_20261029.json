@@ -1,0 +1,10 @@
+{
+  "command": "venv/bin/python -m unittest discover -s tests -v",
+  "tests": 346,
+  "seconds": 91.671,
+  "passed": true,
+  "log": "out/time_load_full_tests.log",
+  "time_boundary_loads_independent_checks": "docs/results/time_boundary_loads_verification.json",
+  "previous_T3_regression_passed": true,
+  "T3_regression_report": "out/time_boundary_k392cnzc/verification.json"
+}

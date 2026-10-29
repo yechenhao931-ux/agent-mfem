@@ -10,9 +10,11 @@ from agent_mfem.dsl.geo import build_geo
 from agent_mfem.dsl.mesh_build import build_mesh
 from agent_mfem.dsl.render import RenderResult, render
 from agent_mfem.dsl.schema import BoxVoid, HeatDSL
+from agent_mfem.dsl.time_function import TimeExpression
 
 __all__ = [
     "HeatDSL",
+    "TimeExpression",
     "BoxVoid",
     "render",
     "RenderResult",

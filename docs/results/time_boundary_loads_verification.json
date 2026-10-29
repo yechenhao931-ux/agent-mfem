@@ -1,0 +1,48 @@
+{
+  "kind": "fixed_DSL_time_boundary_load_validation",
+  "llm_calls": 0,
+  "rows": [
+    {
+      "case": "flux_2d",
+      "comparison": "mean",
+      "max_error_K": 3.552713678800501e-15,
+      "converged": true,
+      "nonfinite_nodes": 0,
+      "passed": true
+    },
+    {
+      "case": "flux_3d",
+      "comparison": "mean",
+      "max_error_K": 0.0,
+      "converged": true,
+      "nonfinite_nodes": 0,
+      "passed": true
+    },
+    {
+      "case": "robin_matrix",
+      "comparison": "field",
+      "max_error_K": 7.105427357601002e-15,
+      "converged": true,
+      "nonfinite_nodes": 0,
+      "passed": true
+    },
+    {
+      "case": "lift_robin_2d",
+      "comparison": "field",
+      "max_error_K": 1.7763568394002505e-14,
+      "converged": true,
+      "nonfinite_nodes": 0,
+      "passed": true
+    },
+    {
+      "case": "lift_robin_3d",
+      "comparison": "field",
+      "max_error_K": 1.4210854715202004e-14,
+      "converged": true,
+      "nonfinite_nodes": 0,
+      "passed": true
+    }
+  ],
+  "frozen_h_reference_gap_K": 1.9354298972298327,
+  "passed": true
+}

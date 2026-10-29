@@ -24,14 +24,15 @@ import json
 import logging
 from math import ceil
 from dataclasses import dataclass, field
-from typing import Any, Callable, Literal
+from typing import Annotated, Any, Callable, Literal
 
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, FiniteFloat, ValidationError
 
 from agent_mfem.agent.console_input import read_line
 from agent_mfem.dsl import HeatDSL
 from agent_mfem.dsl.faces import FACES_BY_DIM
 from agent_mfem.dsl.schema import BoxVoid, Waypoint
+from agent_mfem.dsl.time_function import TimeExpression
 from agent_mfem.llm import LLMClient, system, tool_response, user
 from agent_mfem.repair import autofix_schema, schema_error_guidance
 from agent_mfem.tools.base import Tool
@@ -76,10 +77,14 @@ class SetBoundaryArgs(BaseModel):
         ..., description="面名。2D: left/right/bottom/top; 3D 再加 front/back"
     )
     type: Literal["dirichlet", "neumann", "convection"]
-    temperature: float | None = Field(None, description="dirichlet: 固定温度 T_b (℃)")
-    flux: float | None = Field(None, description="neumann: 外向热流 q (W/m^2), 0=绝热")
-    h: float | None = Field(None, gt=0, description="convection: 对流系数 h, W/(m^2·K), >0")
-    t_inf: float | None = Field(None, description="convection: 环境温度 T_inf (℃)")
+    temperature: float | TimeExpression | None = Field(
+        None, description='dirichlet: 常数温度℃，或瞬态公式对象 '
+        '{"type":"expression","expression":"100*sin(pi*t/40)"}；t单位为秒。'
+    )
+    flux: FiniteFloat | TimeExpression | None = Field(None, description="neumann: 外向热流W/m²，负值为输入；可为常数或时间公式对象，0=绝热")
+    h: Annotated[FiniteFloat,Field(gt=0)] | TimeExpression | None = Field(
+        None, description="convection: h，W/(m²*K)，常数或时间公式对象，全时段严格大于0")
+    t_inf: FiniteFloat | TimeExpression | None = Field(None, description="convection: 环境温度℃，常数或时间公式对象")
 
 
 class AddRegionArgs(BaseModel):
@@ -226,7 +231,20 @@ _SYSTEM_PROMPT = """你是 MFEM 热仿真前处理助手。通过**工具调用�
 - 默认**稳态**(只求最终稳定温度场)。
 - 需求涉及"随时间/多久后/升温降温过程/瞬态/给了初始温度" → 调 `set_transient(t_end, dt, initial_temperature)` 切瞬态。瞬态**额外**需要(物理量,问用户不许臆造):
   ① 初始温度 T0;② **每种材料的密度 ρ 和比热容 c**(单材料填 set_fields 的 density/specific_heat;多材料填 add_region 的 density/specific_heat);③ 总时长 t_end(用户给的时间换算成秒)。dt 时间步可自取合理值(后向欧拉稳定,如总时长的 1/50~1/200)。
+- 时变定温边界使用 `set_boundary(type="dirichlet", temperature={"type":"expression","expression":"100*sin(pi*t/40)"})`。
+  t以秒计，公式输出摄氏度；支持数字、t、pi、四则运算及sin/cos/exp。须同时调用set_transient；
+  不得将公式在终止时刻求值后替换成常数，不得把时变温度改成热流。
+- neumann的flux、convection的h和t_inf也支持相同公式对象。flux为外向热流，输入加热须为负；
+  h(t)在整个仿真区间必须严格大于0。分别保留用户给定的h(t)和T_inf(t)，不要只填h*T_inf，
+  不得把时变对流边界降为固定温度或固定热流。体热源的任意时间公式和边界类型切换暂不支持。
 - 瞬态**不要求**定温/对流边界(初值已定解),全绝热也能算。
+- 用户可以用LaTeX书写需求和公式：\\(...\\)、\\[...\\]、分式、上下标、隐式乘法和单位。
+  先按数学含义理解，再把时间标量函数转换为工具支持的表达式。例如
+  \\(T_R(t)=100\\sin\\left(\\frac{\\pi t}{40}\\right)\\) → expression="100*sin(pi*t/40)"，
+  \\(h(t)=20+5t\\) → expression="20+5*t"，\\(T_{\\infty}(t)=20+2t\\) → t_inf的时间公式。
+  单位和函数名下标不放入expression；明确乘法与括号，保留完整时间依赖并转换单位。
+  输入热流q_in是正的加热强度时，转换为DSL的负外向flux。不要要求用户把LaTeX重写成代码。
+  工具表达式仍限于已支持的运算；不能表达的公式应说明限制并追问，不得擅自近似为常数。
 
 # 高斯体热源 / 移动热源
 - 需求是"某处有一个**热点/光斑/激光加热**、局部集中产热(不是整片均匀产热)" → 用 `set_gaussian_source(amplitude 峰值 W/m³, sigma 宽度, ...)`,**不要**用 set_fields 的 source(那是整域均匀)。位置三选一:
@@ -384,16 +402,17 @@ class _FillSession:
         dim = self.state.get("domain", {}).get("dim")
         if dim and a.face not in FACES_BY_DIM[dim]:
             return f"面 '{a.face}' 在 dim={dim} 不存在,合法面: {list(FACES_BY_DIM[dim])}"
+        values = a.model_dump()
         if a.type == "dirichlet":
             if a.temperature is None:
                 return "dirichlet 需要 temperature"
-            bc = {"type": "dirichlet", "temperature": a.temperature}
+            bc = {"type": "dirichlet", "temperature": values['temperature']}
         elif a.type == "neumann":
-            bc = {"type": "neumann", "flux": a.flux if a.flux is not None else 0.0}
+            bc = {"type": "neumann", "flux": values['flux'] if a.flux is not None else 0.0}
         else:  # convection
             if a.h is None or a.t_inf is None:
                 return "convection 需要 h 和 t_inf"
-            bc = {"type": "convection", "h": a.h, "t_inf": a.t_inf}
+            bc = {"type": "convection", "h": values['h'], "t_inf": values['t_inf']}
         self._boundary()[a.face] = bc
         return f"已设置边界 {a.face}={a.type}" + self._status_suffix()
 

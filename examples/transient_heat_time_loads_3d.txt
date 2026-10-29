@@ -1,0 +1,17 @@
+计算一个三维长方体的瞬态导热。最小角点在原点，沿 \(x,y,z\) 的尺寸依次为 \(20\,\mathrm{mm}\)、\(10\,\mathrm{mm}\)、\(5\,\mathrm{mm}\)。
+均匀材料的导热系数为 \(k=15\,\mathrm{W/(m\cdot K)}\)，密度为 \(\rho=7800\,\mathrm{kg/m^3}\)，比热容为 \(c_p=500\,\mathrm{J/(kg\cdot K)}\)。初始温度为 \(T(\mathbf{x},0)=20\,{}^\circ\mathrm{C}\)，没有体热源。
+
+左端面 \(x=0\) 施加指向实体内部的热流密度
+\[
+q_{\mathrm{in}}(t)=(1000+500t)\,\mathrm{W/m^2}.
+\]
+右端面 \(x=20\,\mathrm{mm}\) 采用对流换热，其参数为
+\[
+\begin{aligned}
+h(t)&=(20+5t)\,\mathrm{W/(m^2\cdot K)},\\
+T_{\infty}(t)&=(20+2t)\,{}^\circ\mathrm{C}.
+\end{aligned}
+\]
+上述公式中的 \(t\) 均以秒计，适用于 \(0\le t\le2\,\mathrm{s}\)。其他四个面绝热。
+
+计算到 \(2\,\mathrm{s}\)。固定使用结构化六面体网格 \([8,4,2]\)、二阶有限元、时间步长 \(\Delta t=0.05\,\mathrm{s}\)，CG求解器配Jacobi预条件，相对容差 \(10^{-10}\)、最多1000次迭代。每 \(0.2\,\mathrm{s}\) 保存温度场，生成PVD/VTU及最终mesh/gf文件。

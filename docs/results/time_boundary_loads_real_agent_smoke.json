@@ -1,0 +1,94 @@
+{
+  "kind": "real_LLM_parser_and_MFEM_smoke_test",
+  "model": "ecnu-max",
+  "checks": {
+    "flux": true,
+    "h": true,
+    "t_inf": true,
+    "controlled_mesh": true,
+    "controlled_time": true
+  },
+  "boundary": {
+    "left": {
+      "type": "neumann",
+      "flux": {
+        "type": "expression",
+        "expression": "-(1000+500*t)"
+      }
+    },
+    "right": {
+      "type": "convection",
+      "h": {
+        "type": "expression",
+        "expression": "20+5*t"
+      },
+      "t_inf": {
+        "type": "expression",
+        "expression": "20+2*t"
+      }
+    },
+    "front": {
+      "type": "neumann",
+      "flux": 0.0
+    },
+    "back": {
+      "type": "neumann",
+      "flux": 0.0
+    },
+    "bottom": {
+      "type": "neumann",
+      "flux": 0.0
+    },
+    "top": {
+      "type": "neumann",
+      "flux": 0.0
+    }
+  },
+  "numerics": {
+    "fem": {
+      "order": 2
+    },
+    "solver": {
+      "type": "cg",
+      "preconditioner": "jacobi",
+      "tol": 1e-10,
+      "max_iter": 1000
+    },
+    "time": {
+      "t_end": 2.0,
+      "dt": 0.05,
+      "scheme": "backward_euler"
+    }
+  },
+  "status": "done",
+  "halt_reason": null,
+  "trace": [
+    "SANITY_CHECK → ok",
+    "RUN → phase=done converged=True",
+    "PHYS_CHECK → ok=True []",
+    "ACCURACY_CHECK → needs_refinement ZZ=0.2164653514688488 target=0.02 (maximum per-step spatial ZZ; time error NOT assessed)",
+    "ACCURACY_WARNING → ZZ needs_refinement: maximum per-step spatial ZZ; time error NOT assessed; report-only, no accuracy patch",
+    "DONE ✅"
+  ],
+  "gf_exists": true,
+  "point_temperatures_C": [
+    20.34835596196028,
+    20.001282054700305,
+    20.01568784291235
+  ],
+  "usage": {
+    "prompt_tokens": 24452,
+    "completion_tokens": 592,
+    "total_tokens": 25044,
+    "token_source": "api_usage",
+    "usage_reported_calls": 3,
+    "usage_missing_calls": 0,
+    "usage_complete": true
+  },
+  "seconds": 29.736281249905005,
+  "reference_or_expected_solution_sent_to_model": false,
+  "validation_scope": "controlled_feature_smoke_not_autonomous_repair",
+  "pvd_exists": true,
+  "vtu_files_count": 11,
+  "artifacts_dir": "out/time_load_real_agent_il8ia3od"
+}

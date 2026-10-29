@@ -1,0 +1,118 @@
+{
+  "kind": "real_LLM_parser_and_MFEM_smoke_test",
+  "reference_target_sent_to_model": false,
+  "model": "ecnu-max",
+  "parse_rounds": 2,
+  "boundary": {
+    "type": "dirichlet",
+    "temperature": {
+      "type": "expression",
+      "expression": "100*sin(pi*t/40)"
+    }
+  },
+  "status": "done",
+  "halt_reason": null,
+  "trace": [
+    "RUN → phase=done converged=True",
+    "PHYS_CHECK → ok=True []",
+    "ACCURACY_CHECK → needs_refinement ZZ=0.06853698048577124 target=0.02 (maximum per-step spatial ZZ; time error NOT assessed)",
+    "ACCURACY_WARNING → ZZ needs_refinement: maximum per-step spatial ZZ; time error NOT assessed; report-only, no accuracy patch",
+    "DONE ✅"
+  ],
+  "diag": {
+    "converged": true,
+    "steps": 320,
+    "last_iterations": 19,
+    "last_residual": 5.55779e-09,
+    "ndofs": 2025,
+    "num_elements": 160,
+    "num_materials": 1,
+    "num_bdr_attr": 6,
+    "nonfinite_nodes": 0,
+    "t_final": 32,
+    "T_min": 0,
+    "T_max": 61.7942,
+    "T_mean": 15.8033,
+    "zz": {
+      "status": "ok",
+      "sampling": "all_solved_steps",
+      "sample_count": 320,
+      "invalid_samples": 0,
+      "temporal_error_assessed": false,
+      "worst_time": 0.1,
+      "worst_sample": {
+        "status": "ok",
+        "estimator": "ZZ_gradient_energy",
+        "interface_averaging": "within_material_attribute",
+        "error_estimate": 0.06836091726352099,
+        "energy_norm": 0.997431120819704,
+        "hotspots": [
+          {
+            "element": 154,
+            "indicator": 0.024452647373833455
+          },
+          {
+            "element": 155,
+            "indicator": 0.02445264737383345
+          },
+          {
+            "element": 153,
+            "indicator": 0.024452647373833448
+          },
+          {
+            "element": 152,
+            "indicator": 0.02445264737383344
+          },
+          {
+            "element": 157,
+            "indicator": 0.023758173192736026
+          }
+        ]
+      },
+      "final_sample": {
+        "status": "ok",
+        "estimator": "ZZ_gradient_energy",
+        "interface_averaging": "within_material_attribute",
+        "error_estimate": 0.006191158969088552,
+        "energy_norm": 18.060349371560182,
+        "hotspots": [
+          {
+            "element": 154,
+            "indicator": 0.0013413907385065832
+          },
+          {
+            "element": 153,
+            "indicator": 0.001341390738506256
+          },
+          {
+            "element": 152,
+            "indicator": 0.0013413907385027074
+          },
+          {
+            "element": 155,
+            "indicator": 0.0013413907385006116
+          },
+          {
+            "element": 148,
+            "indicator": 0.001284842676122483
+          }
+        ]
+      }
+    }
+  },
+  "gf_exists": true,
+  "point_temperatures_C": [
+    36.55330053718681,
+    58.778525229247336
+  ],
+  "usage": {
+    "prompt_tokens": 15614,
+    "completion_tokens": 487,
+    "total_tokens": 16101,
+    "token_source": "api_usage",
+    "usage_reported_calls": 2,
+    "usage_missing_calls": 0,
+    "usage_complete": true
+  },
+  "seconds": 9.170116124907508
+}
