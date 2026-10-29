@@ -535,3 +535,20 @@ venv/bin/python scripts/prepare_references.py --check-only
 
 每例保存最终时刻的`ref.gf/ref.mesh/ref.meta`及`reference.json`来源/精度/校验清单；
 检查包括文件配对、时间标记、SHA-256和与独立解析场的采样比较。
+
+## case119：LaTeX 正弦时变边界（NAFEMS T3）
+
+100×10×10 mm实体棒，右端温度由LaTeX分式正弦公式给定，先升后降；
+初温和左端0℃，侧面绝热，计算至32 s。NL固定dt=0.1 s，其余数值设置由Agent选择。
+提供独立解析导出的`ref.gf/ref.mesh/ref.meta`和来源校验清单；不把参考答案传给模型。
+它将既有时变边界示例正式归档为case，属于同一物理问题，不能重复统计为独立样本。
+
+```bash
+venv/bin/python scripts/verify_case119.py
+venv/bin/python scripts/prepare_references.py --case 119 --check-only
+venv/bin/python scripts/repeat_case.py case/case119 -k 5 \
+  --tol 0.02 --temperature 1.0 --accuracy-mode report --probe 17
+```
+
+模型解析语义可另用`verify_case119.py --dsl /绝对路径/healed.json`检查。
+完整说明和验证边界见[case119文档](../docs/CASE119_LATEX_TIME_BOUNDARY.md)。

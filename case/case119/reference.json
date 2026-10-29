@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "case": "case119",
+  "problem": "transient_heat",
+  "t_end_s": 32.0,
+  "dimension": 3,
+  "domain_size_m": [
+    0.1,
+    0.01,
+    0.01
+  ],
+  "units": {
+    "coordinates": "m",
+    "temperature": "degC",
+    "temperature_error": "K"
+  },
+  "reference_method": "complex_harmonic_plus_decaying_sine_modes_checked_against_real_lift_series",
+  "source_url": "https://docs.software.vt.edu/abaqusv2025/English/SIMACAEBMKRefMap/simabmk-c-t3.htm",
+  "parameter_origin": "NAFEMS_T3_physics_extruded_to_3D_project_selected_discretization",
+  "field_format": "MFEM H1 order 2",
+  "llm_calls": 0,
+  "files": {
+    "ref.mesh": {
+      "sha256": "ef3176910998984973568c3675d4c7896941bd037b8a74c317a7ba98f9837ba7",
+      "bytes": 35661
+    },
+    "ref.gf": {
+      "sha256": "7a3c5bb0b06b365d339cc37a5f9c404f3a733ca7c9f9e789b8aad0fc445ecbd3",
+      "bytes": 56415
+    },
+    "ref.meta": {
+      "sha256": "22c8d829df391f69f9a20733906b45cf23ebb60acf7630b0e892ad4973fc1989",
+      "bytes": 32
+    }
+  },
+  "source_sha256": {
+    "case/case119/reference.cpp": "06a1c2bb69ef1e05eb2afc92ec592dc8a5ff8f5f70eb24ff71ace1f72eb42a90",
+    "scripts/case119_reference.py": "bd2050b2820d550e27f71f5154d0d5b7aa18ecca6751884920ce8da76a4ffb7a",
+    "scripts/verify_case119.py": "0a980702a68901c1e7a41690fc55ab7a2e40fdd016dfe4535f34032b7a7dee91",
+    "scripts/prepare_references.py": "75a144d8a9f12a63cc871a31b54f9abf8e289ac42b24c390e91c7bf37c979182"
+  },
+  "validation": {
+    "samples": 774,
+    "max_K": 0.00010417231406734118,
+    "rms_K": 2.1204710451724678e-05,
+    "limit_K": 0.001,
+    "passed": true
+  },
+  "refinement": {
+    "base_max_K": 0.00010417231406734118,
+    "fine_max_K": 1.4933165203956378e-05,
+    "passed": true
+  },
+  "rebuild_command": "venv/bin/python scripts/prepare_references.py --case 119",
+  "check_command": "venv/bin/python scripts/prepare_references.py --case 119 --check-only"
+}

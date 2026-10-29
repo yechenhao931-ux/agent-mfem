@@ -78,8 +78,8 @@ class ReferenceBundleTests(unittest.TestCase):
         copy.assert_not_called()
 
     def test_full_verifiers_also_install_manifest(self):
-        from scripts import verify_case117,verify_case118
-        for number,module in ((117,verify_case117),(118,verify_case118)):
+        from scripts import verify_case117,verify_case118,verify_case119
+        for number,module in ((117,verify_case117),(118,verify_case118),(119,verify_case119)):
             base={'export_error':{'max_K':.07},'error':{'max_K':.0003},'ascii_series':True}
             fine={'export_error':{'max_K':.02},'error':{'max_K':.00004},'ascii_series':True}
             result={'passed':True,'checks':{},'reference':base,'reference_fine':fine,

@@ -1,0 +1,11 @@
+请计算一根三维金属棒的瞬态导热。采用右手直角坐标系，最小角点在原点，长轴沿 \(x\) 方向，长度 \(L=100\,\mathrm{mm}\)，横截面为 \(10\,\mathrm{mm}\times10\,\mathrm{mm}\)。
+材料均匀，导热系数 \(k=35\,\mathrm{W/(m\cdot K)}\)，密度 \(\rho=7200\,\mathrm{kg/m^3}\)，比热容 \(c_p=440.5\,\mathrm{J/(kg\cdot K)}\)。初始温度为 \(T(\mathbf{x},0)=0\,{}^\circ\mathrm{C}\)，无内部热源。
+
+左端 \(x=0\) 始终保持 \(0\,{}^\circ\mathrm{C}\)。右端 \(x=L\) 的温度随时间变化：
+\[
+T_R(t)=100\sin\!\left(\frac{\pi t}{40}\right)\,{}^\circ\mathrm{C},
+\qquad 0\le t\le32\,\mathrm{s}.
+\]
+公式中的 \(t\) 以秒计，三角函数采用弧度。其余四个侧面绝热。
+
+计算至 \(32\,\mathrm{s}\)，采用后向欧拉法，时间步长固定为 \(\Delta t=0.1\,\mathrm{s}\)，每 \(1\,\mathrm{s}\) 保存一次温度场。请合理选择初始网格、有限元阶次及求解器参数；允许网格加密，允许有限元升阶。生成PVD/VTU时间序列以及最终温度场mesh/gf文件。

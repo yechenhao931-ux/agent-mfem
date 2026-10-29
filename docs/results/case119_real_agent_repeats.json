@@ -1,0 +1,464 @@
+{
+  "case": "case119",
+  "kind": "real_LLM_NL_repeat_test_with_external_semantics_and_analytic_reference",
+  "model": "ecnu-max",
+  "temperature": 1.0,
+  "repeats": 5,
+  "accuracy_mode": "report",
+  "reference_tolerance": 0.02,
+  "expected_DSL_or_reference_solution_sent_to_model": false,
+  "reference": {
+    "kind": "independent_analytic_export",
+    "manifest": "case/case119/reference.json",
+    "final_time_s": 32,
+    "dense_samples": 774
+  },
+  "source_experiment": "workspace/repeat_case119/20261029_235741_8cc48a4b",
+  "summary_sha256": "2759883be717bee77a4aff174db6306ca0b6740b2443a5443a7e8350dd079c69",
+  "prompt_sha256": "11f8a36ae4079a1d8dd35b715b2b9bbbdfc4a9fd19f654a356889070f1c150e1",
+  "counts": {
+    "flow_done": 5,
+    "semantics_pass": 5,
+    "reference_pass_17_cubed": 5,
+    "reference_pass_dense": 4,
+    "zz_satisfied": 0,
+    "output_series_pass": 5,
+    "combined_dense_and_semantic_pass": 4
+  },
+  "total_tokens": 94168,
+  "rows": [
+    {
+      "run": 1,
+      "status": "done",
+      "parse_rounds": 3,
+      "repairs": 0,
+      "semantics": {
+        "checks": {
+          "transient": true,
+          "geometry": true,
+          "material": true,
+          "initial_temperature": true,
+          "no_sources": true,
+          "left_boundary": true,
+          "right_formula": true,
+          "insulated_sides": true,
+          "time": true,
+          "save_interval": true
+        },
+        "passed": true
+      },
+      "mesh": [
+        100,
+        10,
+        10
+      ],
+      "order": 1,
+      "reference_score_17_cubed": {
+        "rms": 0.0318964403979878,
+        "max": 0.07953388429395858,
+        "at": [
+          0.0911764705882353,
+          0.007941176470588236,
+          0.009705882352941177
+        ],
+        "span": 61.71861392318235,
+        "located": 4913,
+        "probed": 4913,
+        "missed": 0,
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "size": [
+          0.1,
+          0.01,
+          0.01
+        ],
+        "sampling_time": "32",
+        "notes": [],
+        "rel_max": 0.0012886531183760846
+      },
+      "reference_status_17_cubed": "PASS",
+      "dense_max_GF_error_K": 0.09004299282163686,
+      "dense_reference_span_K": 61.842354692352586,
+      "dense_max_GF_relative": 0.001456008479456743,
+      "dense_pass_2pct": true,
+      "dense_max_analytic_error_K": 0.09011328575022759,
+      "target_C": 36.56082975281921,
+      "analytic_target_C": 36.603115918122356,
+      "official_target_C": 36.6,
+      "final_right_C": 58.77852522924732,
+      "expected_final_right_C": 58.77852522924732,
+      "output_series_checked": true,
+      "physical_check": true,
+      "solver_ok": true,
+      "zz": {
+        "status": "needs_refinement",
+        "reason": "maximum per-step spatial ZZ; time error NOT assessed",
+        "target": 0.02,
+        "relative_indicator": 0.23181761266794362,
+        "estimator": "ZZ_gradient_energy",
+        "scope": "spatial_indicator_only_not_true_RMS_or_physics_acceptance",
+        "temporal_status": "not_assessed",
+        "sample_count": 320,
+        "worst_time": 0.1
+      },
+      "seconds": 37.8444082736969,
+      "total_tokens": 25581,
+      "usage_complete": true,
+      "dense_samples": 774,
+      "passed": true,
+      "scope": "external_semantic_and_final_field_check_not_flow_or_ZZ_acceptance"
+    },
+    {
+      "run": 2,
+      "status": "done",
+      "parse_rounds": 2,
+      "repairs": 0,
+      "semantics": {
+        "checks": {
+          "transient": true,
+          "geometry": true,
+          "material": true,
+          "initial_temperature": true,
+          "no_sources": true,
+          "left_boundary": true,
+          "right_formula": true,
+          "insulated_sides": true,
+          "time": true,
+          "save_interval": true
+        },
+        "passed": true
+      },
+      "mesh": [
+        40,
+        4,
+        4
+      ],
+      "order": 1,
+      "reference_score_17_cubed": {
+        "rms": 0.05979716935885078,
+        "max": 0.18082460222635888,
+        "at": [
+          0.09705882352941177,
+          0.00029411764705882356,
+          0.0014705882352941176
+        ],
+        "span": 61.71861392318235,
+        "located": 4913,
+        "probed": 4913,
+        "missed": 0,
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "size": [
+          0.1,
+          0.01,
+          0.01
+        ],
+        "sampling_time": "32",
+        "notes": [],
+        "rel_max": 0.0029298227995110354
+      },
+      "reference_status_17_cubed": "PASS",
+      "dense_max_GF_error_K": 0.3916976581936922,
+      "dense_reference_span_K": 61.842354692352586,
+      "dense_max_GF_relative": 0.006333808926621117,
+      "dense_pass_2pct": true,
+      "dense_max_analytic_error_K": 0.3917990292273714,
+      "target_C": 36.6003461829809,
+      "analytic_target_C": 36.603115918122356,
+      "official_target_C": 36.6,
+      "final_right_C": 58.77852522924732,
+      "expected_final_right_C": 58.77852522924732,
+      "output_series_checked": true,
+      "physical_check": true,
+      "solver_ok": true,
+      "zz": {
+        "status": "needs_refinement",
+        "reason": "maximum per-step spatial ZZ; time error NOT assessed",
+        "target": 0.02,
+        "relative_indicator": 0.4033020873834056,
+        "estimator": "ZZ_gradient_energy",
+        "scope": "spatial_indicator_only_not_true_RMS_or_physics_acceptance",
+        "temporal_status": "not_assessed",
+        "sample_count": 320,
+        "worst_time": 0.1
+      },
+      "seconds": 6.761420011520386,
+      "total_tokens": 17194,
+      "usage_complete": true,
+      "dense_samples": 774,
+      "passed": true,
+      "scope": "external_semantic_and_final_field_check_not_flow_or_ZZ_acceptance"
+    },
+    {
+      "run": 3,
+      "status": "done",
+      "parse_rounds": 2,
+      "repairs": 0,
+      "semantics": {
+        "checks": {
+          "transient": true,
+          "geometry": true,
+          "material": true,
+          "initial_temperature": true,
+          "no_sources": true,
+          "left_boundary": true,
+          "right_formula": true,
+          "insulated_sides": true,
+          "time": true,
+          "save_interval": true
+        },
+        "passed": true
+      },
+      "mesh": [
+        20,
+        2,
+        2
+      ],
+      "order": 1,
+      "reference_score_17_cubed": {
+        "rms": 0.31910120724073393,
+        "max": 1.2197954656652072,
+        "at": [
+          0.09705882352941177,
+          0.00029411764705882356,
+          0.008529411764705883
+        ],
+        "span": 61.71861392318235,
+        "located": 4913,
+        "probed": 4913,
+        "missed": 0,
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "size": [
+          0.1,
+          0.01,
+          0.01
+        ],
+        "sampling_time": "32",
+        "notes": [],
+        "rel_max": 0.019763818208610732
+      },
+      "reference_status_17_cubed": "PASS",
+      "dense_max_GF_error_K": 1.3012082748198281,
+      "dense_reference_span_K": 61.842354692352586,
+      "dense_max_GF_relative": 0.021040729792598523,
+      "dense_pass_2pct": false,
+      "dense_max_analytic_error_K": 1.301246394285151,
+      "target_C": 36.74565223022667,
+      "analytic_target_C": 36.603115918122356,
+      "official_target_C": 36.6,
+      "final_right_C": 58.77852522924732,
+      "expected_final_right_C": 58.77852522924732,
+      "output_series_checked": true,
+      "physical_check": true,
+      "solver_ok": true,
+      "zz": {
+        "status": "needs_refinement",
+        "reason": "maximum per-step spatial ZZ; time error NOT assessed",
+        "target": 0.02,
+        "relative_indicator": 0.4958160637749637,
+        "estimator": "ZZ_gradient_energy",
+        "scope": "spatial_indicator_only_not_true_RMS_or_physics_acceptance",
+        "temporal_status": "not_assessed",
+        "sample_count": 320,
+        "worst_time": 0.1
+      },
+      "seconds": 6.872745990753174,
+      "total_tokens": 17195,
+      "usage_complete": true,
+      "dense_samples": 774,
+      "passed": false,
+      "scope": "external_semantic_and_final_field_check_not_flow_or_ZZ_acceptance"
+    },
+    {
+      "run": 4,
+      "status": "done",
+      "parse_rounds": 2,
+      "repairs": 0,
+      "semantics": {
+        "checks": {
+          "transient": true,
+          "geometry": true,
+          "material": true,
+          "initial_temperature": true,
+          "no_sources": true,
+          "left_boundary": true,
+          "right_formula": true,
+          "insulated_sides": true,
+          "time": true,
+          "save_interval": true
+        },
+        "passed": true
+      },
+      "mesh": [
+        40,
+        4,
+        4
+      ],
+      "order": 1,
+      "reference_score_17_cubed": {
+        "rms": 0.05979716935885078,
+        "max": 0.18082460222635888,
+        "at": [
+          0.09705882352941177,
+          0.00029411764705882356,
+          0.0014705882352941176
+        ],
+        "span": 61.71861392318235,
+        "located": 4913,
+        "probed": 4913,
+        "missed": 0,
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "size": [
+          0.1,
+          0.01,
+          0.01
+        ],
+        "sampling_time": "32",
+        "notes": [],
+        "rel_max": 0.0029298227995110354
+      },
+      "reference_status_17_cubed": "PASS",
+      "dense_max_GF_error_K": 0.3916976581936922,
+      "dense_reference_span_K": 61.842354692352586,
+      "dense_max_GF_relative": 0.006333808926621117,
+      "dense_pass_2pct": true,
+      "dense_max_analytic_error_K": 0.3917990292273714,
+      "target_C": 36.6003461829809,
+      "analytic_target_C": 36.603115918122356,
+      "official_target_C": 36.6,
+      "final_right_C": 58.77852522924732,
+      "expected_final_right_C": 58.77852522924732,
+      "output_series_checked": true,
+      "physical_check": true,
+      "solver_ok": true,
+      "zz": {
+        "status": "needs_refinement",
+        "reason": "maximum per-step spatial ZZ; time error NOT assessed",
+        "target": 0.02,
+        "relative_indicator": 0.4033020873834056,
+        "estimator": "ZZ_gradient_energy",
+        "scope": "spatial_indicator_only_not_true_RMS_or_physics_acceptance",
+        "temporal_status": "not_assessed",
+        "sample_count": 320,
+        "worst_time": 0.1
+      },
+      "seconds": 7.018229961395264,
+      "total_tokens": 17096,
+      "usage_complete": true,
+      "dense_samples": 774,
+      "passed": true,
+      "scope": "external_semantic_and_final_field_check_not_flow_or_ZZ_acceptance"
+    },
+    {
+      "run": 5,
+      "status": "done",
+      "parse_rounds": 2,
+      "repairs": 0,
+      "semantics": {
+        "checks": {
+          "transient": true,
+          "geometry": true,
+          "material": true,
+          "initial_temperature": true,
+          "no_sources": true,
+          "left_boundary": true,
+          "right_formula": true,
+          "insulated_sides": true,
+          "time": true,
+          "save_interval": true
+        },
+        "passed": true
+      },
+      "mesh": [
+        40,
+        4,
+        4
+      ],
+      "order": 1,
+      "reference_score_17_cubed": {
+        "rms": 0.05979716935885078,
+        "max": 0.18082460222635888,
+        "at": [
+          0.09705882352941177,
+          0.00029411764705882356,
+          0.0014705882352941176
+        ],
+        "span": 61.71861392318235,
+        "located": 4913,
+        "probed": 4913,
+        "missed": 0,
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "size": [
+          0.1,
+          0.01,
+          0.01
+        ],
+        "sampling_time": "32",
+        "notes": [],
+        "rel_max": 0.0029298227995110354
+      },
+      "reference_status_17_cubed": "PASS",
+      "dense_max_GF_error_K": 0.3916976581936922,
+      "dense_reference_span_K": 61.842354692352586,
+      "dense_max_GF_relative": 0.006333808926621117,
+      "dense_pass_2pct": true,
+      "dense_max_analytic_error_K": 0.3917990292273714,
+      "target_C": 36.6003461829809,
+      "analytic_target_C": 36.603115918122356,
+      "official_target_C": 36.6,
+      "final_right_C": 58.77852522924732,
+      "expected_final_right_C": 58.77852522924732,
+      "output_series_checked": true,
+      "physical_check": true,
+      "solver_ok": true,
+      "zz": {
+        "status": "needs_refinement",
+        "reason": "maximum per-step spatial ZZ; time error NOT assessed",
+        "target": 0.02,
+        "relative_indicator": 0.4033020873834056,
+        "estimator": "ZZ_gradient_energy",
+        "scope": "spatial_indicator_only_not_true_RMS_or_physics_acceptance",
+        "temporal_status": "not_assessed",
+        "sample_count": 320,
+        "worst_time": 0.1
+      },
+      "seconds": 6.742419958114624,
+      "total_tokens": 17102,
+      "usage_complete": true,
+      "dense_samples": 774,
+      "passed": true,
+      "scope": "external_semantic_and_final_field_check_not_flow_or_ZZ_acceptance"
+    }
+  ],
+  "acceptance_command": "venv/bin/python scripts/verify_case119.py --run <experiment>/runNN",
+  "tests": {
+    "full_suite": {
+      "tests": 351,
+      "seconds": 91.701,
+      "passed": true,
+      "log": "out/case119_full_tests.log"
+    },
+    "final_case_and_bundle_checks": {
+      "tests": 12,
+      "passed": true
+    }
+  }
+}

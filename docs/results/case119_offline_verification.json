@@ -1,0 +1,411 @@
+{
+  "case": "case119",
+  "source": "https://docs.software.vt.edu/abaqusv2025/English/SIMACAEBMKRefMap/simabmk-c-t3.htm",
+  "kind": "offline_fixed_DSL_verification",
+  "llm_calls": 0,
+  "samples": 774,
+  "reference_limit_K": 0.001,
+  "series_change_K": 5.6758425799330325e-06,
+  "analytic_target_C": 36.603115918122356,
+  "official_target_C": 36.6,
+  "references": {
+    "reference": {
+      "error": {
+        "max_K": 0.00010417231406734118
+      },
+      "ascii_series": true
+    },
+    "reference_fine": {
+      "error": {
+        "max_K": 1.4933165203956378e-05
+      },
+      "ascii_series": true
+    }
+  },
+  "rounds": [
+    {
+      "dt_s": 0.4,
+      "max_analytic_error_K": 0.32157149328715917,
+      "rms_analytic_error_K": 0.1327987119368823,
+      "target_C": 36.40455554528268,
+      "final_boundary_C": 58.778525229247336,
+      "physical": {
+        "ok": true,
+        "failures": [],
+        "expected_bounds": [
+          0.0,
+          100.0
+        ]
+      },
+      "diag": {
+        "converged": true,
+        "steps": 80,
+        "last_iterations": 55,
+        "last_residual": 2.15024e-12,
+        "ndofs": 2025,
+        "num_elements": 160,
+        "num_materials": 1,
+        "num_bdr_attr": 6,
+        "nonfinite_nodes": 0,
+        "t_final": 32,
+        "T_min": 0,
+        "T_max": 61.6499,
+        "T_mean": 15.7882,
+        "zz": {
+          "status": "ok",
+          "sampling": "all_solved_steps",
+          "sample_count": 80,
+          "invalid_samples": 0,
+          "temporal_error_assessed": false,
+          "worst_time": 0.4,
+          "worst_sample": {
+            "status": "ok",
+            "estimator": "ZZ_gradient_energy",
+            "interface_averaging": "within_material_attribute",
+            "error_estimate": 0.046586129801800706,
+            "energy_norm": 2.861910970469892,
+            "hotspots": [
+              {
+                "element": 152,
+                "indicator": 0.016874447230030298
+              },
+              {
+                "element": 154,
+                "indicator": 0.016874447230030263
+              },
+              {
+                "element": 155,
+                "indicator": 0.01687444723003024
+              },
+              {
+                "element": 153,
+                "indicator": 0.01687444723003021
+              },
+              {
+                "element": 159,
+                "indicator": 0.015121471617633515
+              }
+            ]
+          },
+          "final_sample": {
+            "status": "ok",
+            "estimator": "ZZ_gradient_energy",
+            "interface_averaging": "within_material_attribute",
+            "error_estimate": 0.006221758283073246,
+            "energy_norm": 17.94785456300624,
+            "hotspots": [
+              {
+                "element": 152,
+                "indicator": 0.0013653494522981467
+              },
+              {
+                "element": 153,
+                "indicator": 0.0013653494522965074
+              },
+              {
+                "element": 155,
+                "indicator": 0.0013653494522890663
+              },
+              {
+                "element": 154,
+                "indicator": 0.0013653494522840707
+              },
+              {
+                "element": 151,
+                "indicator": 0.0012990793207916524
+              }
+            ]
+          }
+        }
+      },
+      "gf_score": {
+        "rms": 0.13318791400555755,
+        "max": 0.30925142873930156,
+        "at": [
+          0.0911764705882353,
+          0.008529411764705883,
+          0.0008823529411764705
+        ],
+        "span": 61.71861392318235,
+        "located": 4913,
+        "probed": 4913,
+        "missed": 0,
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "size": [
+          0.1,
+          0.01,
+          0.01
+        ],
+        "sampling_time": "32",
+        "notes": [],
+        "rel_max": 0.005010667108049594
+      },
+      "ascii_series": true
+    },
+    {
+      "dt_s": 0.1,
+      "max_analytic_error_K": 0.08284206209344802,
+      "rms_analytic_error_K": 0.033343035739684834,
+      "target_C": 36.553300498416185,
+      "final_boundary_C": 58.778525229247336,
+      "physical": {
+        "ok": true,
+        "failures": [],
+        "expected_bounds": [
+          0.0,
+          100.0
+        ]
+      },
+      "diag": {
+        "converged": true,
+        "steps": 320,
+        "last_iterations": 29,
+        "last_residual": 4.10418e-13,
+        "ndofs": 2025,
+        "num_elements": 160,
+        "num_materials": 1,
+        "num_bdr_attr": 6,
+        "nonfinite_nodes": 0,
+        "t_final": 32,
+        "T_min": 0,
+        "T_max": 61.7942,
+        "T_mean": 15.8033,
+        "zz": {
+          "status": "ok",
+          "sampling": "all_solved_steps",
+          "sample_count": 320,
+          "invalid_samples": 0,
+          "temporal_error_assessed": false,
+          "worst_time": 0.1,
+          "worst_sample": {
+            "status": "ok",
+            "estimator": "ZZ_gradient_energy",
+            "interface_averaging": "within_material_attribute",
+            "error_estimate": 0.06836091726604127,
+            "energy_norm": 0.9974311208201525,
+            "hotspots": [
+              {
+                "element": 154,
+                "indicator": 0.02445264737419945
+              },
+              {
+                "element": 155,
+                "indicator": 0.024452647374199443
+              },
+              {
+                "element": 153,
+                "indicator": 0.024452647374199433
+              },
+              {
+                "element": 152,
+                "indicator": 0.02445264737419943
+              },
+              {
+                "element": 157,
+                "indicator": 0.02375817319443961
+              }
+            ]
+          },
+          "final_sample": {
+            "status": "ok",
+            "estimator": "ZZ_gradient_energy",
+            "interface_averaging": "within_material_attribute",
+            "error_estimate": 0.006191158475480556,
+            "energy_norm": 18.060349381533854,
+            "hotspots": [
+              {
+                "element": 155,
+                "indicator": 0.0013413907269524089
+              },
+              {
+                "element": 154,
+                "indicator": 0.0013413907269509355
+              },
+              {
+                "element": 153,
+                "indicator": 0.0013413907269505584
+              },
+              {
+                "element": 152,
+                "indicator": 0.0013413907269459258
+              },
+              {
+                "element": 149,
+                "indicator": 0.0012848426087228126
+              }
+            ]
+          }
+        }
+      },
+      "gf_score": {
+        "rms": 0.03357527570662335,
+        "max": 0.0769497665487151,
+        "at": [
+          0.0911764705882353,
+          0.00029411764705882356,
+          0.00029411764705882356
+        ],
+        "span": 61.71861392318235,
+        "located": 4913,
+        "probed": 4913,
+        "missed": 0,
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "size": [
+          0.1,
+          0.01,
+          0.01
+        ],
+        "sampling_time": "32",
+        "notes": [],
+        "rel_max": 0.0012467837765198374
+      },
+      "ascii_series": true
+    },
+    {
+      "dt_s": 0.025,
+      "max_analytic_error_K": 0.02297425219888538,
+      "rms_analytic_error_K": 0.008420048101724397,
+      "target_C": 36.59060864172474,
+      "final_boundary_C": 58.778525229247336,
+      "physical": {
+        "ok": true,
+        "failures": [],
+        "expected_bounds": [
+          0.0,
+          100.0
+        ]
+      },
+      "diag": {
+        "converged": true,
+        "steps": 1280,
+        "last_iterations": 23,
+        "last_residual": 8.95418e-14,
+        "ndofs": 2025,
+        "num_elements": 160,
+        "num_materials": 1,
+        "num_bdr_attr": 6,
+        "nonfinite_nodes": 0,
+        "t_final": 32,
+        "T_min": 0,
+        "T_max": 61.8303,
+        "T_mean": 15.8069,
+        "zz": {
+          "status": "ok",
+          "sampling": "all_solved_steps",
+          "sample_count": 1280,
+          "invalid_samples": 0,
+          "temporal_error_assessed": false,
+          "worst_time": 0.025,
+          "worst_sample": {
+            "status": "ok",
+            "estimator": "ZZ_gradient_energy",
+            "interface_averaging": "within_material_attribute",
+            "error_estimate": 0.06010424955765297,
+            "energy_norm": 0.3295376409900772,
+            "hotspots": [
+              {
+                "element": 154,
+                "indicator": 0.021373387426255927
+              },
+              {
+                "element": 155,
+                "indicator": 0.02137338742625592
+              },
+              {
+                "element": 153,
+                "indicator": 0.02137338742625592
+              },
+              {
+                "element": 152,
+                "indicator": 0.021373387426255913
+              },
+              {
+                "element": 157,
+                "indicator": 0.02110170955385336
+              }
+            ]
+          },
+          "final_sample": {
+            "status": "ok",
+            "estimator": "ZZ_gradient_energy",
+            "interface_averaging": "within_material_attribute",
+            "error_estimate": 0.006183171636651314,
+            "energy_norm": 18.08885914565808,
+            "hotspots": [
+              {
+                "element": 155,
+                "indicator": 0.0013352666538954804
+              },
+              {
+                "element": 154,
+                "indicator": 0.001335266653890845
+              },
+              {
+                "element": 152,
+                "indicator": 0.001335266653885978
+              },
+              {
+                "element": 153,
+                "indicator": 0.0013352666538793182
+              },
+              {
+                "element": 151,
+                "indicator": 0.0012811601127084543
+              }
+            ]
+          }
+        }
+      },
+      "gf_score": {
+        "rms": 0.008629569583344932,
+        "max": 0.018726925558084417,
+        "at": [
+          0.0911764705882353,
+          0.005,
+          0.00029411764705882356
+        ],
+        "span": 61.71861392318235,
+        "located": 4913,
+        "probed": 4913,
+        "missed": 0,
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "size": [
+          0.1,
+          0.01,
+          0.01
+        ],
+        "sampling_time": "32",
+        "notes": [],
+        "rel_max": 0.0003034242729655717
+      },
+      "ascii_series": true
+    }
+  ],
+  "checks": {
+    "series_truncation": true,
+    "reference_interpolation": true,
+    "reference_refinement": true,
+    "reference_series": true,
+    "physical_solve": true,
+    "time_refinement": true,
+    "fine_field": true,
+    "official_target": true,
+    "right_final_value": true,
+    "GF_comparison": true,
+    "output_series": true,
+    "fixture_semantics": true
+  },
+  "passed": true
+}

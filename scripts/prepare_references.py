@@ -1,4 +1,4 @@
-"""Rebuild/check the frozen case117/118 reference bundles without LLM or candidate solves.
+"""Rebuild/check the frozen case117/118/119 reference bundles without LLM or candidate solves.
 
 The final GF, matching mesh, physical timestamp and provenance manifest form one
 bundle. Full numerical experiments remain in verify_case117/118.py.
@@ -40,7 +40,14 @@ def specification(number):
                 'method':'independent_Robin_eigenfunction_product',
                 'source_url':'https://doi.org/10.1080/10407790190053761',
                 'points':verify.POINTS,'temperatures':temperatures,'verify':verify}
-    raise ValueError('Supported cases: 117, 118')
+    if number==119:
+        from scripts import verify_case119 as verify
+        from scripts.case119_reference import temperatures
+        return {'t_end':32.,'limit_K':.001,'lengths':[.1,.01,.01],
+                'method':'complex_harmonic_plus_decaying_sine_modes_checked_against_real_lift_series',
+                'source_url':verify.SOURCE,'parameter_origin':'NAFEMS_T3_physics_extruded_to_3D_project_selected_discretization',
+                'points':verify.POINTS,'temperatures':temperatures,'verify':verify}
+    raise ValueError('Supported cases: 117, 118, 119')
 
 
 def digest(path):
@@ -121,7 +128,7 @@ def install_reference(number,built,base_error,fine_error,ascii_ok):
                 't_end_s':spec['t_end'],'dimension':3,'domain_size_m':spec['lengths'],
                 'units':{'coordinates':'m','temperature':'degC','temperature_error':'K'},
                 'reference_method':spec['method'],'source_url':spec['source_url'],
-                'parameter_origin':'project_selected_adaptation_not_published_numeric_table',
+                'parameter_origin':spec.get('parameter_origin','project_selected_adaptation_not_published_numeric_table'),
                 'field_format':'MFEM H1 order 2','llm_calls':0,
                 'files':{name:{'sha256':digest(built/name),'bytes':(built/name).stat().st_size} for name in FILES},
                 'source_sha256':{name:digest(ROOT/name) for name in source_files},
@@ -138,7 +145,7 @@ def install_reference(number,built,base_error,fine_error,ascii_ok):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--case',type=int,choices=(117,118),action='append',help='default: both cases')
+    parser.add_argument('--case',type=int,choices=(117,118,119),action='append',help='default: 117 and 118; select 119 explicitly')
     parser.add_argument('--check-only',action='store_true',help='read-only: verify files, hashes, time and analytic field')
     args = parser.parse_args()
     for number in dict.fromkeys(args.case or (117,118)):

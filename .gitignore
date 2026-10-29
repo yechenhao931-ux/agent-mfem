@@ -59,3 +59,9 @@ solution/
 !/case/case118/ref.mesh
 !/case/case118/ref.meta
 !/case/case118/reference.json
+
+# Case119: independent NAFEMS T3 series export and final-time guard.
+!/case/case119/ref.gf
+!/case/case119/ref.mesh
+!/case/case119/ref.meta
+!/case/case119/reference.json
