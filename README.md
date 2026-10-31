@@ -165,7 +165,6 @@ MFEM 接口参考：[ZienkiewiczZhuEstimator](https://docs.mfem.org/4.8/classmfe
 | 检查与修复 | 运行前参数检查、编译 / 运行诊断、温度等物理检查；D 确定性修正、H 规则阶梯、L LLM 修复、U 用户介入 |
 | 实验与观测 | 独立参考程序、采样点温度场对比、重复运行、物理字段差异统计、JSONL 日志与 API `usage` 用量统计 |
 | 网页可视化 | 嵌入网格与温度数据，支持三维旋转、缩放、网格边线、时间帧播放、点值探测与 PNG 导出 |
-| 对照 Agent | [Self-Loop](agent_mfem_self_loop/README.md) 提供自由工具调用 / 编码路径，供后续与强流程进行对照 |
 
 ### 支持范围
 
@@ -370,7 +369,6 @@ agent_mfem/
 ├── context/        # 专用 Context 设计与基础模型
 ├── runner.py       # 编译、执行与诊断收集
 └── observability.py # 请求日志与 API token 统计
-agent_mfem_self_loop/ # 自由编码 Agent 对照实现
 case/                # 自然语言用例、手写 GEO 与参考 C++
 examples/            # 可直接运行的 DSL JSON
 demo/                # 主流程与单模块演示入口
@@ -387,4 +385,4 @@ docs/                # README 图片、精简结果与来源说明
 - 接入任务级 Context 的存储、阶段视图与恢复机制，并评估约束保持、修复过程和用量变化。
 - 接入知识检索到具体 Flow 节点，记录检索证据的实际使用。
 - 扩充有独立判定依据的复杂用例、真实解析偏差与故障修复实验。
-- 在统一模型、预算和任务集上比较强流程、Self-Loop 及上下文策略。
+- 在统一模型、预算和任务集上比较强流程、通用编码 Agent 及上下文策略。

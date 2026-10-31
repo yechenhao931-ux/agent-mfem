@@ -25,4 +25,4 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["agent_mfem*", "agent_mfem_self_loop*"]
+include = ["agent_mfem*"]
