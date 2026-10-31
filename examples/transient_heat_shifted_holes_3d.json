@@ -1,0 +1,126 @@
+{
+  "problem": {
+    "type": "transient_heat"
+  },
+  "domain": {
+    "dim": 3,
+    "shape": "box",
+    "size": [
+      0.2,
+      0.1,
+      0.02
+    ],
+    "origin": [
+      0.1,
+      -0.05,
+      0.02
+    ],
+    "mesh": {
+      "element": "tet",
+      "resolution": [
+        40,
+        20,
+        4
+      ],
+      "backend": "gmsh",
+      "geometry": "generate"
+    },
+    "voids": [
+      {
+        "name": "hole1",
+        "min": [
+          0.14,
+          -0.03,
+          0.02
+        ],
+        "max": [
+          0.16,
+          0,
+          0.04
+        ]
+      },
+      {
+        "name": "hole2",
+        "min": [
+          0.19,
+          0.005,
+          0.02
+        ],
+        "max": [
+          0.21,
+          0.035,
+          0.04
+        ]
+      },
+      {
+        "name": "hole3",
+        "min": [
+          0.24,
+          -0.025,
+          0.02
+        ],
+        "max": [
+          0.26,
+          0.005,
+          0.04
+        ]
+      }
+    ]
+  },
+  "physics": {
+    "material": {
+      "conductivity": 50,
+      "density": 7850,
+      "specific_heat": 460
+    },
+    "source": {
+      "value": 0
+    },
+    "initial_temperature": 20,
+    "boundary": {
+      "left": {
+        "type": "dirichlet",
+        "temperature": 100
+      },
+      "right": {
+        "type": "dirichlet",
+        "temperature": 20
+      },
+      "front": {
+        "type": "neumann",
+        "flux": 0
+      },
+      "back": {
+        "type": "neumann",
+        "flux": 0
+      },
+      "bottom": {
+        "type": "neumann",
+        "flux": 0
+      },
+      "top": {
+        "type": "neumann",
+        "flux": 0
+      }
+    }
+  },
+  "numerics": {
+    "fem": {
+      "order": 1
+    },
+    "solver": {
+      "type": "cg",
+      "preconditioner": "jacobi",
+      "tol": 1e-11,
+      "max_iter": 10000
+    },
+    "time": {
+      "t_end": 200,
+      "dt": 1
+    }
+  },
+  "output": {
+    "name": "case106",
+    "save_every": 10
+  }
+}

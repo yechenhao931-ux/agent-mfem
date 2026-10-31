@@ -1,0 +1,110 @@
+{
+  "problem": {
+    "type": "steady_heat"
+  },
+  "domain": {
+    "dim": 3,
+    "shape": "box",
+    "size": [
+      0.06,
+      0.04,
+      0.01
+    ],
+    "origin": [
+      0,
+      0,
+      0
+    ],
+    "mesh": {
+      "element": "hex",
+      "resolution": [
+        24,
+        16,
+        8
+      ],
+      "backend": "gmsh",
+      "geometry": "generate"
+    }
+  },
+  "physics": {
+    "regions": [
+      {
+        "name": "matrix",
+        "conductivity": 10,
+        "source": 0
+      },
+      {
+        "name": "A",
+        "box": [
+          0.01,
+          0.01,
+          0.004,
+          0.02,
+          0.02,
+          0.006
+        ],
+        "conductivity": 100,
+        "source": 10000000
+      },
+      {
+        "name": "B",
+        "box": [
+          0.03,
+          0.01,
+          0.004,
+          0.05,
+          0.02,
+          0.006
+        ],
+        "conductivity": 100,
+        "source": 5000000
+      }
+    ],
+    "boundary": {
+      "left": {
+        "type": "convection",
+        "h": 100,
+        "t_inf": 20
+      },
+      "right": {
+        "type": "convection",
+        "h": 100,
+        "t_inf": 20
+      },
+      "front": {
+        "type": "convection",
+        "h": 100,
+        "t_inf": 20
+      },
+      "back": {
+        "type": "convection",
+        "h": 100,
+        "t_inf": 20
+      },
+      "bottom": {
+        "type": "convection",
+        "h": 100,
+        "t_inf": 20
+      },
+      "top": {
+        "type": "convection",
+        "h": 100,
+        "t_inf": 20
+      }
+    }
+  },
+  "numerics": {
+    "fem": {
+      "order": 1
+    },
+    "solver": {
+      "type": "cg",
+      "preconditioner": "jacobi",
+      "tol": 1e-11,
+      "max_iter": 10000
+    }
+  },
+  "output": {
+    "name": "case105"
+  }
+}

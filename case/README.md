@@ -425,6 +425,130 @@ venv/bin/python scripts/repeat_case.py case/case104 -k 5 \
 查看每轮 `accuracy_report.json` 中的历史，不把固定 DSL 的手动加密当成 LLM 行为。
 未新增这两例的完整验收契约，不能套用 case100 的几何和离散化契约。
 
+## case105～107：总功率、绝对坐标与侧面局部坐标的语义压力测试
+
+三例均给出完整、无矛盾的需求，不指定初始网格或阶次，并允许加密、升阶。
+是否比已有用例更容易产生 LLM 误解，需要真实重复实验，不能预先宣称。
+只有各例 `prompt.txt` 交给 Agent；参考代码、示例 DSL 和检查器不能送入被测解析器。
+
+| 用例 | 任务与易错点 | 独立检查 |
+| --- | --- | --- |
+| case105 | 60×40×10 mm 基体内两个不同体积发热块，各 2 W；总功率须除以各自体积 | 每块功率、材料/热源的区域绑定、总输入 4 W 与对流散热平衡 |
+| case106 | case100 三孔板平移到最小角点 (100,−50,20) mm，孔中心以相对边距描述 | 原点与孔的绝对坐标、实际网格体积/面位置/孔口、平移参考温度场 |
+| case107 | 厚度沿 x 的薄板，在 x 最大侧面扫描，长轴沿 z、速度沿 y | `right` 面的局部坐标 `[y,z]`、方向、热流单位和曝光时段 |
+
+case105 的 A 块体积为 `2e-7 m³`、B 块为 `4e-7 m³`，因此正确体热源分别为
+`1e7` 和 `5e6 W/m³`。基体为 `10 W/(m·K)`，两块为 `100 W/(m·K)`；
+六外表面均以 `h=100 W/(m²·K)` 向 20 ℃ 环境散热。不能只检查总功率之和：
+给 A 分配 1 W、B 分配 3 W 虽然总和仍为 4 W，也不符合需求。
+独立参考 `reference.cpp` 使用按材料分界对齐的 Cartesian P2 网格，验证分区体积、
+体热源积分和对流散热；无 `.geo`，不使用候选 DSL 的网格/求解器生成器。
+
+case106 的三组孔绝对角点（单位 m）为：
+
+```text
+[0.14,-0.03,0.02] → [0.16,0,0.04]
+[0.19, 0.005,0.02] → [0.21,0.035,0.04]
+[0.24,-0.025,0.02] → [0.26,0.005,0.04]
+```
+
+时间设置保持 BE `dt=1 s`、终止 `200 s`、每 `10 s` 保存。
+`holes.geo` 是给参考程序使用的**未平移的局部坐标几何**。`reference.cpp` 先调用
+case9 的独立求解器，再将求解网格平移 `(0.1,-0.05,0.02) m`；标量场的 FE 系数
+不变，`ref.mesh/ref.gf` 最终对应世界坐标。没有旋转或改变边界物理编号。
+只支持无参数重建参考，或 `-world-check <候选网格>` 反向平移后检查几何；
+不支持父程序的可视化选项，以免产生未平移的参考 VTK。参考收敛研究复用
+`scripts/verify_case9.py`，当前脚本不重复该完整空间/时间研究。
+
+case107 是 case7 物理问题的正交旋转：新 `(x,y,z)=旧(z,x,y)`。
+侧面狭缝在 DSL 中必须为 `face=right`、`center=[0.02,0.03]`、
+`velocity=[0.06,0]`、`angle_deg=90`，而不是把三维中心直接塞进面内二维坐标。
+`1 W/cm² = 10000 W/m²`；曝光 `[0,0.8] s`，计算到 1 s，BE `dt=0.01 s`，
+每 0.1 s 保存。独立参考复用 case7 求解器，在原坐标中用 P2、`dt=0.0025 s`
+求解后旋转网格、重映射外表面属性。参考 GF 的系数顺序保持不变。
+默认参考网格为原坐标 `60×36×3`、`dt=0.0025 s`，联合加密检查用 `80×48×4`
+和 `dt=0.00125 s`。首轮采用的 `40×24×2`、`dt=0.005 s` 参考与加密参考差异
+为 3.99%，超出预设 3% 预算；旧失败报告保留在 `out/case105_107_obt_ouv1/`，
+因此提高参考分辨率和时间分辨率，而没有放宽阈值。
+参考端采用原坐标解析热流表达式，候选端使用 `right` 面局部坐标，两者不是同一份
+面坐标渲染代码。参考能量检查仍继承 case7，名义能量检查包含有限表面截断误差，
+不是逐时刻解析热流积分证明；需要更严格指标时应另做该积分核验。
+
+case106 与 case9/100/102 是平移等价的问题，case107 与 case7 是旋转等价的问题；
+这些是坐标表达压力测试，不是新的独立物理模型，不能跨开发/测试集泄漏。
+
+### 本地构建与验证（无远程模型调用）
+
+```bash
+venv/bin/python scripts/verify_case105_107.py
+# 单独验证：
+venv/bin/python scripts/verify_case105_107.py --case 107
+```
+
+需要已构建的 MFEM 和 Gmsh。参考场保存在每个 case 的 `ref.gf/ref.mesh/ref.meta`；
+唯一运行目录 `out/case105_107_<随机标识>/caseNNN/` 保存参考日志、候选输出和
+`verification.json`。网格、二进制、GF、PVD、日志等生成产物不进入 Git。
+reference refinement 的 Max 工程预算为参考采样量程的 3%，候选为 8.34%，
+使用 25³ 采样点；这两个阈值预设但未做正式 NL 正负样本标定。
+case105 做参考空间加密，case107 做空间/时间联合加密，后者不分离两种误差来源。
+脚本还检查候选 ZZ 证据可用；**不要求 ZZ 达标，也不执行 LLM 自主修复**。
+
+### 单独检查解析语义
+
+```bash
+venv/bin/python scripts/check_case105_107.py 105 examples/steady_heat_total_power_inclusions_3d.json
+venv/bin/python scripts/check_case105_107.py 106 /绝对路径/healed.json
+venv/bin/python scripts/check_case105_107.py 107 /绝对路径/parsed.json
+```
+
+检查器独立列出人工换算后的 SI 约束，不把示例 DSL 文件当动态答案。
+检查物理字段、时间和保存间隔；不锁定候选网格密度、阶次、求解器、区域/孔名或列表顺序。
+为保持范围明确，case105 接受“一个背景材料＋两个内嵌块”的表示，不自动合并任意
+数量的等价区域细分。它是独立语义检查器，未自动接入 `repeat_case.py` 或生产修复流程，
+不能代替实际网格与场验收，也不能套用 case100 的验收契约。
+单元测试中的错误密度、错位孔、错误面/方向/曝光区间是**人为负例**，不是观测到的 LLM 错误。
+
+参考场准备好后，可测试真实 Agent（将编号换为 105、106、107）：
+
+```bash
+venv/bin/python scripts/repeat_case.py case/case105 -k 5 \
+  --tol 0.0834 --temperature 1.0 --accuracy-mode adaptive
+```
+
+每轮还应对 `healed.json` 单独运行对应语义检查；温度相近、求解收敛或 ZZ 很小
+都不能代替“是否读懂了需求”的判定。当前没有宣称这三例已得到真实 NL 成功率。
+
+2026-10-09 本地离线验证结果（Max/参考采样量程，25³ 采样点）：
+
+| 用例 | 参考加密差异 | 候选相对冻结参考 | 语义检查 |
+| --- | ---: | ---: | ---: |
+| case105 | 0.9502%（空间） | 1.0475% | 16/16 |
+| case106 | 沿用 case9 的参考研究，本轮验证平移几何 | 1.6448% | 23/23 |
+| case107 | 1.6524%（空间/时间联合） | 5.3641% | 30/30 |
+
+case105、106 的通过报告保存在 `out/case105_107_obt_ouv1/case105/`、`case106/`；
+case107 提高参考精度后的通过报告在 `out/case105_107_sj4uo768/case107/`。
+同一旧目录下的 case107 失败报告保留不变。三个候选的 ZZ 均为 `needs_refinement`，
+没有把参考场误差通过解释为 ZZ 已达标；本轮没有远程 LLM 调用。
+
+### case107 的网格预算修正（2026-10-09）
+
+原真实 NL 批次 `workspace/repeat_case107/20261009_173327_6aa175b3/` 中，解析未给
+网格时默认 `[16,16,16]`，SANITY 再改为 `[16,167,100]`，一阶自由度 288456
+超过 200000，尚未求解就退出，没有 GF。该批次及其中单位/方向误解均保留，不改写结果。
+现在解析请求会包含预算/低开销指导，三维缺省网格按尺寸比例分配；SANITY 的结构化
+网格建议会预留加密预算，超预算的建议不会无限采纳。细节见根 README。
+case107 的自然语言末尾也增加了低开销偏好（没有固定网格数）；这是提示版本变化，
+新旧批次不能混为同一实验设置。
+
+完整 PARSE→SANITY→RUN→ZZ→一次均匀加密的离线控制验证保存在
+`workspace/case107_mesh_budget_rho8bs2_/validation.json`：初始自动建议为
+`[2,116,70]`、24921 DOF，`refine=1` 后 164265 DOF，两次均求解了 100 步并生成 GF。
+最后参考 Max/量程为 4.9554%。模型调用用脚本控制，不是远程 LLM 实验；本次仅允许
+一次精度修复，最终仍因 `accuracy_attempt_budget_exhausted` HALT。
+最坏逐步 ZZ 为 50.4547%→50.5528%，没有改善也没有达标，不能把本次预算修复解释为
+空间精度收敛或自主修复成功。单位/方向检查仍须独立执行。
+
 
 ## case108–110：CPU 封装、台阶盲槽与翅片散热器
 
@@ -453,6 +577,23 @@ venv/bin/python scripts/run_case111_adaptive.py
 每轮 C++、GF、网格、ASCII PVD、模型日志和独立热平衡审计保存在新的
 `out/case111_adaptive_*/`。实际触发、精度改善与最终达标分别报告。
 详见 [case111 说明](../docs/CASE111_ADAPTIVE.md)。
+
+## case112：结果审阅触发求解器设置修复
+
+三维导热板的初次求解报告收敛且温度范围正常，但宽松容差留下明显误差。
+再次审阅独立重算的真实残差，选择求解设置并重算；解析参考仅用于事后验收。
+
+```bash
+venv/bin/python scripts/repeat_case.py case/case112 -k 2 --tol 0.0834 --temperature 1.0 --llm-result-review
+venv/bin/python scripts/run_case112_result_review.py --offline
+venv/bin/python scripts/run_case112_result_review.py --llm
+```
+
+多次测评加 `--llm-result-review` 后，每次解析、求解后都会进入结果审阅；默认不开启。
+参考文件缺失时先运行 `scripts/run_case112_result_review.py --prepare-reference`。
+独立脚本的 `--offline` 是零 API 的固定规则对照；`--llm` 使用现有模型配置作真实决策。
+每轮保留 C++、网格、GF、ASCII PVD 和审阅依据。详见
+[case112 说明与实测记录](../docs/CASE112_RESULT_REVIEW.md)。
 
 ## case113：NAFEMS T4 二维稳态导热与对流基准
 
@@ -483,7 +624,22 @@ venv/bin/python scripts/repeat_case.py case/case114 -k 5 --tol 0.005 --probe 81 
 
 第一条零API验证独立Q2参考及四个固定配置；第二条让LLM自行决定求解器补丁；
 第三条执行完整自然语言实验。离线多次失败不等于LLM自主走过同样路径。
-现有审阅器遇到残差恶化会停止，详见 [case114说明](../docs/CASE114_HIGH_CONTRAST_REPAIR.md)。
+审阅器遇到残差恶化会保留失败证据、回退到最佳配置，并在剩余预算内继续审阅，详见 [case114说明](../docs/CASE114_HIGH_CONTRAST_REPAIR.md)。
+
+## case115：稳态薄导热带与网格分配修复对照
+
+100 mm×10 μm二维导热带，初始400×8四边形网格。固定离线测试中，增加迭代、
+更换GMRES仍未通过；CG保持5000次上限，厚度分层改为1层后通过独立残差和参考场验收。
+
+```bash
+venv/bin/python scripts/verify_case115.py
+```
+
+零API脚本独立求解两级SciPy二维参考，导出并核对`ref.mesh/ref.gf`，保留四轮失败/成功产物。
+该脚本是数值修复候选验证。新增 `scripts/run_case115_mesh_review.py` 验证完整网格修复机制，
+加 `--llm` 可由模型自行选择动作；完整自然语言流程使用 `--llm-result-review --review-allow-mesh`。
+网格修复必须通过额外的双网格场验证，不能仅凭残差收敛接受。
+详见 [case115说明](../docs/CASE115_THIN_STRIP_REPAIR.md)。
 
 ## case116：COMSOL 有限平板骤冷的理想阶跃版本
 
