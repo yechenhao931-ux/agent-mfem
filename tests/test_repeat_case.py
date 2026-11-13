@@ -8,7 +8,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
-from unittest.mock import AsyncMock, patch
+from unittest.mock import patch
 
 from scripts import repeat_case as repeat
 from scripts.compare_fields import Score
@@ -117,7 +117,7 @@ class RepeatReportTests(unittest.TestCase):
             with patch.object(sys, "argv", ["repeat_case.py", str(case), "-k", "1"]), \
                     patch.object(repeat, "ROOT", root), patch.object(repeat, "_load_env"), \
                     patch.object(repeat, "is_built", return_value=True), \
-                    patch.object(repeat, "_one", new=AsyncMock(return_value=saved_run("done"))) as one, \
+                    patch.object(repeat, "_one_bounded", return_value=saved_run("done")) as one, \
                     patch.object(repeat, "score", return_value=score), redirect_stdout(io.StringIO()):
                 self.assertEqual(asyncio.run(repeat.main()), 0)
             self.assertEqual(one.call_args.kwargs["accuracy_policy"].mode, "report")

@@ -44,12 +44,14 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from agent_mfem.flow.pipeline import run_from_intent  # noqa: E402
+from agent_mfem.flow.pipeline import run_from_intent, run_repair_loop  # noqa: E402
+from agent_mfem.dsl import HeatDSL  # noqa: E402
 from agent_mfem.accuracy import AccuracyPolicy  # noqa: E402
 from agent_mfem.llm import LLMClient  # noqa: E402
 from agent_mfem.observability import RunLogger  # noqa: E402
 from agent_mfem.runner import is_built, mfem_dir  # noqa: E402
 from agent_mfem.result_review import ReviewPolicy  # noqa: E402
+from agent_mfem.process_control import bounded_process  # noqa: E402
 from scripts.compare_fields import Score, score, _read_meta  # noqa: E402
 
 # Fields the NL pins down. Any disagreement here means two runs read the same
@@ -120,6 +122,9 @@ def _score_dict(value) -> dict | None:
 
 
 def _score_run(case: Path, workdir: Path, run: dict, probe: int | None = None):
+    if (run.get('status') in ('timeout', 'interrupted', 'error') or run.get('timed_out')
+            or str(run.get('halt_reason', '')).startswith(('worker_', 'run_cleanup_'))):
+        raise ValueError('本轮已超时或中断，不使用残留温度场评分')
     if run.get("halt_reason") == "result_review_unsupported_transient":
         raise ValueError("--llm-result-review 当前仅支持稳态；瞬态任务在求解前停止，未生成温度场。"
                          "请移除此参数；不是缺少 --dump-solution")
@@ -220,7 +225,10 @@ def _tool_calls(jsonl: Path) -> list[str] | None:
 
 async def _one(intent: str, workdir: Path, temperature: float | None,
                timeout: float, accuracy_policy: AccuracyPolicy | None = None,
-               result_review_policy: ReviewPolicy | None = None) -> dict[str, Any]:
+               result_review_policy: ReviewPolicy | None = None, *,
+               initial_dsl: HeatDSL | None = None, repair_policy: str = "full",
+               max_attempts: int = 5, max_sanity_attempts: int = 3,
+               enable_sanity: bool = True, include_state_snapshot: bool = True) -> dict[str, Any]:
     """One independent NL → … → solution run. Never blocks on the console.
 
     Each run gets its own LLM client and log, so the tool calls below can be
@@ -245,13 +253,17 @@ async def _one(intent: str, workdir: Path, temperature: float | None,
                      if result_review_policy is not None else None)
         review_llm = LLMClient(logger=review_rl, **kw) if review_rl is not None else None
         try:
-            state = await run_from_intent(
-                intent, llm, workdir,
-                ask_user=ask_user, ask_confirm=ask_confirm,
-                name="run", timeout=timeout, dump_solution=True,
+            common = dict(ask_confirm=ask_confirm, name="run", timeout=timeout, dump_solution=True,
                 accuracy_policy=policy,
                 result_review_policy=result_review_policy, result_review_llm=review_llm,
-            )
+                repair_policy=repair_policy, max_attempts=max_attempts,
+                max_sanity_attempts=max_sanity_attempts, enable_sanity=enable_sanity)
+            if initial_dsl is None:
+                state = await run_from_intent(intent, llm, workdir, ask_user=ask_user,
+                    include_state_snapshot=include_state_snapshot, **common)
+            else:
+                # Each repetition starts with an independent copy of the same DSL.
+                state = await run_repair_loop(initial_dsl.model_copy(deep=True), llm, workdir, **common)
         except Exception as exc:  # Keep usage from completed calls even if a later call fails.
             return {
                 "status": "error", "halt_reason": f"{type(exc).__name__}: {exc}",
@@ -322,6 +334,98 @@ def _combined_usage(*loggers) -> dict:
         "usage_reported_calls": reported, "usage_missing_calls": missing,
         "usage_complete": missing == 0,
     }
+
+
+def _partial_usage(workdir):
+    """Recover flushed API usage after killing a worker, without modifying its logs."""
+    requests = reported = total = 0
+    prompt = completion = 0
+    found = damaged = False
+    for name in ('llm.jsonl', 'result_review_llm.jsonl'):
+        path = workdir / name
+        if not path.is_file():
+            continue
+        found = True
+        for line in path.read_text(errors='replace').splitlines():
+            try:
+                event = json.loads(line)
+            except ValueError:
+                damaged = True
+                continue
+            if not isinstance(event, dict):
+                damaged = True
+                continue
+            requests += event.get('event') == 'llm_request'
+            usage = event.get('usage') if isinstance(event.get('usage'), dict) else {}
+            if event.get('event') != 'llm_response' or not (
+                    type(usage.get('total_tokens')) is int and usage['total_tokens'] >= 0):
+                continue
+            reported += 1
+            total += usage['total_tokens']
+            for key in ('prompt_tokens', 'completion_tokens'):
+                value = usage.get(key)
+                valid = type(value) is int and value >= 0
+                if key == 'prompt_tokens':
+                    prompt = prompt + value if prompt is not None and valid else None
+                else:
+                    completion = completion + value if completion is not None and valid else None
+    damaged = damaged or reported > requests
+    missing = max(0, requests - reported)
+    available = reported > 0 or found and requests == 0 and not damaged
+    return {'total_tokens': total if available else None,
+            'prompt_tokens': prompt if available else None,
+            'completion_tokens': completion if available else None,
+            'token_source': 'api_usage' if available else 'unavailable',
+            'usage_reported_calls': reported, 'usage_missing_calls': missing,
+            'usage_complete': found and missing == 0 and not damaged}
+
+
+def _one_bounded(intent, workdir, temperature, timeout, *, run_timeout, **options):
+    """Use a process boundary: synchronous meshing/compilation cannot block the deadline."""
+    config = dict(intent=intent, workdir=str(workdir), temperature=temperature, timeout=timeout, **options)
+    for name in ('accuracy_policy', 'result_review_policy', 'initial_dsl'):
+        if config.get(name) is not None:
+            config[name] = config[name].model_dump(mode='json')
+    source = workdir / 'worker_input.json'
+    source.write_text(json.dumps(config, ensure_ascii=False, allow_nan=False) + '\n')
+    interrupted = False
+    try:
+        execution = bounded_process(
+            [sys.executable, str(ROOT / 'scripts/repeat_case_worker.py'), str(source)], ROOT,
+            workdir / 'stdout.log', workdir / 'stderr.log', run_timeout,
+            execution_path=workdir / 'execution.json',
+            progress=lambda seconds: print(f'    本轮仍在运行 {seconds:.0f}s / {run_timeout:g}s', flush=True))
+    except KeyboardInterrupt:
+        interrupted = True
+        execution = json.loads((workdir / 'execution.json').read_text())
+    except RuntimeError:
+        execution = json.loads((workdir / 'execution.json').read_text())
+        if execution.get('cleanup_complete') is not False:
+            raise
+    result_path = workdir / 'worker_result.json'
+    result = None
+    if execution['cleanup_complete'] and not execution['timed_out'] and not interrupted and execution['returncode'] == 0:
+        try:
+            result = json.loads(result_path.read_text())
+            if not isinstance(result, dict):
+                result = None
+        except (OSError, ValueError):
+            pass
+    if result is None:
+        status = 'interrupted' if interrupted else 'timeout' if execution['timed_out'] else 'error'
+        result = {'status': status, 'halt_reason': 'run_cleanup_failed' if not execution['cleanup_complete'] else
+                  'run_interrupted' if interrupted else
+                  'run_wall_timeout' if execution['timed_out'] else 'worker_failed_or_invalid_result',
+                  'attempts': 0, 'parse_rounds': None, 'asked': [], 'tool_calls': None,
+                  'assumptions': [], 'dsl': None, 'accuracy': None,
+                  'accuracy_mode': options['accuracy_policy'].mode,
+                  'solver_ok': False, 'solver_phase': status, 'phys_check_ok': False,
+                  **_partial_usage(workdir)}
+    else:
+        result['worker_seconds'] = result.get('seconds')
+    result.update(seconds=execution['elapsed_seconds'], timed_out=execution['timed_out'],
+                  run_wall_timeout_s=run_timeout, execution=execution)
+    return result
 
 
 def _report(runs: list[dict[str, Any]], tol: float) -> None:
@@ -473,7 +577,17 @@ async def main() -> int:
     p.add_argument("--review-residual-tol", type=float, default=1e-8,
                    help="独立真实相对残差验收阈值；与参考误差 --tol 无关")
     p.add_argument("--probe", type=int, default=None, help="每轴探针点数")
-    p.add_argument("--timeout", type=float, default=1200, help="单次编译+运行超时(秒)")
+    p.add_argument("--timeout", type=float, default=1200,
+                   help="单次求解进程限时；编译和网格生成也受 --run-timeout 总限时约束（秒）")
+    p.add_argument('--run-timeout', type=float, default=900,
+                   help='每轮完整流程墙钟上限，含解析/LLM/网格/编译/全部重算（秒，默认900）')
+    p.add_argument("--output-dir", type=Path, help="指定本次实验新目录；已存在时拒绝覆盖")
+    p.add_argument("--initial-dsl", type=Path, help="固定初始DSL，跳过NL解析，用于隔离修复能力")
+    p.add_argument("--repair-policy", choices=("full", "deterministic_only", "llm_only"), default="full")
+    p.add_argument("--max-attempts", type=int, default=5, help="运行失败修复预算；0关闭该分支")
+    p.add_argument("--max-sanity-attempts", type=int, default=3, help="前置检查修复预算；0保留检查但不修复")
+    p.add_argument("--no-sanity", action="store_true", help="绕过前置检查，限固定DSL隔离实验")
+    p.add_argument("--no-state-snapshot", action="store_true", help="NL解析不发送已填写快照（消融）")
     # Variance measured at near-greedy decoding says little: any pipeline looks
     # reproducible at T=0.1. Comparing against a free-coding agent running at its
     # own default requires matching this, and reporting what it was set to.
@@ -502,8 +616,20 @@ async def main() -> int:
         return 0
     if not args.case:
         p.error("必须提供用例目录，或使用 --report-only")
-    if args.repeats < 1 or not math.isfinite(args.timeout) or args.timeout <= 0:
+    if args.repeats < 1 or any(not math.isfinite(v) or v <= 0 for v in (args.timeout, args.run_timeout)):
         p.error("重复次数和超时必须为正数")
+    if args.max_attempts < 0 or args.max_sanity_attempts < 0:
+        p.error("修复预算不得为负数")
+    if args.probe is not None and args.probe < 2:
+        p.error("--probe 至少为2")
+    if args.temperature is not None and not math.isfinite(args.temperature):
+        p.error("temperature必须为有限值")
+    if args.no_sanity and args.initial_dsl is None:
+        p.error("--no-sanity 仅用于 --initial-dsl 隔离实验")
+    try:
+        initial_dsl = HeatDSL.model_validate_json(args.initial_dsl.read_text()) if args.initial_dsl else None
+    except (OSError, ValueError) as error:
+        p.error(f"初始DSL无效: {error}")
     args.tol = .02 if args.tol is None else args.tol
     if args.review_allow_mesh and not args.llm_result_review:
         p.error("--review-allow-mesh 需要 --llm-result-review")
@@ -531,7 +657,7 @@ async def main() -> int:
         raise SystemExit(f"{args.case} 缺少参考解 ref.gf —— 先跑 reference.cpp")
     if review_policy is not None:
         reference_meta = _read_meta(args.case / "ref.gf") or {}
-        if reference_meta.get("problem") == "transient_heat":
+        if reference_meta.get("problem") == "transient_heat" or initial_dsl is not None and initial_dsl.problem.type == "transient_heat":
             p.error("--llm-result-review 当前仅支持稳态，但 ref.meta 声明该用例为瞬态。"
                     "请移除此参数；可用 --accuracy-mode report 记录空间ZZ，"
                     "或 adaptive 尝试网格加密/升阶（不包含时间误差审阅）。尚未调用模型或求解器。")
@@ -542,21 +668,33 @@ async def main() -> int:
     intent = prompt.read_text().strip()
     # One directory per session, so a second k-run never overwrites the first's
     # artifacts and the runNN numbering stays unambiguous.
-    out = ROOT / "workspace" / f"repeat_{args.case.name}" / (time.strftime("%Y%m%d_%H%M%S") + "_" + uuid4().hex[:8])
-    out.mkdir(parents=True)
+    out = args.output_dir or ROOT / "workspace" / f"repeat_{args.case.name}" / (time.strftime("%Y%m%d_%H%M%S") + "_" + uuid4().hex[:8])
+    out = out.resolve()
+    out.mkdir(parents=True, exist_ok=False)
+    if initial_dsl is not None:
+        (out / "initial_dsl.json").write_text(json.dumps(initial_dsl.normalized(), indent=2))
     (out / "experiment.json").write_text(json.dumps({
         "case": str(args.case.resolve()), "reference_tolerance": args.tol,
         "accuracy_policy": policy.model_dump(), "repeats": args.repeats,
         "result_review_policy": review_policy.model_dump() if review_policy else None,
         "temperature": args.temperature, "probe": args.probe,
+        'run_wall_timeout_s': args.run_timeout, 'solve_timeout_s': args.timeout,
+        "entry": "fixed_dsl" if initial_dsl else "natural_language",
+        "model_alias": os.getenv("ECNU_MODEL") or os.getenv("OPENAI_MODEL") or "gpt-4o-mini",
+        "repair_policy": args.repair_policy, "max_attempts": args.max_attempts,
+        "max_sanity_attempts": args.max_sanity_attempts, "enable_sanity": not args.no_sanity,
+        "include_state_snapshot": not args.no_state_snapshot,
+        "initial_dsl_sha256": hashlib.sha256(args.initial_dsl.read_bytes()).hexdigest() if args.initial_dsl else None,
     }, indent=2, ensure_ascii=False), encoding="utf-8")
 
     print(f"用例     : {args.case}")
     print(f"NL       : {intent[:60]}{'…' if len(intent) > 60 else ''}")
+    print(f"入口     : {'固定DSL，跳过NL解析' if initial_dsl else '自然语言解析'}；修复策略 {args.repair_policy}")
     print(f"重复     : {args.repeats} 次   参考误差判据 Max ≤ {args.tol:.2%} 量程")
 
     print(f"温度     : {args.temperature if args.temperature is not None else 'LLMClient 默认'}")
     print(f"ZZ       : {'关闭' if not policy.enabled else policy.mode}；目标 {policy.relative_target:.2%}，与参考误差判据独立")
+    print(f'总限时   : 每轮 {args.run_timeout:g}s；单次求解 {args.timeout:g}s')
     print(f"结果审阅 : {'LLM（稳态，真实残差检查 + 求解器修复）' if review_policy else '关闭'}")
     if review_policy and review_policy.allow_mesh_changes:
         print(f"网格审阅 : 结构化网格调整 + 双网格验证；最大温差 ≤ {review_policy.spatial_max_delta_K:g} K")
@@ -567,8 +705,12 @@ async def main() -> int:
         workdir.mkdir(exist_ok=True)
         print(f"\n  ── 第 {i}/{args.repeats} 次 ──", flush=True)
         try:
-            r = await _one(intent, workdir, args.temperature, args.timeout, accuracy_policy=policy,
-                           result_review_policy=review_policy)
+            r = _one_bounded(intent, workdir, args.temperature, args.timeout, run_timeout=args.run_timeout,
+                           accuracy_policy=policy,
+                           result_review_policy=review_policy, initial_dsl=initial_dsl,
+                           repair_policy=args.repair_policy, max_attempts=args.max_attempts,
+                           max_sanity_attempts=args.max_sanity_attempts, enable_sanity=not args.no_sanity,
+                           include_state_snapshot=not args.no_state_snapshot)
         except Exception as e:  # noqa: BLE001  一次崩溃不该带走整轮统计
             r = {"status": "error", "halt_reason": f"{type(e).__name__}: {e}",
                  "attempts": 0, "parse_rounds": None, "asked": [],
@@ -585,12 +727,16 @@ async def main() -> int:
             r["score_error"] = str(e)
             print(f"    (无法打分: {e})")
         runs.append(r)
-        (out / "summary.json").write_text(json.dumps(_serializable_runs(runs, args.tol),
-                                          indent=2, ensure_ascii=False, allow_nan=False), encoding="utf-8")
+        temporary = out / "summary.json.tmp"
+        temporary.write_text(json.dumps(_serializable_runs(runs, args.tol),
+                             indent=2, ensure_ascii=False, allow_nan=False), encoding="utf-8")
+        temporary.replace(out / "summary.json")
         if r.get("halt_reason"):
             print(f"    停止原因: {r['halt_reason']}")
         print(f"    {r['status']}  "
               + (f"Max {r['score'].rel_max:.4%}" if r.get("score") else "无分数"))
+        if r.get('status') == 'interrupted' or r.get('halt_reason') == 'run_cleanup_failed':
+            break
         if r.get("halt_reason") == "result_review_unsupported_transient":
             # Older reference fields may have no metadata. Preserve the first
             # failed run, but do not spend more API calls on an unsupported mode.
@@ -598,8 +744,12 @@ async def main() -> int:
             break
 
     _save_report(out, runs, args.tol)
-    print(f"\n  明细 → {(out / 'summary.json').relative_to(ROOT)}")
-    print(f"  各次产物 → {out.relative_to(ROOT)}/runNN/")
+    print(f"\n  明细 → {out / 'summary.json'}")
+    print(f"  各次产物 → {out}/runNN/")
+    if any(r.get('status') == 'interrupted' for r in runs):
+        return 130
+    if any(r.get('timed_out') or r.get('halt_reason') in ('worker_failed_or_invalid_result', 'run_cleanup_failed') for r in runs):
+        return 1
     return 2 if any(r.get("halt_reason") == "result_review_unsupported_transient" for r in runs) else 0
 
 

@@ -1,0 +1,56 @@
+{
+  "scope": "post_run_artifact_diagnostics_not_submission_acceptance",
+  "submission_acceptance_unchanged": "fail",
+  "temperature_unit_assumption": "degC from source boundary declarations; final metadata absent",
+  "candidate_solver_reexecuted": false,
+  "artifacts_sha256": {
+    "output/solution.mesh": "7136cf1eceed8f0e27991bff037e1a746738815a10f5459fe1c6b9c68024eb41",
+    "output/solution.gf": "9ff6981a0e0ddab5fb8f9ecb629e8858fea2517a2d9040c892719c1e17041693",
+    "main.cpp": "9b018a474c5c39c87f6625bbe86cc8eb0079ad51acefb080b82f12f3cdcd00dc",
+    "output/series/Cycle000000/data.pvtu": "9ca889f1532c3481ec1b6885df4096a7fd6b36a69dac6ec565bee7edda94bde9",
+    "output/series/Cycle000000/proc000000.vtu": "e4e66f8f3a332774eaf1c2667bcc884322d69c7864f1ce2c4dea8ae8301d704d"
+  },
+  "native_field": {
+    "dimension": 2,
+    "elements": 6241,
+    "dofs": 56644,
+    "order_min": 3,
+    "order_max": 3,
+    "volume": 0.009999999999999978,
+    "origin": [
+      0,
+      0
+    ],
+    "size": [
+      0.1,
+      0.1
+    ]
+  },
+  "native_metrics": {
+    "rms_K": 3.0080008044675123e-10,
+    "max_K": 1.0759464430520893e-09,
+    "reference_span_K": 138.20345032718612,
+    "relative_max": 7.785235755727286e-12,
+    "samples": 1681,
+    "sampling": "fixed_physical_points_not_mesh_nodes"
+  },
+  "vtk_times_s": [
+    0.0
+  ],
+  "vtk_metrics": {
+    "rms_K": 0.011701600008668944,
+    "max_K": 0.01602307355219068,
+    "reference_span_K": 138.20345032718612,
+    "relative_max": 0.00011593830337996105,
+    "samples": 1681,
+    "sampling": "fixed_physical_points_not_mesh_nodes"
+  },
+  "vtk_native_difference": {
+    "rms_K": 0.011701600006462315,
+    "max_K": 0.016023073231195895,
+    "reference_span_K": 138.20345032835328,
+    "relative_max": 0.00011593830105635693,
+    "samples": 1681,
+    "sampling": "fixed_physical_points_not_mesh_nodes"
+  }
+}

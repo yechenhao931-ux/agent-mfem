@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "case_id": "case113",
+  "prompt_sha256": "d333779a3887bc29c0c6c0cc9fb9680a27d92f229a485d2969c31e07566f895c",
+  "expected_model": {
+    "problem_type": "steady",
+    "dimension": 2,
+    "origin": [
+      0.0,
+      0.0
+    ],
+    "size": [
+      0.6,
+      1.0
+    ],
+    "voids": [],
+    "material": {
+      "conductivity": 52.0
+    },
+    "source": {
+      "type": "constant",
+      "value": 0.0
+    },
+    "surface_sources": [],
+    "regions": [],
+    "boundary": {
+      "left": {
+        "type": "neumann",
+        "flux": 0.0
+      },
+      "right": {
+        "type": "convection",
+        "h": 750.0,
+        "t_inf": 0.0
+      },
+      "bottom": {
+        "type": "dirichlet",
+        "temperature": 100.0
+      },
+      "top": {
+        "type": "convection",
+        "h": 750.0,
+        "t_inf": 0.0
+      }
+    }
+  },
+  "reference_files_sha256": {
+    "case/case113/ref.mesh": "879161f53e7bae957d51714f6e90516296eb1e43f7aec2101e7dfc9f6b4e49aa",
+    "case/case113/ref.gf": "d769e8016e4db356258f44cd72fbe04128787f2b0bde298eebad81aaf27fe66f"
+  },
+  "final_time_s": null,
+  "probe_per_axis": 41,
+  "final_max_relative_error": 0.02,
+  "required_output_times_s": [],
+  "sampled_times_s": [],
+  "series_max_error_K": null,
+  "threshold_status": "engineering_demo_not_calibrated",
+  "limitations": [
+    "Declared physical facts are checked; this does not prove the C++ implements those declarations.",
+    "Spatial samples do not prove identical geometry or a continuous-domain maximum error bound.",
+    "Thresholds are frozen project choices, not official benchmark tolerances.",
+    "VTK time checks sample the exported piecewise linear field; unsupported VTK cell types remain incomplete.",
+    "ZZ and internal repair/termination decisions are recorded separately and are not external accuracy evidence."
+  ]
+}

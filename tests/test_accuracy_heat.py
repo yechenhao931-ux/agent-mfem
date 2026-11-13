@@ -68,7 +68,8 @@ class GeneralHeatModelTests(unittest.TestCase):
 
     def test_case_constraints_freeze_order_and_grid_independently(self):
         expected = {1: (True, True), 8: (False, True), 9: (False, False),
-                    100: (False, False), 101: (False, False)}
+                    100: (False, False), 101: (False, False), 102: (True, True),
+                    113: (True, True), 116: (True, True), 119: (True, True)}
         for case, flags in expected.items():
             prompt = (ROOT / f"case/case{case}/prompt.txt").read_text()
             policy = constrain_policy(AccuracyPolicy(), prompt)
@@ -80,6 +81,70 @@ class GeneralHeatModelTests(unittest.TestCase):
         policy = constrain_policy(AccuracyPolicy(), "使用一阶有限元，不允许加密。")
         self.assertFalse(policy.allow_mesh_refinement)
         self.assertFalse(policy.allow_order_increase)
+
+    def test_permission_can_follow_long_unchanged_physics_condition(self):
+        prompt = (ROOT / "case/case116/prompt.txt").read_text()
+        policy = constrain_policy(AccuracyPolicy(), prompt)
+        self.assertTrue(policy.allow_order_increase)
+        self.assertTrue(policy.allow_mesh_refinement)
+        for text in (
+            "采用一阶有限元和初始网格 [40,20]，允许在保持几何、材料、边界条件不变的前提下加密、升阶。",
+            "网格和阶次由你选择，允许加密和升阶，但不得改变几何和材料。",
+            "不允许改变几何和材料，可以加密、升阶。",
+            "固定终止时间并允许网格加密和升阶。",
+            "固定时间步长为0.1秒并允许升阶和加密网格。",
+            "固定阶跃边界条件并允许网格加密、升阶。",
+        ):
+            with self.subTest(text=text):
+                policy = constrain_policy(AccuracyPolicy(), text)
+                self.assertEqual((policy.allow_order_increase, policy.allow_mesh_refinement), (True, True))
+
+    def test_explicit_action_denials_override_permissions_without_crossing_new_directive(self):
+        examples = {
+            "允许加密、升阶，但禁止加密。": (True, False),
+            "禁止加密，但允许升阶。": (True, False),
+            "可以升阶但不加密。": (True, False),
+            "允许加密但不得升阶。": (False, True),
+            "不允许加密、升阶。": (False, False),
+            "不可升阶和加密。": (False, False),
+            "不额外做均匀加密，允许升阶。": (True, False),
+            "允许在保持物理条件不变的前提下加密、升阶，但不允许加密。": (True, False),
+            "no mesh refinement; allow order increase": (True, False),
+            "allow refinement and order increase; never order increase": (False, True),
+            "允许加密和升阶，但升阶不允许。": (False, True),
+            "允许加密和升阶，但加密、升阶均不允许。": (False, False),
+        }
+        for text, flags in examples.items():
+            with self.subTest(text=text):
+                policy = constrain_policy(AccuracyPolicy(), text)
+                self.assertEqual((policy.allow_order_increase, policy.allow_mesh_refinement), flags)
+
+    def test_explicit_field_locks_remain_conservative_on_conflicting_permissions(self):
+        for text, flags in (
+            ("网格保持不变，但允许加密，允许升阶。", (True, False)),
+            ("固定有限元阶数为一阶，但允许升阶和加密。", (False, True)),
+            ("不得改变网格和有限元阶数，但允许加密、升阶。", (False, False)),
+            ("固定一阶有限元，但允许加密、升阶。", (False, True)),
+            ("允许加密、升阶，但保持网格和阶数不变。", (False, False)),
+            ("网格不得修改，但允许加密和升阶。", (True, False)),
+            ("网格固定为[40,20]，但允许加密和升阶。", (True, False)),
+        ):
+            with self.subTest(text=text):
+                policy = constrain_policy(AccuracyPolicy(), text)
+                self.assertEqual((policy.allow_order_increase, policy.allow_mesh_refinement), flags)
+
+    def test_case116_permission_reaches_accuracy_patch_in_NL_flow(self):
+        llm = ScriptedLLM([[('numerics.fem.order', 2)]])
+        parsed = SimpleNamespace(dsl=case1(), assumptions=[], rounds=1)
+        prompt = (ROOT / "case/case116/prompt.txt").read_text()
+        with tempfile.TemporaryDirectory() as temp, \
+                patch("agent_mfem.flow.pipeline.parse_intent", new=AsyncMock(return_value=parsed)), \
+                patch("agent_mfem.flow.pipeline.runner.probe_dsl", side_effect=[report(.03), report(.01)]) as solver:
+            state = asyncio.run(run_from_intent(prompt, llm, temp, enable_sanity=False))
+        self.assertEqual(state["status"], "done", state["trace"])
+        self.assertEqual(state["accuracy_attempts"], 1)
+        self.assertEqual(solver.call_count, 2)
+        self.assertEqual(state["dsl"].numerics.fem.order, 2)
 
     def test_every_example_renders_with_zz_and_legacy_path_remains_opt_in(self):
         for path in (ROOT / "examples").glob("*.json"):

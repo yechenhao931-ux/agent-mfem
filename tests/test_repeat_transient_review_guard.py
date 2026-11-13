@@ -55,10 +55,10 @@ class TransientReviewGuardTests(unittest.TestCase):
                     patch.object(repeat,'ROOT',root),patch.object(repeat,'_load_env'), \
                     patch.object(repeat,'is_built',return_value=True), \
                     patch.object(repeat,'mfem_dir',return_value=root), \
-                    patch.object(repeat,'_one',new_callable=AsyncMock,return_value=row) as run, \
+                    patch.object(repeat,'_one_bounded',return_value=row) as run, \
                     redirect_stdout(io.StringIO()) as output:
                 self.assertEqual(asyncio.run(repeat.main()),2)
-            self.assertEqual(run.await_count,1)
+            self.assertEqual(run.call_count,1)
             self.assertIn('停止剩余重复',output.getvalue())
             summary = next((root/'workspace').glob('**/summary.json'))
             rows = json.loads(summary.read_text())

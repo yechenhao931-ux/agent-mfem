@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "name": "repair-development",
+  "notes": "经过困难样本筛选的开发用例；不宣称独立留出。固定DSL入口用于普通Flow修复消融，不启用proactive result_review或网格审阅。",
+  "cases": [
+    {"case": "case114", "family": "high_contrast_solver", "reference_tolerance": 0.005,
+     "probe": 81, "initial_dsl": "examples/steady_heat_high_contrast_inclusions_2d.json"},
+    {"case": "case115", "family": "thin_strip_solver", "reference_tolerance": 0.005,
+     "probe": 81, "initial_dsl": "examples/steady_heat_thin_strip_2d.json"}
+  ]
+}

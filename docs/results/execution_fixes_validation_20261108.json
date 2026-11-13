@@ -1,0 +1,111 @@
+{
+  "schema_version": 1,
+  "kind": "local_execution_regression_validation",
+  "created_at_utc": "2026-11-08T12:43:46.403317+00:00",
+  "remote_model_calls": 0,
+  "tests": [
+    {
+      "project": "agent-mfem",
+      "test_count": 394,
+      "seconds": 98.724,
+      "status": "passed",
+      "log": "/Users/ych/Desktop/GraduationProject/agent-mfem/out/execution_fix_full_tests_20261108.log",
+      "log_sha256": "17cbbc43b33d373417d0ce2f6e98bd2a7f8628a883c4e2395c482146436fb0ef"
+    },
+    {
+      "project": "codex-deepseek",
+      "test_count": 73,
+      "seconds": 20.364,
+      "status": "passed",
+      "log": "/Users/ych/Desktop/GraduationProject/agent-mfem/out/codex_execution_fix_tests_20261108.log",
+      "log_sha256": "1adf208086032b2b5791dd8576347768090b4fa42aeaab208ac781c88d1dfc1b"
+    }
+  ],
+  "local_execution_checks": [
+    {
+      "run": "/Users/ych/Desktop/GraduationProject/agent-mfem/workspace/case_suites/20261108T115938Z_afe7977a/jobs/001_case113_no_repair/result/run01",
+      "flow": "done",
+      "external_acceptance": "FAIL",
+      "total_tokens": 0,
+      "usage_complete": true,
+      "cleanup_complete": true
+    },
+    {
+      "run": "/Users/ych/Desktop/GraduationProject/agent-mfem/workspace/case_suites/20261108T115938Z_afe7977a/jobs/001_case113_no_repair/result/run02",
+      "flow": "done",
+      "external_acceptance": "FAIL",
+      "total_tokens": 0,
+      "usage_complete": true,
+      "cleanup_complete": true
+    },
+    {
+      "run": "/Users/ych/Desktop/GraduationProject/agent-mfem/workspace/execution_timeout_check_20261108/run01",
+      "flow": "timeout",
+      "score": null,
+      "seconds": 0.536115165999945,
+      "run_wall_timeout_s": 0.5,
+      "cleanup_complete": true,
+      "total_tokens": 0,
+      "usage_complete": true
+    },
+    {
+      "run": "/Users/ych/Desktop/GraduationProject/agent-mfem/workspace/execution_timeout_check_20261108/run02",
+      "flow": "timeout",
+      "score": null,
+      "seconds": 0.538355541000783,
+      "run_wall_timeout_s": 0.5,
+      "cleanup_complete": true,
+      "total_tokens": 0,
+      "usage_complete": true
+    }
+  ],
+  "permission_checks": {
+    "case100": {
+      "allow_order_increase": false,
+      "allow_mesh_refinement": false
+    },
+    "case113": {
+      "allow_order_increase": true,
+      "allow_mesh_refinement": true
+    },
+    "case116": {
+      "allow_order_increase": true,
+      "allow_mesh_refinement": true
+    },
+    "case119": {
+      "allow_order_increase": true,
+      "allow_mesh_refinement": true
+    }
+  },
+  "defaults": {
+    "run_wall_timeout_s": 900,
+    "suite_job_wall_timeout_s": null,
+    "suite_solve_timeout_s": 120,
+    "codex_wall_timeout_s": 900
+  },
+  "codex_toolkit_version": "1.1.1",
+  "source_sha256": {
+    "/Users/ych/Desktop/GraduationProject/agent-mfem/agent_mfem/accuracy.py": "fb7f738a42258047843b42e398246df6a11cfc6daa2924f8cea1ca377d428c58",
+    "/Users/ych/Desktop/GraduationProject/agent-mfem/agent_mfem/process_control.py": "037a7ec8cf645eab9114526aa4c1ab4cce88b171a8eb4da5065872fa8152ee99",
+    "/Users/ych/Desktop/GraduationProject/agent-mfem/scripts/repeat_case.py": "c85834323824776b6e359f79ec2a364b01a275c538c74df92823cc73db9beaec",
+    "/Users/ych/Desktop/GraduationProject/agent-mfem/scripts/repeat_case_worker.py": "4adcf237bd20ef38dd9bf1f2c31df35e1ef6e861e0b5f0dc91159205704047a9",
+    "/Users/ych/Desktop/GraduationProject/agent-mfem/scripts/run_case_suite.py": "398c183a0f4c069110ff51abb4d64eef6523a974ceb9e406cb013d2a53e88acc",
+    "/Users/ych/Desktop/GraduationProject/agent-mfem/scripts/summarize_case_suite.py": "d8655b83e48d637d3555e4f24da7b2142b4ef4239c9ab61604c4e65c88001947",
+    "/Users/ych/Desktop/GraduationProject/agent-mfem/tests/test_repeat_deadline.py": "ebf7648cd67feff99d179e23ceebd4bf18446ad8ccacb66b9f3c6fc3cd555ac9",
+    "/Users/ych/Desktop/GraduationProject/agent-mfem/tests/test_accuracy_heat.py": "ef7f29c40ff0a0ea71c6486b3590d91ff2a49f398540bdf037eab54fb974b806",
+    "/Users/ych/Desktop/GraduationProject/codex-deepseek/scripts/process_control.py": "e04d61a8a2d9758846b638793862ac6aac862e996e3a7875b53fe90587d163bb",
+    "/Users/ych/Desktop/GraduationProject/codex-deepseek/scripts/compare_case1.py": "d22fc90a355e0a59e60506803f5013c6b6575b993885d9377438cf1f19ae23b9",
+    "/Users/ych/Desktop/GraduationProject/codex-deepseek/scripts/compare_cases.py": "ce7bb5c27bbae01a80ad42f138ee4d401ad42d1f65f56621a8668072dccfb5cb",
+    "/Users/ych/Desktop/GraduationProject/codex-deepseek/scripts/run_case.py": "c51fe1496efc18d3df09eab09cbdfc88cef809f36dd37e99c5e2d5ad4e58054a",
+    "/Users/ych/Desktop/GraduationProject/codex-deepseek/toolkit/mfem_tools/processes.py": "9f1f5eee1fe3cc88862bd6a5459c41a58b4fa1c95b9087319178f61782962f91",
+    "/Users/ych/Desktop/GraduationProject/codex-deepseek/toolkit/mfem_tools/VERSION": "cc52f678848b814373757b460383bf61960e4943c203735adde0a350b3e50989",
+    "/Users/ych/Desktop/GraduationProject/codex-deepseek/tests/test_process_cleanup.py": "efe2b63360111d4872b49e53a7a012cb39ce72a8545835f7a52996423ec33f01",
+    "/Users/ych/Desktop/GraduationProject/codex-deepseek/tests/test_comparison.py": "4742a3666523cdb152b70d622423560247bbc50c3918f1f4146fb3315559a10e"
+  },
+  "notes": [
+    "No new ECNU or real Codex model trial was started.",
+    "The two completed P1 solves fail numerical acceptance; execution completion is not correctness.",
+    "The two forced wall timeouts are cleanup regressions, not model failures or repair-effect measurements.",
+    "Historical benchmark results were not rewritten. New live comparisons must use a frozen repaired configuration."
+  ]
+}

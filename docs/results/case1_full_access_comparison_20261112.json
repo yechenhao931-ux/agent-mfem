@@ -1,0 +1,217 @@
+{
+  "schema_version": 1,
+  "recorded_at_utc": "2026-11-12T08:52:14.925615+00:00",
+  "case_id": "case1",
+  "repeats": 1,
+  "comparison_directory": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/comparison_two_arm/case1/20261112T083404Z_2c78f017",
+  "batch_directory": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/batches/20261112T083404Z_0cf4b5d2",
+  "baseline_variant": "codex_mfem_mcp_v3",
+  "codex_execution_permissions": {
+    "sandbox_mode": "danger-full-access",
+    "approval_policy": "never",
+    "approvals_reviewer": "user"
+  },
+  "service_model_alias": "ecnu-max",
+  "thinking": "disabled",
+  "input_sha256": "576523f04d45c898ed0dbaeec7af2ce1749c28651f3e53a1a9dac5058a3d34ca",
+  "contract_sha256": "69e1a279536210cb7f407a776cabb9238672525e893e072cf2a9a4926b7511b6",
+  "wall_limit_seconds_per_arm": 900,
+  "arms": {
+    "agent_snapshot_on": {
+      "execution_status": "COMPLETED",
+      "overall": "pass",
+      "artifact_status": "PASS",
+      "numerical_acceptance": "PASS",
+      "seconds": 14.712842417007778,
+      "usage": {
+        "prompt_tokens": 18328,
+        "completion_tokens": 526,
+        "total_tokens": 18854,
+        "token_source": "api_usage",
+        "usage_reported_calls": 3,
+        "usage_missing_calls": 0,
+        "usage_complete": true,
+        "cached_input_tokens": 7296,
+        "total_source": "api_usage_total_tokens"
+      },
+      "field": {
+        "dimension": 2,
+        "elements": 1024,
+        "dofs": 4225,
+        "order_min": 2,
+        "order_max": 2,
+        "volume": 0.009999999999999856,
+        "origin": [
+          0,
+          0
+        ],
+        "size": [
+          0.1,
+          0.1
+        ]
+      },
+      "field_metrics": {
+        "rms_K": 3.968974582807166e-09,
+        "max_K": 1.7348114056403574e-08,
+        "reference_span_K": 138.20345032718612,
+        "relative_max": 1.2552591136714197e-10,
+        "samples": 1681,
+        "sampling": "fixed_physical_points_not_mesh_nodes",
+        "reference_kind": "closed_form_temperature",
+        "limit_relative_max": 0.02
+      },
+      "agent_accuracy": {
+        "status": "satisfied",
+        "reason": "relative ZZ recovery indicator versus configured target",
+        "target": 0.02,
+        "relative_indicator": 3.5888485627438427e-09,
+        "estimator": "ZZ_gradient_energy",
+        "scope": "spatial_indicator_only_not_true_RMS_or_physics_acceptance",
+        "temporal_status": "not_applicable",
+        "sample_count": 1,
+        "worst_time": null
+      },
+      "accuracy_attempts": 1,
+      "failed_checks": [],
+      "artifacts": {
+        "mesh": {
+          "path": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/comparison_two_arm/case1/20261112T083404Z_2c78f017/agent_snapshot_on/work/solution.mesh",
+          "sha256": "8b52bb9c9b8775219b6958cc45a74399e266c840f94c74504064fd94a41008f6"
+        },
+        "gf": {
+          "path": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/comparison_two_arm/case1/20261112T083404Z_2c78f017/agent_snapshot_on/work/solution.gf",
+          "sha256": "e5e00db384aea25b595e157d1f9805c30fddad5c15d85d1b481a6506d010f592"
+        },
+        "pvd": {
+          "path": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/comparison_two_arm/case1/20261112T083404Z_2c78f017/agent_snapshot_on/work/solution/solution.pvd",
+          "sha256": "53686ef4521e777c436df0bb93a52df8a6583d4afad33c8f8c24310e82cc7b01"
+        }
+      },
+      "evaluation_path": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/comparison_two_arm/case1/20261112T083404Z_2c78f017/agent_snapshot_on/evaluation.json"
+    },
+    "codex": {
+      "execution_status": "TIMEOUT",
+      "overall": "fail",
+      "artifact_status": "PASS",
+      "numerical_acceptance": "PASS",
+      "seconds": 900.2669959169871,
+      "usage": {
+        "total_tokens": null,
+        "usage_complete": false
+      },
+      "field": {
+        "dimension": 2,
+        "elements": 4800,
+        "dofs": 19481,
+        "order_min": 2,
+        "order_max": 2,
+        "volume": 0.010000000000000007,
+        "origin": [
+          0,
+          0
+        ],
+        "size": [
+          0.1,
+          0.1
+        ]
+      },
+      "field_metrics": {
+        "rms_K": 2.5601631674788432e-11,
+        "max_K": 6.201616997714154e-11,
+        "reference_span_K": 138.20345032718612,
+        "relative_max": 4.487309819713111e-13,
+        "samples": 1681,
+        "sampling": "fixed_physical_points_not_mesh_nodes",
+        "reference_kind": "closed_form_temperature",
+        "limit_relative_max": 0.02
+      },
+      "agent_accuracy": null,
+      "accuracy_attempts": null,
+      "failed_checks": [
+        {
+          "name": "execution.completed",
+          "status": "fail"
+        }
+      ],
+      "artifacts": {
+        "mesh": {
+          "path": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/case1/20261112T083404Z_6f65bc88/work/output/solution.mesh",
+          "sha256": "85dcacea92f1a8ff9c76ce2f9a1d7adbe8d7117ef7d4c65069902b628ca961d5"
+        },
+        "gf": {
+          "path": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/case1/20261112T083404Z_6f65bc88/work/output/solution.gf",
+          "sha256": "2bbac18544c768092d06cd19fdcf894075f67b56850c1e39c260630c66154e74"
+        },
+        "pvd": {
+          "path": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/case1/20261112T083404Z_6f65bc88/work/output/series/series.pvd",
+          "sha256": "53686ef4521e777c436df0bb93a52df8a6583d4afad33c8f8c24310e82cc7b01"
+        }
+      },
+      "evaluation_path": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/case1/20261112T083404Z_6f65bc88/evaluation.json"
+    }
+  },
+  "codex_tool_call_counts": {
+    "check_environment:ok": 1,
+    "gmsh_mesh:ok": 1,
+    "compile_cpp:failed": 4,
+    "compile_cpp:ok": 30,
+    "run_solver:failed": 19,
+    "run_solver:ok": 11,
+    "inspect_result:ok": 1,
+    "probe_temperature:ok": 2,
+    "validate_outputs:ok": 1,
+    "estimate_spatial_error:ok": 1,
+    "write_metadata:ok": 1
+  },
+  "codex_total_MCP_calls": 72,
+  "codex_failed_native_return_codes": {
+    "run:1": 16,
+    "run:-6": 2,
+    "run:-11": 1,
+    "compile:1": 4
+  },
+  "codex_transport": {
+    "adapter": "ecnu_namespace_flatten_v1",
+    "upstream": "https://chat.ecnu.edu.cn/open/api/v1",
+    "base_url": "http://127.0.0.1:58183",
+    "permissions_changed": false,
+    "approval_errors": "forwarded_without_retry",
+    "statistics": {
+      "requests": 178,
+      "upstream_requests": 178,
+      "authorization_failures": 0,
+      "path_failures": 0,
+      "codec_failures": 0,
+      "transport_failures": 0,
+      "handler_errors": 0,
+      "sse_events": 39440,
+      "sse_transformed_events": 215,
+      "json_responses": 0,
+      "upstream_statuses": {
+        "200": 178
+      },
+      "upstream_model_statuses": {
+        "ecnu-max": {
+          "200": 173
+        }
+      },
+      "shutdown_complete": true
+    }
+  },
+  "all_cleanup_complete": true,
+  "frozen_sources_changed": [],
+  "upstream_credential_found_in_artifacts": false,
+  "report_sha256": "edda2f6fe1eecbb2cfa24979c65788126ce37e465722ee294ffb620d446b3493",
+  "results_sha256": "c09be5de6c6eea10c4d090e81d177ef3684b5bad6513d9f78ee23d62478adef0",
+  "interpretation": [
+    "Both saved native fields and VTK outputs pass the same numerical acceptance.",
+    "Codex overall fails solely because execution did not complete within 900 seconds, despite correct saved artifacts.",
+    "Codex compilation and run failures are candidate-program events, not approval-service failures.",
+    "Incomplete Codex token usage is unknown, not zero.",
+    "One development case with one run per arm does not establish an architecture-level success-rate or efficiency advantage.",
+    "Codex produced acceptable saved outputs but continued compiling and running until timeout; source and artifacts were not modified after stopping."
+  ],
+  "codex_reload_check_nonzero_exits": 15,
+  "codex_failure_interpretation": "Run failures include program self-check failures; not a count of linear-solver nonconvergence. Earlier field versions were not independently frozen or graded.",
+  "codex_final_review_tool_called": false
+}

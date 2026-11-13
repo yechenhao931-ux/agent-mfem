@@ -1,6 +1,7 @@
 """Exercise the real repeat CLI/flow/MFEM with isolated, labelled model doubles."""
 import asyncio
 from contextlib import redirect_stdout, redirect_stderr
+from concurrent.futures import ThreadPoolExecutor
 import io
 import json
 from pathlib import Path
@@ -119,6 +120,12 @@ class RepeatReviewIntegrationTests(unittest.TestCase):
             return SimpleNamespace(dsl=initial_dsl(), rounds=1, assumptions=[])
 
         ReviewClientDouble.instances = []
+        def local_model_double_worker(intent, workdir, temperature, timeout, *, run_timeout, **options):
+            # Model doubles stay in this test process. Real worker isolation is
+            # exercised separately by test_repeat_deadline, without API calls.
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                return pool.submit(lambda: asyncio.run(repeat._one(
+                    intent, workdir, temperature, timeout, **options))).result()
         with tempfile.TemporaryDirectory(prefix="test_repeat_review_") as tmp:
             root = Path(tmp)
             case = root/"case112"
@@ -128,6 +135,7 @@ class RepeatReviewIntegrationTests(unittest.TestCase):
                     "--llm-result-review", "--probe", "5"]
             with patch("sys.argv", argv), patch.object(repeat, "ROOT", root), \
                     patch.object(repeat, "_load_env"), patch.object(repeat, "LLMClient", ReviewClientDouble), \
+                    patch.object(repeat, '_one_bounded', side_effect=local_model_double_worker), \
                     patch.object(pipeline, "parse_intent", side_effect=parse_double) as parse, \
                     redirect_stdout(io.StringIO()) as output:
                 self.assertEqual(asyncio.run(repeat.main()), 0)

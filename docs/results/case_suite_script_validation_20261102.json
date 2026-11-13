@@ -1,0 +1,42 @@
+{
+  "kind": "execution_script_validation_only",
+  "new_remote_LLM_calls": 0,
+  "historical_input": "/Users/ych/Desktop/GraduationProject/agent-mfem/workspace/repeat_case119/20261029_235741_8cc48a4b",
+  "historical_summary_sha256": "2759883be717bee77a4aff174db6306ca0b6740b2443a5443a7e8350dd079c69",
+  "source_bytes_preserved": true,
+  "historical_recheck_counts": {
+    "planned_runs": 5,
+    "not_run": 0,
+    "flow_done": 5,
+    "reference_pass": 5,
+    "zz_satisfied": 0,
+    "external_pass": 4,
+    "external_not_run": 0
+  },
+  "report_directory": "/Users/ych/Desktop/GraduationProject/agent-mfem/out/case_suite_reporting_check_6i587nrq/report",
+  "fixed_DSL_runtime_test": "real_MFEM_run_with_API_client_replaced_by_fail_on_call_stub",
+  "dry_run_examples": [
+    "ordinary_case119_batch",
+    "two_cases_three_repair_arms",
+    "seven_case_development_suite",
+    "NL_snapshot_on_off"
+  ],
+  "full_tests": {
+    "count": 362,
+    "seconds": 96.079,
+    "passed": true,
+    "log": "out/case_suite_full_tests.log"
+  },
+  "final_targeted_tests": {
+    "count": 10,
+    "seconds": 3.439,
+    "passed": true,
+    "log": "out/case_suite_final_tests.log"
+  },
+  "codex_wrapper_tests": {
+    "count": 24,
+    "seconds": 0.184,
+    "passed": true,
+    "log": "out/case_suite_codex_tests.log"
+  }
+}

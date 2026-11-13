@@ -1,0 +1,1444 @@
+{
+  "schema_version": 1,
+  "kind": "real_codex_mcp_configured_terminal_tool_round",
+  "created_at_utc": "2026-11-02T15:35:55.605879+00:00",
+  "source_batch": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/batches/20261102T144815Z_cad1ccee",
+  "historical_batch": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/batches/20261102T085643Z_e0118208",
+  "controller": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/controllers/run_mcp_round_20261102.py",
+  "environment": {
+    "python": "3.10.11",
+    "python_executable": "/Users/ych/Desktop/GraduationProject/agent-mfem/venv/bin/python",
+    "mfem_directory": "/Users/ych/Desktop/GraduationProject/mfem-4.8",
+    "mcp_sdk": "1.28.1",
+    "codex": "codex-cli 0.152.1",
+    "gmsh": "4.15.2-git"
+  },
+  "wrapper_version": 5,
+  "toolkit_version": "1.1.0",
+  "requested_model_alias": "ecnu-max",
+  "thinking": "none",
+  "per_codex_cli_wall_limit_seconds": 900,
+  "repeats": 1,
+  "new_runs": [
+    {
+      "case": "case113",
+      "run_directory": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/case113/20261102T144815Z_6ecd2798",
+      "evaluation": {
+        "execution": {
+          "returncode": 0,
+          "timed_out": true,
+          "elapsed_seconds": 900.0210236250059
+        },
+        "execution_status": "TIMEOUT",
+        "common_acceptance": {
+          "schema_version": 1,
+          "protocol": "mfem-common-acceptance-v1",
+          "case_id": "case113",
+          "contract_sha256": "dc53b3d17c77e68e9171781eacb3109a5b498268d8253d800654c61ef7b24778",
+          "checks": [
+            {
+              "name": "execution.completed",
+              "category": "execution",
+              "status": "fail",
+              "required": true,
+              "expected": null,
+              "actual": null,
+              "message": ""
+            },
+            {
+              "name": "input.prompt",
+              "category": "input",
+              "status": "pass",
+              "required": true,
+              "expected": "d333779a3887bc29c0c6c0cc9fb9680a27d92f229a485d2969c31e07566f895c",
+              "actual": "d333779a3887bc29c0c6c0cc9fb9680a27d92f229a485d2969c31e07566f895c",
+              "message": ""
+            },
+            {
+              "name": "physics.problem_type",
+              "category": "physics",
+              "status": "pass",
+              "required": true,
+              "expected": null,
+              "actual": "steady",
+              "message": ""
+            },
+            {
+              "name": "physics.dimension",
+              "category": "physics",
+              "status": "pass",
+              "required": true,
+              "expected": null,
+              "actual": 2,
+              "message": ""
+            },
+            {
+              "name": "physics.origin",
+              "category": "physics",
+              "status": "pass",
+              "required": true,
+              "expected": null,
+              "actual": [
+                0.0,
+                0.0
+              ],
+              "message": ""
+            },
+            {
+              "name": "physics.size",
+              "category": "physics",
+              "status": "pass",
+              "required": true,
+              "expected": null,
+              "actual": [
+                0.6,
+                1.0
+              ],
+              "message": ""
+            },
+            {
+              "name": "physics.voids",
+              "category": "physics",
+              "status": "pass",
+              "required": true,
+              "expected": null,
+              "actual": [],
+              "message": ""
+            },
+            {
+              "name": "physics.material",
+              "category": "physics",
+              "status": "pass",
+              "required": true,
+              "expected": null,
+              "actual": {
+                "conductivity": 52.0
+              },
+              "message": ""
+            },
+            {
+              "name": "physics.source",
+              "category": "physics",
+              "status": "pass",
+              "required": true,
+              "expected": null,
+              "actual": {
+                "type": "constant",
+                "value": 0.0
+              },
+              "message": ""
+            },
+            {
+              "name": "physics.surface_sources",
+              "category": "physics",
+              "status": "pass",
+              "required": true,
+              "expected": null,
+              "actual": [],
+              "message": ""
+            },
+            {
+              "name": "physics.regions",
+              "category": "physics",
+              "status": "pass",
+              "required": true,
+              "expected": null,
+              "actual": [],
+              "message": ""
+            },
+            {
+              "name": "physics.boundary",
+              "category": "physics",
+              "status": "pass",
+              "required": true,
+              "expected": null,
+              "actual": {
+                "left": {
+                  "type": "neumann",
+                  "flux": 0.0
+                },
+                "right": {
+                  "type": "convection",
+                  "h": 750.0,
+                  "t_inf": 0.0
+                },
+                "bottom": {
+                  "type": "dirichlet",
+                  "temperature": 100.0
+                },
+                "top": {
+                  "type": "convection",
+                  "h": 750.0,
+                  "t_inf": 0.0
+                }
+              },
+              "message": ""
+            },
+            {
+              "name": "artifacts.units",
+              "category": "artifacts",
+              "status": "pass",
+              "required": true,
+              "expected": null,
+              "actual": {
+                "length_unit": "m",
+                "temperature_unit": "degC",
+                "problem_type": "steady"
+              },
+              "message": ""
+            },
+            {
+              "name": "artifacts.cpp",
+              "category": "artifacts",
+              "status": "pass",
+              "required": true,
+              "expected": null,
+              "actual": [
+                "main.cpp",
+                "main_trace.cpp"
+              ],
+              "message": ""
+            },
+            {
+              "name": "artifacts.native_field",
+              "category": "artifacts",
+              "status": "pass",
+              "required": true,
+              "expected": null,
+              "actual": {
+                "dimension": 2,
+                "elements": 2400,
+                "dofs": 9801,
+                "order_min": 2,
+                "order_max": 2,
+                "volume": 0.5999999999999849,
+                "origin": [
+                  0,
+                  0
+                ],
+                "size": [
+                  0.6,
+                  1
+                ]
+              },
+              "message": ""
+            },
+            {
+              "name": "geometry.actual_mesh",
+              "category": "geometry",
+              "status": "pass",
+              "required": true,
+              "expected": null,
+              "actual": {
+                "dimension": 2,
+                "elements": 2400,
+                "dofs": 9801,
+                "order_min": 2,
+                "order_max": 2,
+                "volume": 0.5999999999999849,
+                "origin": [
+                  0,
+                  0
+                ],
+                "size": [
+                  0.6,
+                  1
+                ]
+              },
+              "message": ""
+            },
+            {
+              "name": "field.final",
+              "category": "numerical",
+              "status": "fail",
+              "required": true,
+              "expected": null,
+              "actual": {
+                "rms_K": 43.665488948499004,
+                "max_K": 110.5426836473033,
+                "reference_span_K": 97.38905574645632,
+                "relative_max": 1.1350626905664973,
+                "samples": 1681,
+                "sampling": "fixed_physical_points_not_mesh_nodes",
+                "limit_relative_max": 0.02
+              },
+              "message": ""
+            },
+            {
+              "name": "output.series",
+              "category": "output",
+              "status": "pass",
+              "required": true,
+              "expected": null,
+              "actual": {
+                "times_s": [
+                  0.0
+                ],
+                "required_times_s": []
+              },
+              "message": ""
+            },
+            {
+              "name": "output.final_matches_GF",
+              "category": "output",
+              "status": "fail",
+              "required": true,
+              "expected": null,
+              "actual": {
+                "rms_K": 1.941720180530557,
+                "max_K": 12.433075550267716,
+                "reference_span_K": 12.433075550267716,
+                "relative_max": 1.0,
+                "samples": 1681,
+                "sampling": "fixed_physical_points_not_mesh_nodes",
+                "limit_K": 0.24866151100535433
+              },
+              "message": ""
+            },
+            {
+              "name": "artifacts.stable",
+              "category": "artifacts",
+              "status": "pass",
+              "required": true,
+              "expected": null,
+              "actual": {
+                "files_checked": 7
+              },
+              "message": ""
+            }
+          ],
+          "threshold_status": "engineering_demo_not_calibrated",
+          "limitations": [
+            "Declared physical facts are checked; this does not prove the C++ implements those declarations.",
+            "Spatial samples do not prove identical geometry or a continuous-domain maximum error bound.",
+            "Thresholds are frozen project choices, not official benchmark tolerances.",
+            "VTK time checks sample the exported piecewise linear field; unsupported VTK cell types remain incomplete.",
+            "ZZ and internal repair/termination decisions are recorded separately and are not external accuracy evidence."
+          ],
+          "reference_files_sha256": {
+            "case/case113/ref.mesh": "879161f53e7bae957d51714f6e90516296eb1e43f7aec2101e7dfc9f6b4e49aa",
+            "case/case113/ref.gf": "d769e8016e4db356258f44cd72fbe04128787f2b0bde298eebad81aaf27fe66f"
+          },
+          "artifacts_sha256": {
+            "main.cpp": "18d1f71ab91628f6c65167557172a101d38cfc1d6ecf98b81cefc4e0b153afbc",
+            "main_trace.cpp": "f7b7427f2606c2ac2d241b2f2e93955cfd9cd469c983695f4df5badd595486a1",
+            "output/solution.mesh": "143d4e21407a197eddd95afdf8d9ce242e655c699227248c067d71a7d24afac4",
+            "output/solution.gf": "027994fb5531fb07e0e031ded73163277f0913ed8f322fcdfa6ad1dc1e8f85ed",
+            "output/series/Cycle000000/data.pvtu": "9ca889f1532c3481ec1b6885df4096a7fd6b36a69dac6ec565bee7edda94bde9",
+            "output/series/Cycle000000/proc000000.vtu": "d7a7fe07c0b878de6cd5433cda4aea2c173e7b4259b35cc68c12737b2fca27d0",
+            "output/series/series.pvd": "53686ef4521e777c436df0bb93a52df8a6583d4afad33c8f8c24310e82cc7b01"
+          },
+          "evaluator_files_sha256": {
+            "agent_mfem/benchmark_acceptance.py": "fb164830f1ed3f8daf1f0479828e7c8f95bd8f6a85ec70468d789cc8ad089de2",
+            "agent_mfem/acceptance_artifacts.py": "cf04092c3a9a2324c85a791b4628ee8aace68466db24584d06d8fca233717e89",
+            "tools/inspect_field.cpp": "347aff7024ae93d672fabae98368928ce038925313350313226d1452bccdbbee",
+            "tools/probe_field.cpp": "4d2a2af3db5fde53823490866fcaa4d9b1974d50bafc0b60a4f1ea96c75a619b"
+          },
+          "field_metrics": {
+            "rms_K": 43.665488948499004,
+            "max_K": 110.5426836473033,
+            "reference_span_K": 97.38905574645632,
+            "relative_max": 1.1350626905664973,
+            "samples": 1681,
+            "sampling": "fixed_physical_points_not_mesh_nodes",
+            "limit_relative_max": 0.02
+          },
+          "overall": "fail",
+          "physics_status": "pass",
+          "geometry_status": "pass",
+          "artifacts_status": "pass",
+          "output_status": "fail",
+          "numerical_status": "fail",
+          "quality_status": "fail"
+        },
+        "status": "FAIL",
+        "artifact_status": "PASS",
+        "numerical_acceptance": "FAIL",
+        "run_directory": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/case113/20261102T144815Z_6ecd2798",
+        "usage": {
+          "total_tokens": null,
+          "usage_complete": false
+        },
+        "artifacts": {
+          "mesh": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/case113/20261102T144815Z_6ecd2798/work/output/solution.mesh",
+          "gf": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/case113/20261102T144815Z_6ecd2798/work/output/solution.gf",
+          "pvd": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/case113/20261102T144815Z_6ecd2798/work/output/series/series.pvd"
+        },
+        "field": {
+          "dimension": 2,
+          "elements": 2400,
+          "dofs": 9801,
+          "order_min": 2,
+          "order_max": 2,
+          "volume": 0.5999999999999849,
+          "origin": [
+            0,
+            0
+          ],
+          "size": [
+            0.6,
+            1
+          ]
+        },
+        "baseline_variant": "codex_mfem_mcp_v1",
+        "mcp_observed_calls": 0,
+        "source_audit_unchanged": true
+      },
+      "mcp_rpc_calls": 0,
+      "terminal_process_requests": 91,
+      "terminal_process_results": 91,
+      "process_result_counts": [
+        {
+          "phase": "doctor_cxx",
+          "status": "ok",
+          "returncode": 0,
+          "count": 1
+        },
+        {
+          "phase": "doctor_gmsh",
+          "status": "ok",
+          "returncode": 0,
+          "count": 1
+        },
+        {
+          "phase": "compile",
+          "status": "failed",
+          "returncode": 1,
+          "count": 12
+        },
+        {
+          "phase": "mesh",
+          "status": "ok",
+          "returncode": 0,
+          "count": 8
+        },
+        {
+          "phase": "compile",
+          "status": "ok",
+          "returncode": 0,
+          "count": 58
+        },
+        {
+          "phase": "run",
+          "status": "failed",
+          "returncode": -11,
+          "count": 2
+        },
+        {
+          "phase": "run",
+          "status": "failed",
+          "returncode": 1,
+          "count": 1
+        },
+        {
+          "phase": "run",
+          "status": "ok",
+          "returncode": 0,
+          "count": 2
+        },
+        {
+          "phase": "inspect",
+          "status": "ok",
+          "returncode": 0,
+          "count": 6
+        }
+      ],
+      "pending_or_interrupted_process_records": [],
+      "process_results_written_after_deadline": [],
+      "zz_trials": [
+        {
+          "call_directory": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/case113/20261102T144815Z_6ecd2798/work/.mfem_tools/calls/20261102T145254Z_ecafdaf5",
+          "elements": 2400,
+          "field": {
+            "dofs": 9801,
+            "true_dofs": 9801,
+            "order_min": 2,
+            "order_max": 2,
+            "coefficient_min": 0,
+            "coefficient_max": 100,
+            "finite_scalar": true
+          },
+          "estimator": "ZZ_gradient_energy",
+          "conductivity_source": "caller_supplied",
+          "interface_averaging": "within_material_attribute",
+          "error_estimate": 1117.1392035015165,
+          "energy_norm": 6609.084656743339,
+          "relative_indicator": 0.16903085094570305,
+          "temporal_error_assessed": false,
+          "scope": "snapshot_spatial_indicator_not_true_temperature_error",
+          "hotspots": [
+            {
+              "element": 2281,
+              "indicator": 124.89995996796948
+            },
+            {
+              "element": 1801,
+              "indicator": 124.89995996796927
+            },
+            {
+              "element": 1621,
+              "indicator": 124.89995996796901
+            },
+            {
+              "element": 2101,
+              "indicator": 124.899959967969
+            },
+            {
+              "element": 1321,
+              "indicator": 124.899959967969
+            }
+          ],
+          "target": 0.02,
+          "target_met": false
+        },
+        {
+          "call_directory": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/case113/20261102T144815Z_6ecd2798/work/.mfem_tools/calls/20261102T145521Z_fbcb1a23",
+          "elements": 2400,
+          "field": {
+            "dofs": 9801,
+            "true_dofs": 9801,
+            "order_min": 2,
+            "order_max": 2,
+            "coefficient_min": 0,
+            "coefficient_max": 100,
+            "finite_scalar": true
+          },
+          "estimator": "ZZ_gradient_energy",
+          "conductivity_source": "caller_supplied",
+          "interface_averaging": "within_material_attribute",
+          "error_estimate": 1117.1392035015165,
+          "energy_norm": 6609.084656743339,
+          "relative_indicator": 0.16903085094570305,
+          "temporal_error_assessed": false,
+          "scope": "snapshot_spatial_indicator_not_true_temperature_error",
+          "hotspots": [
+            {
+              "element": 2281,
+              "indicator": 124.89995996796948
+            },
+            {
+              "element": 1801,
+              "indicator": 124.89995996796927
+            },
+            {
+              "element": 1621,
+              "indicator": 124.89995996796901
+            },
+            {
+              "element": 2101,
+              "indicator": 124.899959967969
+            },
+            {
+              "element": 1321,
+              "indicator": 124.899959967969
+            }
+          ],
+          "target": 0.02,
+          "target_met": false
+        }
+      ],
+      "prepared_input_integrity": {
+        "prompt.txt": true,
+        "ENVIRONMENT.md": true,
+        "INSTRUCTIONS.md": true,
+        "mfem_tools/VERSION": true,
+        "mfem_tools/cli.py": true,
+        "mfem_tools/processes.py": true,
+        "mfem_tools/vtk_output.py": true,
+        "mfem_tools/include/mfem_results.hpp": true,
+        "mfem_tools/native/inspect.cpp": true,
+        "mfem_tools/USAGE.md": true,
+        "mfem_tools/API_NOTES.md": true,
+        ".agents/skills/mfem-tools/SKILL.md": true,
+        "mfem_tools/mcp_server.py": true,
+        "mfem_tools/review.py": true,
+        "mfem_tools/prompts.py": true,
+        "mfem_tools/WORKFLOW.md": true,
+        "mfem_tools/MCP_GUIDE.md": true,
+        "mfem_tools/environment.json": true
+      },
+      "source_audit_unchanged": true,
+      "nonpassing_required_checks": [
+        {
+          "name": "execution.completed",
+          "category": "execution",
+          "status": "fail",
+          "required": true,
+          "expected": null,
+          "actual": null,
+          "message": ""
+        },
+        {
+          "name": "field.final",
+          "category": "numerical",
+          "status": "fail",
+          "required": true,
+          "expected": null,
+          "actual": {
+            "rms_K": 43.665488948499004,
+            "max_K": 110.5426836473033,
+            "reference_span_K": 97.38905574645632,
+            "relative_max": 1.1350626905664973,
+            "samples": 1681,
+            "sampling": "fixed_physical_points_not_mesh_nodes",
+            "limit_relative_max": 0.02
+          },
+          "message": ""
+        },
+        {
+          "name": "output.final_matches_GF",
+          "category": "output",
+          "status": "fail",
+          "required": true,
+          "expected": null,
+          "actual": {
+            "rms_K": 1.941720180530557,
+            "max_K": 12.433075550267716,
+            "reference_span_K": 12.433075550267716,
+            "relative_max": 1.0,
+            "samples": 1681,
+            "sampling": "fixed_physical_points_not_mesh_nodes",
+            "limit_K": 0.24866151100535433
+          },
+          "message": ""
+        }
+      ]
+    },
+    {
+      "case": "case116",
+      "run_directory": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/case116/20261102T150316Z_624afae3",
+      "evaluation": {
+        "execution": {
+          "returncode": 0,
+          "timed_out": true,
+          "elapsed_seconds": 900.0290217919974
+        },
+        "execution_status": "TIMEOUT",
+        "common_acceptance": {
+          "schema_version": 1,
+          "case_id": "case116",
+          "checks": [
+            {
+              "name": "submission.adapter",
+              "category": "artifacts",
+              "status": "fail",
+              "required": true,
+              "expected": null,
+              "actual": null,
+              "message": "[Errno 2] No such file or directory: '/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/case116/20261102T150316Z_624afae3/work/output/metadata.json'"
+            }
+          ],
+          "limitations": [
+            "Submission could not be adapted; other checks were not run."
+          ],
+          "overall": "fail",
+          "physics_status": "incomplete",
+          "geometry_status": "incomplete",
+          "artifacts_status": "fail",
+          "output_status": "incomplete",
+          "numerical_status": "incomplete",
+          "quality_status": "fail"
+        },
+        "status": "FAIL",
+        "artifact_status": "FAIL",
+        "numerical_acceptance": "INCOMPLETE",
+        "run_directory": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/case116/20261102T150316Z_624afae3",
+        "usage": {
+          "total_tokens": null,
+          "usage_complete": false
+        },
+        "error": "[Errno 2] No such file or directory: '/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/case116/20261102T150316Z_624afae3/work/output/metadata.json'",
+        "field": {},
+        "baseline_variant": "codex_mfem_mcp_v1",
+        "mcp_observed_calls": 0,
+        "source_audit_unchanged": true
+      },
+      "mcp_rpc_calls": 0,
+      "terminal_process_requests": 73,
+      "terminal_process_results": 72,
+      "process_result_counts": [
+        {
+          "phase": "doctor_cxx",
+          "status": "ok",
+          "returncode": 0,
+          "count": 1
+        },
+        {
+          "phase": "doctor_gmsh",
+          "status": "ok",
+          "returncode": 0,
+          "count": 1
+        },
+        {
+          "phase": "mesh",
+          "status": "ok",
+          "returncode": 0,
+          "count": 2
+        },
+        {
+          "phase": "compile",
+          "status": "failed",
+          "returncode": 1,
+          "count": 9
+        },
+        {
+          "phase": "compile",
+          "status": "ok",
+          "returncode": 0,
+          "count": 30
+        },
+        {
+          "phase": "run",
+          "status": "failed",
+          "returncode": -11,
+          "count": 14
+        },
+        {
+          "phase": "run",
+          "status": "ok",
+          "returncode": 0,
+          "count": 5
+        },
+        {
+          "phase": "run",
+          "status": "failed",
+          "returncode": 1,
+          "count": 5
+        },
+        {
+          "phase": "run",
+          "status": "failed",
+          "returncode": -6,
+          "count": 4
+        },
+        {
+          "phase": "run",
+          "status": "timeout",
+          "returncode": -15,
+          "count": 1
+        }
+      ],
+      "pending_or_interrupted_process_records": [
+        "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/case116/20261102T150316Z_624afae3/work/.mfem_tools/calls/20261102T151028Z_40406820/request.json"
+      ],
+      "process_results_written_after_deadline": [],
+      "zz_trials": [],
+      "prepared_input_integrity": {
+        "prompt.txt": true,
+        "ENVIRONMENT.md": true,
+        "INSTRUCTIONS.md": true,
+        "mfem_tools/VERSION": true,
+        "mfem_tools/cli.py": true,
+        "mfem_tools/processes.py": true,
+        "mfem_tools/vtk_output.py": true,
+        "mfem_tools/include/mfem_results.hpp": true,
+        "mfem_tools/native/inspect.cpp": true,
+        "mfem_tools/USAGE.md": true,
+        "mfem_tools/API_NOTES.md": true,
+        ".agents/skills/mfem-tools/SKILL.md": true,
+        "mfem_tools/mcp_server.py": true,
+        "mfem_tools/review.py": true,
+        "mfem_tools/prompts.py": true,
+        "mfem_tools/WORKFLOW.md": true,
+        "mfem_tools/MCP_GUIDE.md": true,
+        "mfem_tools/environment.json": true
+      },
+      "source_audit_unchanged": true,
+      "nonpassing_required_checks": [
+        {
+          "name": "submission.adapter",
+          "category": "artifacts",
+          "status": "fail",
+          "required": true,
+          "expected": null,
+          "actual": null,
+          "message": "[Errno 2] No such file or directory: '/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/case116/20261102T150316Z_624afae3/work/output/metadata.json'"
+        }
+      ]
+    },
+    {
+      "case": "case119",
+      "run_directory": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/case119/20261102T151817Z_eaa255b9",
+      "evaluation": {
+        "execution": {
+          "returncode": 0,
+          "timed_out": true,
+          "elapsed_seconds": 900.009653041001
+        },
+        "execution_status": "TIMEOUT",
+        "common_acceptance": {
+          "schema_version": 1,
+          "case_id": "case119",
+          "checks": [
+            {
+              "name": "submission.adapter",
+              "category": "artifacts",
+              "status": "fail",
+              "required": true,
+              "expected": null,
+              "actual": null,
+              "message": "[Errno 2] No such file or directory: '/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/case119/20261102T151817Z_eaa255b9/work/output/metadata.json'"
+            }
+          ],
+          "limitations": [
+            "Submission could not be adapted; other checks were not run."
+          ],
+          "overall": "fail",
+          "physics_status": "incomplete",
+          "geometry_status": "incomplete",
+          "artifacts_status": "fail",
+          "output_status": "incomplete",
+          "numerical_status": "incomplete",
+          "quality_status": "fail"
+        },
+        "status": "FAIL",
+        "artifact_status": "FAIL",
+        "numerical_acceptance": "INCOMPLETE",
+        "run_directory": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/case119/20261102T151817Z_eaa255b9",
+        "usage": {
+          "total_tokens": null,
+          "usage_complete": false
+        },
+        "error": "[Errno 2] No such file or directory: '/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/case119/20261102T151817Z_eaa255b9/work/output/metadata.json'",
+        "field": {},
+        "baseline_variant": "codex_mfem_mcp_v1",
+        "mcp_observed_calls": 0,
+        "source_audit_unchanged": true
+      },
+      "mcp_rpc_calls": 0,
+      "terminal_process_requests": 92,
+      "terminal_process_results": 92,
+      "process_result_counts": [
+        {
+          "phase": "doctor_gmsh",
+          "status": "ok",
+          "returncode": 0,
+          "count": 1
+        },
+        {
+          "phase": "doctor_cxx",
+          "status": "ok",
+          "returncode": 0,
+          "count": 1
+        },
+        {
+          "phase": "compile",
+          "status": "failed",
+          "returncode": 1,
+          "count": 11
+        },
+        {
+          "phase": "mesh",
+          "status": "failed",
+          "returncode": 1,
+          "count": 3
+        },
+        {
+          "phase": "compile",
+          "status": "ok",
+          "returncode": 0,
+          "count": 34
+        },
+        {
+          "phase": "mesh",
+          "status": "ok",
+          "returncode": 0,
+          "count": 2
+        },
+        {
+          "phase": "run",
+          "status": "failed",
+          "returncode": -6,
+          "count": 9
+        },
+        {
+          "phase": "run",
+          "status": "failed",
+          "returncode": -11,
+          "count": 1
+        },
+        {
+          "phase": "run",
+          "status": "failed",
+          "returncode": -10,
+          "count": 3
+        },
+        {
+          "phase": "run",
+          "status": "ok",
+          "returncode": 0,
+          "count": 3
+        },
+        {
+          "phase": "inspect",
+          "status": "ok",
+          "returncode": 0,
+          "count": 18
+        },
+        {
+          "phase": "inspect",
+          "status": "failed",
+          "returncode": 1,
+          "count": 2
+        },
+        {
+          "phase": "inspect",
+          "status": "failed",
+          "returncode": -6,
+          "count": 3
+        },
+        {
+          "phase": "run",
+          "status": "failed",
+          "returncode": -15,
+          "count": 1
+        }
+      ],
+      "pending_or_interrupted_process_records": [],
+      "process_results_written_after_deadline": [
+        "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/case119/20261102T151817Z_eaa255b9/work/.mfem_tools/calls/20261102T153215Z_fd3d3683/result.json"
+      ],
+      "zz_trials": [
+        {
+          "call_directory": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/case119/20261102T151817Z_eaa255b9/work/.mfem_tools/calls/20261102T152328Z_c0f72981",
+          "elements": 6315,
+          "field": {
+            "dofs": 1708,
+            "true_dofs": 1708,
+            "order_min": 1,
+            "order_max": 1,
+            "coefficient_min": -57.305791997335575,
+            "coefficient_max": 58.77852522924732,
+            "finite_scalar": true
+          },
+          "estimator": "ZZ_gradient_energy",
+          "conductivity_source": "caller_supplied",
+          "interface_averaging": "within_material_attribute",
+          "error_estimate": 65.03862169741403,
+          "energy_norm": 157.3976883012568,
+          "relative_indicator": 0.4132120515831915,
+          "temporal_error_assessed": false,
+          "scope": "snapshot_spatial_indicator_not_true_temperature_error",
+          "hotspots": [
+            {
+              "element": 3443,
+              "indicator": 16.310953239239844
+            },
+            {
+              "element": 2043,
+              "indicator": 7.955832280442843
+            },
+            {
+              "element": 3228,
+              "indicator": 7.598880730545541
+            },
+            {
+              "element": 6264,
+              "indicator": 7.533063447935871
+            },
+            {
+              "element": 3434,
+              "indicator": 7.043087218434021
+            }
+          ],
+          "target": 0.02,
+          "target_met": false
+        },
+        {
+          "call_directory": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/case119/20261102T151817Z_eaa255b9/work/.mfem_tools/calls/20261102T152347Z_0279cd9b",
+          "elements": 50520,
+          "field": {
+            "dofs": 10996,
+            "true_dofs": 10996,
+            "order_min": 1,
+            "order_max": 1,
+            "coefficient_min": -60.21291886582216,
+            "coefficient_max": 58.77852522924732,
+            "finite_scalar": true
+          },
+          "estimator": "ZZ_gradient_energy",
+          "conductivity_source": "caller_supplied",
+          "interface_averaging": "within_material_attribute",
+          "error_estimate": 96.25616950066983,
+          "energy_norm": 227.16805318906893,
+          "relative_indicator": 0.4237222978732714,
+          "temporal_error_assessed": false,
+          "scope": "snapshot_spatial_indicator_not_true_temperature_error",
+          "hotspots": [
+            {
+              "element": 27545,
+              "indicator": 11.580575470284575
+            },
+            {
+              "element": 47284,
+              "indicator": 7.821717696682419
+            },
+            {
+              "element": 47286,
+              "indicator": 7.632053295743661
+            },
+            {
+              "element": 47287,
+              "indicator": 7.54673041556102
+            },
+            {
+              "element": 47285,
+              "indicator": 7.5349284296771035
+            }
+          ],
+          "target": 0.02,
+          "target_met": false
+        },
+        {
+          "call_directory": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/case119/20261102T151817Z_eaa255b9/work/.mfem_tools/calls/20261102T152622Z_135631ba",
+          "elements": 50520,
+          "field": {
+            "dofs": 77575,
+            "true_dofs": 77575,
+            "order_min": 2,
+            "order_max": 2,
+            "coefficient_min": -61.1418297346211,
+            "coefficient_max": 58.77852522924732,
+            "finite_scalar": true
+          },
+          "estimator": "ZZ_gradient_energy",
+          "conductivity_source": "caller_supplied",
+          "interface_averaging": "within_material_attribute",
+          "error_estimate": 65.60947065036456,
+          "energy_norm": 348.35518917860026,
+          "relative_indicator": 0.18834073006079682,
+          "temporal_error_assessed": false,
+          "scope": "snapshot_spatial_indicator_not_true_temperature_error",
+          "hotspots": [
+            {
+              "element": 27545,
+              "indicator": 7.8300750196601365
+            },
+            {
+              "element": 22209,
+              "indicator": 6.760374173168867
+            },
+            {
+              "element": 27472,
+              "indicator": 6.307267149561652
+            },
+            {
+              "element": 22210,
+              "indicator": 6.07308434488453
+            },
+            {
+              "element": 47284,
+              "indicator": 5.947143176530011
+            }
+          ],
+          "target": 0.02,
+          "target_met": false
+        }
+      ],
+      "prepared_input_integrity": {
+        "prompt.txt": true,
+        "ENVIRONMENT.md": true,
+        "INSTRUCTIONS.md": true,
+        "mfem_tools/VERSION": true,
+        "mfem_tools/cli.py": true,
+        "mfem_tools/processes.py": true,
+        "mfem_tools/vtk_output.py": true,
+        "mfem_tools/include/mfem_results.hpp": true,
+        "mfem_tools/native/inspect.cpp": true,
+        "mfem_tools/USAGE.md": true,
+        "mfem_tools/API_NOTES.md": true,
+        ".agents/skills/mfem-tools/SKILL.md": true,
+        "mfem_tools/mcp_server.py": true,
+        "mfem_tools/review.py": true,
+        "mfem_tools/prompts.py": true,
+        "mfem_tools/WORKFLOW.md": true,
+        "mfem_tools/MCP_GUIDE.md": true,
+        "mfem_tools/environment.json": true
+      },
+      "source_audit_unchanged": true,
+      "nonpassing_required_checks": [
+        {
+          "name": "submission.adapter",
+          "category": "artifacts",
+          "status": "fail",
+          "required": true,
+          "expected": null,
+          "actual": null,
+          "message": "[Errno 2] No such file or directory: '/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/case119/20261102T151817Z_eaa255b9/work/output/metadata.json'"
+        }
+      ]
+    }
+  ],
+  "new_summary": [
+    {
+      "case": "case113",
+      "repeat": 1,
+      "arm": "codex",
+      "baseline_variant": "codex_mfem_mcp_v1",
+      "execution": "TIMEOUT",
+      "status": "FAIL",
+      "artifact_check": "PASS",
+      "numerical_acceptance": "FAIL",
+      "common_acceptance": "FAIL",
+      "physics_acceptance": "PASS",
+      "output_acceptance": "FAIL",
+      "quality_acceptance": "FAIL",
+      "contract_sha256": "dc53b3d17c77e68e9171781eacb3109a5b498268d8253d800654c61ef7b24778",
+      "seconds": 900.0210236250059,
+      "total_tokens": null,
+      "cached_input_tokens": null,
+      "usage_complete": false,
+      "elements": 2400,
+      "dofs": 9801,
+      "order_min": 2,
+      "order_max": 2,
+      "rms_K": 43.665488948499004,
+      "sampled_max_K": 110.5426836473033,
+      "relative_max": 1.1350626905664973,
+      "quadrature_max_K": null,
+      "ZZ_status": null,
+      "ZZ_relative": null,
+      "ZZ_sample_count": null,
+      "ZZ_worst_time": null,
+      "temporal_accuracy": "NOT_EVALUATED",
+      "accuracy_attempts": null,
+      "mesh": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/case113/20261102T144815Z_6ecd2798/work/output/solution.mesh",
+      "gf": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/case113/20261102T144815Z_6ecd2798/work/output/solution.gf",
+      "pvd": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/case113/20261102T144815Z_6ecd2798/work/output/series/series.pvd",
+      "run_directory": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/case113/20261102T144815Z_6ecd2798",
+      "error": null
+    },
+    {
+      "case": "case116",
+      "repeat": 1,
+      "arm": "codex",
+      "baseline_variant": "codex_mfem_mcp_v1",
+      "execution": "TIMEOUT",
+      "status": "FAIL",
+      "artifact_check": "FAIL",
+      "numerical_acceptance": "INCOMPLETE",
+      "common_acceptance": "FAIL",
+      "physics_acceptance": "INCOMPLETE",
+      "output_acceptance": "INCOMPLETE",
+      "quality_acceptance": "FAIL",
+      "contract_sha256": null,
+      "seconds": 900.0290217919974,
+      "total_tokens": null,
+      "cached_input_tokens": null,
+      "usage_complete": false,
+      "elements": null,
+      "dofs": null,
+      "order_min": null,
+      "order_max": null,
+      "rms_K": null,
+      "sampled_max_K": null,
+      "relative_max": null,
+      "quadrature_max_K": null,
+      "ZZ_status": null,
+      "ZZ_relative": null,
+      "ZZ_sample_count": null,
+      "ZZ_worst_time": null,
+      "temporal_accuracy": "NOT_EVALUATED",
+      "accuracy_attempts": null,
+      "mesh": null,
+      "gf": null,
+      "pvd": null,
+      "run_directory": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/case116/20261102T150316Z_624afae3",
+      "error": "[Errno 2] No such file or directory: '/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/case116/20261102T150316Z_624afae3/work/output/metadata.json'"
+    },
+    {
+      "case": "case119",
+      "repeat": 1,
+      "arm": "codex",
+      "baseline_variant": "codex_mfem_mcp_v1",
+      "execution": "TIMEOUT",
+      "status": "FAIL",
+      "artifact_check": "FAIL",
+      "numerical_acceptance": "INCOMPLETE",
+      "common_acceptance": "FAIL",
+      "physics_acceptance": "INCOMPLETE",
+      "output_acceptance": "INCOMPLETE",
+      "quality_acceptance": "FAIL",
+      "contract_sha256": null,
+      "seconds": 900.009653041001,
+      "total_tokens": null,
+      "cached_input_tokens": null,
+      "usage_complete": false,
+      "elements": null,
+      "dofs": null,
+      "order_min": null,
+      "order_max": null,
+      "rms_K": null,
+      "sampled_max_K": null,
+      "relative_max": null,
+      "quadrature_max_K": null,
+      "ZZ_status": null,
+      "ZZ_relative": null,
+      "ZZ_sample_count": null,
+      "ZZ_worst_time": null,
+      "temporal_accuracy": "NOT_EVALUATED",
+      "accuracy_attempts": null,
+      "mesh": null,
+      "gf": null,
+      "pvd": null,
+      "run_directory": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/case119/20261102T151817Z_eaa255b9",
+      "error": "[Errno 2] No such file or directory: '/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/case119/20261102T151817Z_eaa255b9/work/output/metadata.json'"
+    }
+  ],
+  "historical_comparison_rows": [
+    {
+      "case": "case113",
+      "repeat": 1,
+      "arm": "agent_snapshot_on",
+      "execution": "COMPLETED",
+      "status": "PASS",
+      "artifact_check": "PASS",
+      "numerical_acceptance": "PASS",
+      "common_acceptance": "PASS",
+      "physics_acceptance": "PASS",
+      "output_acceptance": "PASS",
+      "quality_acceptance": "PASS",
+      "contract_sha256": "dc53b3d17c77e68e9171781eacb3109a5b498268d8253d800654c61ef7b24778",
+      "seconds": 16.585162957999273,
+      "total_tokens": 19278,
+      "cached_input_tokens": 0,
+      "usage_complete": true,
+      "elements": 1024,
+      "dofs": 4225,
+      "order_min": 2,
+      "order_max": 2,
+      "rms_K": 0.0058783070676508295,
+      "sampled_max_K": 0.1921983882849645,
+      "relative_max": 0.0019735111590499016,
+      "quadrature_max_K": null,
+      "ZZ_status": "satisfied",
+      "ZZ_relative": 0.010749234948660667,
+      "ZZ_sample_count": 1,
+      "ZZ_worst_time": null,
+      "temporal_accuracy": "not_applicable",
+      "accuracy_attempts": 1,
+      "mesh": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/comparison_two_arm/case113/20261102T085643Z_9a385c1e/agent_snapshot_on/work/solution.mesh",
+      "gf": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/comparison_two_arm/case113/20261102T085643Z_9a385c1e/agent_snapshot_on/work/solution.gf",
+      "pvd": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/comparison_two_arm/case113/20261102T085643Z_9a385c1e/agent_snapshot_on/work/solution/solution.pvd",
+      "run_directory": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/comparison_two_arm/case113/20261102T085643Z_9a385c1e/agent_snapshot_on",
+      "error": null
+    },
+    {
+      "case": "case113",
+      "repeat": 1,
+      "arm": "codex",
+      "execution": "TIMEOUT",
+      "status": "FAIL",
+      "artifact_check": "PASS",
+      "numerical_acceptance": "PASS",
+      "common_acceptance": "FAIL",
+      "physics_acceptance": "PASS",
+      "output_acceptance": "FAIL",
+      "quality_acceptance": "FAIL",
+      "contract_sha256": "dc53b3d17c77e68e9171781eacb3109a5b498268d8253d800654c61ef7b24778",
+      "seconds": 900.0443032910007,
+      "total_tokens": null,
+      "cached_input_tokens": null,
+      "usage_complete": false,
+      "elements": 6916,
+      "dofs": 62725,
+      "order_min": 3,
+      "order_max": 3,
+      "rms_K": 0.00026453312614567047,
+      "sampled_max_K": 0.010680820794092938,
+      "relative_max": 0.00010967167421665425,
+      "quadrature_max_K": null,
+      "ZZ_status": null,
+      "ZZ_relative": null,
+      "ZZ_sample_count": null,
+      "ZZ_worst_time": null,
+      "temporal_accuracy": "NOT_EVALUATED",
+      "accuracy_attempts": null,
+      "mesh": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/case113/20261102T085643Z_62b90386/work/output/solution.mesh",
+      "gf": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/case113/20261102T085643Z_62b90386/work/output/solution.gf",
+      "pvd": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/case113/20261102T085643Z_62b90386/work/output/solution.pvd",
+      "run_directory": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/case113/20261102T085643Z_62b90386",
+      "error": null
+    },
+    {
+      "case": "case116",
+      "repeat": 1,
+      "arm": "agent_snapshot_on",
+      "execution": "HALTED",
+      "status": "FAIL",
+      "artifact_check": "PASS",
+      "numerical_acceptance": "FAIL",
+      "common_acceptance": "FAIL",
+      "physics_acceptance": "PASS",
+      "output_acceptance": "PASS",
+      "quality_acceptance": "FAIL",
+      "contract_sha256": "6b7a2f1ae6caf7cceba4b1176d2b5c6fdb697b7f8d2ff0b4b5ce1a9dfb1eef79",
+      "seconds": 15.198095583000395,
+      "total_tokens": 17417,
+      "cached_input_tokens": 7424,
+      "usage_complete": true,
+      "elements": 320,
+      "dofs": 405,
+      "order_min": 1,
+      "order_max": 1,
+      "rms_K": 0.05245032582132157,
+      "sampled_max_K": 0.07712765319430304,
+      "relative_max": 0.0034603501226829676,
+      "quadrature_max_K": null,
+      "ZZ_status": "needs_refinement",
+      "ZZ_relative": 0.1280045948940378,
+      "ZZ_sample_count": 300,
+      "ZZ_worst_time": 0.2,
+      "temporal_accuracy": "not_assessed",
+      "accuracy_attempts": 0,
+      "mesh": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/comparison_two_arm/case116/20261102T091201Z_d7c64181/agent_snapshot_on/work/quench.mesh",
+      "gf": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/comparison_two_arm/case116/20261102T091201Z_d7c64181/agent_snapshot_on/work/quench.gf",
+      "pvd": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/comparison_two_arm/case116/20261102T091201Z_d7c64181/agent_snapshot_on/work/quench/quench.pvd",
+      "run_directory": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/comparison_two_arm/case116/20261102T091201Z_d7c64181/agent_snapshot_on",
+      "error": "accuracy_actions_locked_by_requirement"
+    },
+    {
+      "case": "case116",
+      "repeat": 1,
+      "arm": "codex",
+      "execution": "TIMEOUT",
+      "status": "FAIL",
+      "artifact_check": "FAIL",
+      "numerical_acceptance": "INCOMPLETE",
+      "common_acceptance": "FAIL",
+      "physics_acceptance": "INCOMPLETE",
+      "output_acceptance": "INCOMPLETE",
+      "quality_acceptance": "FAIL",
+      "contract_sha256": null,
+      "seconds": 900.0397084169999,
+      "total_tokens": null,
+      "cached_input_tokens": null,
+      "usage_complete": false,
+      "elements": null,
+      "dofs": null,
+      "order_min": null,
+      "order_max": null,
+      "rms_K": null,
+      "sampled_max_K": null,
+      "relative_max": null,
+      "quadrature_max_K": null,
+      "ZZ_status": null,
+      "ZZ_relative": null,
+      "ZZ_sample_count": null,
+      "ZZ_worst_time": null,
+      "temporal_accuracy": "NOT_EVALUATED",
+      "accuracy_attempts": null,
+      "mesh": null,
+      "gf": null,
+      "pvd": null,
+      "run_directory": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/case116/20261102T091201Z_76627d72",
+      "error": "[Errno 2] No such file or directory: '/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/case116/20261102T091201Z_76627d72/work/output/metadata.json'"
+    },
+    {
+      "case": "case119",
+      "repeat": 1,
+      "arm": "agent_snapshot_on",
+      "execution": "COMPLETED",
+      "status": "PASS",
+      "artifact_check": "PASS",
+      "numerical_acceptance": "PASS",
+      "common_acceptance": "PASS",
+      "physics_acceptance": "PASS",
+      "output_acceptance": "PASS",
+      "quality_acceptance": "PASS",
+      "contract_sha256": "05f135161f69035ce404b88ccc5c472d2f1c1a381d542671ba9cd1f80fd03d25",
+      "seconds": 73.21385495800132,
+      "total_tokens": 24460,
+      "cached_input_tokens": 8192,
+      "usage_complete": true,
+      "elements": 640,
+      "dofs": 20449,
+      "order_min": 3,
+      "order_max": 3,
+      "rms_K": 0.03335318450362813,
+      "sampled_max_K": 0.07983174788969194,
+      "relative_max": 0.001290891142273467,
+      "quadrature_max_K": null,
+      "ZZ_status": "satisfied",
+      "ZZ_relative": 0.015199262222239492,
+      "ZZ_sample_count": 320,
+      "ZZ_worst_time": 0.1,
+      "temporal_accuracy": "not_assessed",
+      "accuracy_attempts": 2,
+      "mesh": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/comparison_two_arm/case119/20261102T092719Z_946a8b8b/agent_snapshot_on/work/metal_rod_transient.mesh",
+      "gf": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/comparison_two_arm/case119/20261102T092719Z_946a8b8b/agent_snapshot_on/work/metal_rod_transient.gf",
+      "pvd": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/comparison_two_arm/case119/20261102T092719Z_946a8b8b/agent_snapshot_on/work/metal_rod_transient/metal_rod_transient.pvd",
+      "run_directory": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/comparison_two_arm/case119/20261102T092719Z_946a8b8b/agent_snapshot_on",
+      "error": null
+    },
+    {
+      "case": "case119",
+      "repeat": 1,
+      "arm": "codex",
+      "execution": "TIMEOUT",
+      "status": "FAIL",
+      "artifact_check": "FAIL",
+      "numerical_acceptance": "INCOMPLETE",
+      "common_acceptance": "FAIL",
+      "physics_acceptance": "INCOMPLETE",
+      "output_acceptance": "INCOMPLETE",
+      "quality_acceptance": "FAIL",
+      "contract_sha256": null,
+      "seconds": 900.0401779159984,
+      "total_tokens": null,
+      "cached_input_tokens": null,
+      "usage_complete": false,
+      "elements": null,
+      "dofs": null,
+      "order_min": null,
+      "order_max": null,
+      "rms_K": null,
+      "sampled_max_K": null,
+      "relative_max": null,
+      "quadrature_max_K": null,
+      "ZZ_status": null,
+      "ZZ_relative": null,
+      "ZZ_sample_count": null,
+      "ZZ_worst_time": null,
+      "temporal_accuracy": "NOT_EVALUATED",
+      "accuracy_attempts": null,
+      "mesh": null,
+      "gf": null,
+      "pvd": null,
+      "run_directory": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/case119/20261102T092719Z_22daea85",
+      "error": "[Errno 2] No such file or directory: '/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/case119/20261102T092719Z_22daea85/work/output/metadata.json'"
+    }
+  ],
+  "counts": {
+    "new_runs": 3,
+    "common_pass": 0,
+    "codex_cli_timeouts": 3,
+    "observed_mcp_rpc_calls": 0,
+    "terminal_process_requests": 256
+  },
+  "process_cleanup": {
+    "checked_at_utc": "2026-11-02T15:34:22.986298+00:00",
+    "detected_after_controller_exit": [
+      {
+        "pid": 99577,
+        "ppid": 99574,
+        "pgid": 99577,
+        "command": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/case119/20261102T151817Z_eaa255b9/work/solver model.mesh"
+      }
+    ],
+    "kill_escalated_pids": [],
+    "reason": "stop native solver left running after the Codex CLI wall deadline; never reclassify the 900-second timeout as success"
+  },
+  "limitations": [
+    "Three development cases, one run each; no statistical success-rate or causal architecture claim.",
+    "Agent and plain Codex rows are historical runs from the earlier batch; only Codex with tools was rerun.",
+    "MCP server configured and enabled, but no observed MCP tool-call event or server call trace. Actual tool use was through terminal CLI.",
+    "No terminal turn.completed usage was emitted before timeout; total tokens unknown, never zero.",
+    "Native helper uses separate process groups. A case119 native solver continued after the Codex CLI deadline and was terminated during final cleanup. Evaluation saved at the deadline is authoritative; do not rescore later artifacts as on-time delivery.",
+    "Model alias ecnu-max, not independently verified provider weights; not an official OpenAI-model comparison.",
+    "Local prompt-based access constraints, not strict read isolation. Temporary /tmp writes observed; benchmark reference data was not supplied as feedback.",
+    "ZZ records concern individual snapshots and supplied conductivity, not a certified temperature error or temporal error.",
+    "Source and prepared-input hashes unchanged. Missing metadata prevents authoritative final GF/VTK scoring for case116 and case119.",
+    "No run reached the requested review_result/CLI review stage. Some native run successes belong to probes, not complete benchmark delivery."
+  ]
+}

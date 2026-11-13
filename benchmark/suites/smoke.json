@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "thermal-smoke",
+  "notes": "开发用的小批次；默认只准备计划。2%为未跨用例标定的工程阈值。",
+  "cases": [
+    {"case": "case113", "family": "nafems_t4", "probe": 41,
+     "initial_dsl": "examples/steady_heat_nafems_t4_2d.json"},
+    {"case": "case116", "family": "slab_quench", "probe": 41,
+     "initial_dsl": "examples/transient_heat_slab_quench_2d.json"},
+    {"case": "case119", "family": "nafems_t3", "probe": 17,
+     "initial_dsl": "examples/transient_heat_time_boundary_3d.json"}
+  ]
+}

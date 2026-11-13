@@ -1,0 +1,348 @@
+{
+  "protocol": "mfem-common-acceptance-v1",
+  "kind": "read_only_regrading_of_saved_outputs",
+  "new_llm_calls": 0,
+  "new_codex_runs": 0,
+  "comparison_claim": "Regrading existing Agent runs; not an Agent versus Codex performance experiment.",
+  "timestamp_utc": "2026-11-02T07:38:39.541917+00:00",
+  "batches": [
+    {
+      "arm": "fixed_rules",
+      "source_batch": "workspace/case_suites/20261102T062912Z_3660b1da",
+      "new_report": "workspace/case_suites/20261102T062912Z_3660b1da/reports/common_v1_20261102T073839Z_d1bc8b0b",
+      "counts": {
+        "planned_runs": 3,
+        "not_run": 0,
+        "flow_done": 3,
+        "reference_pass": 2,
+        "zz_satisfied": 0,
+        "external_pass": 2,
+        "external_not_run": 0,
+        "common_acceptance_pass": 2,
+        "jobs_error": 0,
+        "jobs_timeout": 0,
+        "jobs_interrupted": 0
+      },
+      "rows": [
+        {
+          "case": "case113",
+          "flow": "done",
+          "common_acceptance": "FAIL",
+          "numerical": "FAIL",
+          "quality": "FAIL",
+          "final_field_metrics": {
+            "rms_K": 0.11235354689926541,
+            "max_K": 3.8383603833967186,
+            "reference_span_K": 97.38905574645632,
+            "relative_max": 0.03941264605121078,
+            "samples": 1681,
+            "sampling": "fixed_physical_points_not_mesh_nodes",
+            "limit_relative_max": 0.02
+          },
+          "failed_checks": [
+            {
+              "name": "field.final",
+              "status": "fail",
+              "actual": {
+                "rms_K": 0.11235354689926541,
+                "max_K": 3.8383603833967186,
+                "reference_span_K": 97.38905574645632,
+                "relative_max": 0.03941264605121078,
+                "samples": 1681,
+                "sampling": "fixed_physical_points_not_mesh_nodes",
+                "limit_relative_max": 0.02
+              },
+              "message": ""
+            }
+          ],
+          "contract_sha256": "dc53b3d17c77e68e9171781eacb3109a5b498268d8253d800654c61ef7b24778"
+        },
+        {
+          "case": "case116",
+          "flow": "done",
+          "common_acceptance": "PASS",
+          "numerical": "PASS",
+          "quality": "PASS",
+          "final_field_metrics": {
+            "rms_K": 0.0016437212913997723,
+            "max_K": 0.0026040182074780205,
+            "reference_span_K": 22.28897379161807,
+            "relative_max": 0.00011682988332362257,
+            "samples": 1681,
+            "sampling": "fixed_physical_points_not_mesh_nodes",
+            "limit_relative_max": 0.02
+          },
+          "failed_checks": [],
+          "contract_sha256": "6b7a2f1ae6caf7cceba4b1176d2b5c6fdb697b7f8d2ff0b4b5ce1a9dfb1eef79"
+        },
+        {
+          "case": "case119",
+          "flow": "done",
+          "common_acceptance": "PASS",
+          "numerical": "PASS",
+          "quality": "PASS",
+          "final_field_metrics": {
+            "rms_K": 0.033343184075648055,
+            "max_K": 0.08279834717992429,
+            "reference_span_K": 61.842354692352586,
+            "relative_max": 0.0013388614905079465,
+            "samples": 774,
+            "sampling": "fixed_physical_points_not_mesh_nodes",
+            "limit_relative_max": 0.02
+          },
+          "failed_checks": [],
+          "contract_sha256": "05f135161f69035ce404b88ccc5c472d2f1c1a381d542671ba9cd1f80fd03d25"
+        }
+      ]
+    },
+    {
+      "arm": "fixed_no_repair",
+      "source_batch": "workspace/case_suites/20261102T063415Z_f675fb02",
+      "new_report": "workspace/case_suites/20261102T063415Z_f675fb02/reports/common_v1_20261102T073840Z_c4075836",
+      "counts": {
+        "planned_runs": 3,
+        "not_run": 0,
+        "flow_done": 3,
+        "reference_pass": 2,
+        "zz_satisfied": 0,
+        "external_pass": 2,
+        "external_not_run": 0,
+        "common_acceptance_pass": 2,
+        "jobs_error": 0,
+        "jobs_timeout": 0,
+        "jobs_interrupted": 0
+      },
+      "rows": [
+        {
+          "case": "case113",
+          "flow": "done",
+          "common_acceptance": "FAIL",
+          "numerical": "FAIL",
+          "quality": "FAIL",
+          "final_field_metrics": {
+            "rms_K": 0.11235354689926541,
+            "max_K": 3.8383603833967186,
+            "reference_span_K": 97.38905574645632,
+            "relative_max": 0.03941264605121078,
+            "samples": 1681,
+            "sampling": "fixed_physical_points_not_mesh_nodes",
+            "limit_relative_max": 0.02
+          },
+          "failed_checks": [
+            {
+              "name": "field.final",
+              "status": "fail",
+              "actual": {
+                "rms_K": 0.11235354689926541,
+                "max_K": 3.8383603833967186,
+                "reference_span_K": 97.38905574645632,
+                "relative_max": 0.03941264605121078,
+                "samples": 1681,
+                "sampling": "fixed_physical_points_not_mesh_nodes",
+                "limit_relative_max": 0.02
+              },
+              "message": ""
+            }
+          ],
+          "contract_sha256": "dc53b3d17c77e68e9171781eacb3109a5b498268d8253d800654c61ef7b24778"
+        },
+        {
+          "case": "case116",
+          "flow": "done",
+          "common_acceptance": "PASS",
+          "numerical": "PASS",
+          "quality": "PASS",
+          "final_field_metrics": {
+            "rms_K": 0.0016437212913997723,
+            "max_K": 0.0026040182074780205,
+            "reference_span_K": 22.28897379161807,
+            "relative_max": 0.00011682988332362257,
+            "samples": 1681,
+            "sampling": "fixed_physical_points_not_mesh_nodes",
+            "limit_relative_max": 0.02
+          },
+          "failed_checks": [],
+          "contract_sha256": "6b7a2f1ae6caf7cceba4b1176d2b5c6fdb697b7f8d2ff0b4b5ce1a9dfb1eef79"
+        },
+        {
+          "case": "case119",
+          "flow": "done",
+          "common_acceptance": "PASS",
+          "numerical": "PASS",
+          "quality": "PASS",
+          "final_field_metrics": {
+            "rms_K": 0.033343184075648055,
+            "max_K": 0.08279834717992429,
+            "reference_span_K": 61.842354692352586,
+            "relative_max": 0.0013388614905079465,
+            "samples": 774,
+            "sampling": "fixed_physical_points_not_mesh_nodes",
+            "limit_relative_max": 0.02
+          },
+          "failed_checks": [],
+          "contract_sha256": "05f135161f69035ce404b88ccc5c472d2f1c1a381d542671ba9cd1f80fd03d25"
+        }
+      ]
+    },
+    {
+      "arm": "real_nl",
+      "source_batch": "workspace/case_suites/20261102T063621Z_9c1d22bb",
+      "new_report": "workspace/case_suites/20261102T063621Z_9c1d22bb/reports/common_v1_20261102T073842Z_7e4435cf",
+      "counts": {
+        "planned_runs": 3,
+        "not_run": 0,
+        "flow_done": 3,
+        "reference_pass": 2,
+        "zz_satisfied": 0,
+        "external_pass": 1,
+        "external_not_run": 0,
+        "common_acceptance_pass": 1,
+        "jobs_error": 0,
+        "jobs_timeout": 0,
+        "jobs_interrupted": 0
+      },
+      "rows": [
+        {
+          "case": "case113",
+          "flow": "done",
+          "common_acceptance": "FAIL",
+          "numerical": "FAIL",
+          "quality": "FAIL",
+          "final_field_metrics": {
+            "rms_K": 0.7509838962416163,
+            "max_K": 15.188059544648652,
+            "reference_span_K": 97.38905574645632,
+            "relative_max": 0.1559524263608162,
+            "samples": 1681,
+            "sampling": "fixed_physical_points_not_mesh_nodes",
+            "limit_relative_max": 0.02
+          },
+          "failed_checks": [
+            {
+              "name": "field.final",
+              "status": "fail",
+              "actual": {
+                "rms_K": 0.7509838962416163,
+                "max_K": 15.188059544648652,
+                "reference_span_K": 97.38905574645632,
+                "relative_max": 0.1559524263608162,
+                "samples": 1681,
+                "sampling": "fixed_physical_points_not_mesh_nodes",
+                "limit_relative_max": 0.02
+              },
+              "message": ""
+            }
+          ],
+          "contract_sha256": "dc53b3d17c77e68e9171781eacb3109a5b498268d8253d800654c61ef7b24778"
+        },
+        {
+          "case": "case116",
+          "flow": "done",
+          "common_acceptance": "FAIL",
+          "numerical": "FAIL",
+          "quality": "FAIL",
+          "final_field_metrics": {
+            "rms_K": 0.14584887352206463,
+            "max_K": 0.20753793563171286,
+            "reference_span_K": 22.28897379161807,
+            "relative_max": 0.009311237815253701,
+            "samples": 1681,
+            "sampling": "fixed_physical_points_not_mesh_nodes",
+            "limit_relative_max": 0.02
+          },
+          "failed_checks": [
+            {
+              "name": "field.time_1s",
+              "status": "fail",
+              "actual": {
+                "rms_K": 1.687612403027602,
+                "max_K": 5.028982476350308,
+                "reference_span_K": 69.04575368612755,
+                "relative_max": 0.07283550700614214,
+                "samples": 1681,
+                "sampling": "fixed_physical_points_not_mesh_nodes",
+                "limit_K": 0.5
+              },
+              "message": ""
+            },
+            {
+              "name": "field.time_4s",
+              "status": "fail",
+              "actual": {
+                "rms_K": 0.6532789123389043,
+                "max_K": 1.3240312005601709,
+                "reference_span_K": 74.43741314935988,
+                "relative_max": 0.017787173741563005,
+                "samples": 1681,
+                "sampling": "fixed_physical_points_not_mesh_nodes",
+                "limit_K": 0.5
+              },
+              "message": ""
+            },
+            {
+              "name": "field.time_10s",
+              "status": "fail",
+              "actual": {
+                "rms_K": 0.32315773428310857,
+                "max_K": 0.5253311328414156,
+                "reference_span_K": 72.46525530271174,
+                "relative_max": 0.007249420852061182,
+                "samples": 1681,
+                "sampling": "fixed_physical_points_not_mesh_nodes",
+                "limit_K": 0.5
+              },
+              "message": ""
+            }
+          ],
+          "contract_sha256": "6b7a2f1ae6caf7cceba4b1176d2b5c6fdb697b7f8d2ff0b4b5ce1a9dfb1eef79"
+        },
+        {
+          "case": "case119",
+          "flow": "done",
+          "common_acceptance": "PASS",
+          "numerical": "PASS",
+          "quality": "PASS",
+          "final_field_metrics": {
+            "rms_K": 0.06866480732933153,
+            "max_K": 0.3916976581936922,
+            "reference_span_K": 61.842354692352586,
+            "relative_max": 0.006333808926621117,
+            "samples": 774,
+            "sampling": "fixed_physical_points_not_mesh_nodes",
+            "limit_relative_max": 0.02
+          },
+          "failed_checks": [],
+          "contract_sha256": "05f135161f69035ce404b88ccc5c472d2f1c1a381d542671ba9cd1f80fd03d25"
+        }
+      ]
+    }
+  ],
+  "validation": {
+    "agent_mfem_tests": {
+      "passed": 374,
+      "seconds": 99.302,
+      "log": "out/common_acceptance_full_tests.log"
+    },
+    "codex_comparison_tests": {
+      "passed": 25,
+      "log": "out/codex_common_acceptance_tests.log"
+    },
+    "layout_equivalence": "A real fixed-DSL solve was graded identically through repeat, Agent and Codex adapters; not three independent Agent runs.",
+    "negative_control": "Replacing the 1 s VTK frame with the correct final frame fails the intermediate oracle while final GF still passes.",
+    "dry_runs": [
+      "out/common_acceptance_agent_dry_run.log",
+      "out/common_acceptance_codex_dry_run.log"
+    ],
+    "final_targeted_tests": {
+      "passed": 23,
+      "log": "out/common_acceptance_final_targeted.log",
+      "scope": "common evaluator and suite collection, including parse failures without DSL"
+    },
+    "standalone_cli": {
+      "case": "case119",
+      "layout": "repeat",
+      "result": "PASS",
+      "log": "out/common_acceptance_cli_smoke.log"
+    }
+  }
+}

@@ -1,0 +1,86 @@
+{
+  "schema_version": 1,
+  "case_id": "case116",
+  "prompt_sha256": "c1cec98f609335050a839d180532e4ae0213ba99e4131c75ce3799e2b413df0d",
+  "expected_model": {
+    "problem_type": "transient",
+    "dimension": 2,
+    "origin": [
+      0.0,
+      0.0
+    ],
+    "size": [
+      0.02,
+      0.002
+    ],
+    "voids": [],
+    "material": {
+      "conductivity": 1.0,
+      "density": 1000.0,
+      "specific_heat": 1000.0
+    },
+    "source": {
+      "type": "constant",
+      "value": 0.0
+    },
+    "surface_sources": [],
+    "regions": [],
+    "initial_temperature": 100.0,
+    "boundary": {
+      "left": {
+        "type": "dirichlet",
+        "temperature": 20.0
+      },
+      "right": {
+        "type": "dirichlet",
+        "temperature": 20.0
+      },
+      "bottom": {
+        "type": "neumann",
+        "flux": 0.0
+      },
+      "top": {
+        "type": "neumann",
+        "flux": 0.0
+      }
+    },
+    "time": {
+      "t_end": 60.0
+    }
+  },
+  "reference_files_sha256": {
+    "case/case116/ref.mesh": "a3df827b9e5e7ce421c4912b1a0db326f6bda764b679f8d457688c05993ca64a",
+    "case/case116/ref.gf": "2edabcd53170ea8345a3c53e3610b248021b822436b156aa700281c8566598c4",
+    "case/case116/ref.meta": "db2bccd6ed84b847f95533c4daca28071b3150c95adf41723b56c2d9bafe22eb",
+    "scripts/verify_case116.py": "e39efec24533bfe5149120e114278804efa7d49b16bd65a5e3eb7dfab07014b3"
+  },
+  "final_time_s": 60.0,
+  "probe_per_axis": 41,
+  "final_max_relative_error": 0.02,
+  "required_output_times_s": [
+    0.0,
+    1.0,
+    4.0,
+    10.0,
+    20.0,
+    40.0,
+    60.0
+  ],
+  "sampled_times_s": [
+    1.0,
+    4.0,
+    10.0,
+    20.0,
+    40.0,
+    60.0
+  ],
+  "series_max_error_K": 0.5,
+  "threshold_status": "engineering_demo_not_calibrated",
+  "limitations": [
+    "Declared physical facts are checked; this does not prove the C++ implements those declarations.",
+    "Spatial samples do not prove identical geometry or a continuous-domain maximum error bound.",
+    "Thresholds are frozen project choices, not official benchmark tolerances.",
+    "VTK time checks sample the exported piecewise linear field; unsupported VTK cell types remain incomplete.",
+    "ZZ and internal repair/termination decisions are recorded separately and are not external accuracy evidence."
+  ]
+}

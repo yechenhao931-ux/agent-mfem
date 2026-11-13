@@ -19,6 +19,7 @@ workspace/
 out/
 **/agent_mfem.egg-info
 tools/probe_field
+tools/inspect_field
 solution/
 **/reference
 *.msh

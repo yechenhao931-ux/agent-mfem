@@ -1,0 +1,453 @@
+{
+  "schema_version": 1,
+  "date_local": "2026-11-12",
+  "recorded_at": "2026-11-12T01:25:04.188298+08:00",
+  "scope": "case1_development_integration_with_infrastructure_interference_not_formal_architecture_comparison",
+  "model": {
+    "service_alias": "ecnu-max",
+    "family": "DeepSeek V4",
+    "identity_source": "explicit user confirmation in this conversation"
+  },
+  "case_id": "case1",
+  "comparison_directory": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/comparison_two_arm/case1/20261111T170720Z_1900e827",
+  "batch_directory": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/batches/20261111T170720Z_ba8f63db",
+  "shared_prompt_sha256": "576523f04d45c898ed0dbaeec7af2ce1749c28651f3e53a1a9dac5058a3d34ca",
+  "contract_sha256": "69e1a279536210cb7f407a776cabb9238672525e893e072cf2a9a4926b7511b6",
+  "oracle_files_sha256": {
+    "scripts/case1_reference.py": "86d986fd1ce4dc8dc783b6e37c2d58edcdc307e3ea976f87dd0a48afd329a9d4",
+    "case/case1/reference.cpp": "4cb489a18b180477f8157e1a9b2e50d2916e9c7cb0d6ef99455be78055594102"
+  },
+  "per_arm_wall_seconds": 900,
+  "codex_baseline": "codex_mfem_mcp_v1",
+  "toolkit_version": "1.1.1",
+  "validation": {
+    "agent_tests": {
+      "passed": 407,
+      "seconds": 95.582,
+      "log": "/Users/ych/Desktop/GraduationProject/agent-mfem/out/case1_full_tests_20261112.log",
+      "log_sha256": "e0f3704d3fe4ae4e115c32c0cf7d708817294b89efe1b4866e8f7abc199aec2f"
+    },
+    "codex_tests": {
+      "passed": 75,
+      "seconds": 20.455,
+      "log": "/Users/ych/Desktop/GraduationProject/agent-mfem/out/case1_codex_full_tests_20261112.log",
+      "log_sha256": "33cc4c541abd8f36811cf8ca98a8329c30c06b66348ef1dec838d5cd379708b4"
+    }
+  },
+  "integrity": {
+    "prepared_source_changes": [],
+    "codex_prepared_input_changes": [],
+    "shared_prompt_bytes_identical": true
+  },
+  "results": {
+    "agent_snapshot_on": {
+      "status": "PASS",
+      "execution_status": "COMPLETED",
+      "execution": {
+        "returncode": 0,
+        "timed_out": false,
+        "process_seconds": 8.529767875006655,
+        "cleanup_seconds": 0.09329379198607057,
+        "elapsed_seconds": 8.623061666992726,
+        "cleanup_complete": true,
+        "cleanup": {
+          "complete": true,
+          "terminated_pids": [],
+          "killed_pids": [],
+          "surviving_pids": [],
+          "errors": [],
+          "scope": "fa193768719d473aa88e5198dcd3cf7f"
+        },
+        "interrupted": false,
+        "controller_error": null
+      },
+      "usage": {
+        "prompt_tokens": 18337,
+        "completion_tokens": 539,
+        "total_tokens": 18876,
+        "token_source": "api_usage",
+        "usage_reported_calls": 3,
+        "usage_missing_calls": 0,
+        "usage_complete": true,
+        "cached_input_tokens": 7424,
+        "total_source": "api_usage_total_tokens"
+      },
+      "numerical_acceptance": "PASS",
+      "field_metrics": {
+        "rms_K": 3.968974582807166e-09,
+        "max_K": 1.7348114056403574e-08,
+        "reference_span_K": 138.20345032718612,
+        "relative_max": 1.2552591136714197e-10,
+        "samples": 1681,
+        "sampling": "fixed_physical_points_not_mesh_nodes",
+        "reference_kind": "closed_form_temperature",
+        "limit_relative_max": 0.02
+      },
+      "checks": [
+        {
+          "name": "execution.completed",
+          "category": "execution",
+          "status": "pass",
+          "required": true,
+          "expected": null,
+          "actual": null,
+          "message": ""
+        },
+        {
+          "name": "input.prompt",
+          "category": "input",
+          "status": "pass",
+          "required": true,
+          "expected": "576523f04d45c898ed0dbaeec7af2ce1749c28651f3e53a1a9dac5058a3d34ca",
+          "actual": "576523f04d45c898ed0dbaeec7af2ce1749c28651f3e53a1a9dac5058a3d34ca",
+          "message": ""
+        },
+        {
+          "name": "physics.problem_type",
+          "category": "physics",
+          "status": "pass",
+          "required": true,
+          "expected": null,
+          "actual": "steady",
+          "message": ""
+        },
+        {
+          "name": "physics.dimension",
+          "category": "physics",
+          "status": "pass",
+          "required": true,
+          "expected": null,
+          "actual": 2,
+          "message": ""
+        },
+        {
+          "name": "physics.origin",
+          "category": "physics",
+          "status": "pass",
+          "required": true,
+          "expected": null,
+          "actual": [
+            0.0,
+            0.0
+          ],
+          "message": ""
+        },
+        {
+          "name": "physics.size",
+          "category": "physics",
+          "status": "pass",
+          "required": true,
+          "expected": null,
+          "actual": [
+            0.1,
+            0.1
+          ],
+          "message": ""
+        },
+        {
+          "name": "physics.voids",
+          "category": "physics",
+          "status": "pass",
+          "required": true,
+          "expected": null,
+          "actual": [],
+          "message": ""
+        },
+        {
+          "name": "physics.material",
+          "category": "physics",
+          "status": "pass",
+          "required": true,
+          "expected": null,
+          "actual": {
+            "conductivity": 50.0
+          },
+          "message": ""
+        },
+        {
+          "name": "physics.source",
+          "category": "physics",
+          "status": "pass",
+          "required": true,
+          "expected": null,
+          "actual": {
+            "type": "constant",
+            "value": 4000000.0
+          },
+          "message": ""
+        },
+        {
+          "name": "physics.surface_sources",
+          "category": "physics",
+          "status": "pass",
+          "required": true,
+          "expected": null,
+          "actual": [],
+          "message": ""
+        },
+        {
+          "name": "physics.regions",
+          "category": "physics",
+          "status": "pass",
+          "required": true,
+          "expected": null,
+          "actual": [],
+          "message": ""
+        },
+        {
+          "name": "physics.boundary",
+          "category": "physics",
+          "status": "pass",
+          "required": true,
+          "expected": null,
+          "actual": {
+            "left": {
+              "type": "dirichlet",
+              "temperature": 100.0
+            },
+            "right": {
+              "type": "dirichlet",
+              "temperature": 20.0
+            },
+            "bottom": {
+              "type": "neumann",
+              "flux": 0.0
+            },
+            "top": {
+              "type": "neumann",
+              "flux": 0.0
+            }
+          },
+          "message": ""
+        },
+        {
+          "name": "artifacts.units",
+          "category": "artifacts",
+          "status": "pass",
+          "required": true,
+          "expected": null,
+          "actual": {
+            "length_unit": "m",
+            "temperature_unit": "degC",
+            "problem_type": "steady"
+          },
+          "message": ""
+        },
+        {
+          "name": "artifacts.cpp",
+          "category": "artifacts",
+          "status": "pass",
+          "required": true,
+          "expected": null,
+          "actual": [
+            "probe.cpp"
+          ],
+          "message": ""
+        },
+        {
+          "name": "artifacts.native_field",
+          "category": "artifacts",
+          "status": "pass",
+          "required": true,
+          "expected": null,
+          "actual": {
+            "dimension": 2,
+            "elements": 1024,
+            "dofs": 4225,
+            "order_min": 2,
+            "order_max": 2,
+            "volume": 0.009999999999999856,
+            "origin": [
+              0,
+              0
+            ],
+            "size": [
+              0.1,
+              0.1
+            ]
+          },
+          "message": ""
+        },
+        {
+          "name": "geometry.actual_mesh",
+          "category": "geometry",
+          "status": "pass",
+          "required": true,
+          "expected": null,
+          "actual": {
+            "dimension": 2,
+            "elements": 1024,
+            "dofs": 4225,
+            "order_min": 2,
+            "order_max": 2,
+            "volume": 0.009999999999999856,
+            "origin": [
+              0,
+              0
+            ],
+            "size": [
+              0.1,
+              0.1
+            ]
+          },
+          "message": ""
+        },
+        {
+          "name": "field.final",
+          "category": "numerical",
+          "status": "pass",
+          "required": true,
+          "expected": null,
+          "actual": {
+            "rms_K": 3.968974582807166e-09,
+            "max_K": 1.7348114056403574e-08,
+            "reference_span_K": 138.20345032718612,
+            "relative_max": 1.2552591136714197e-10,
+            "samples": 1681,
+            "sampling": "fixed_physical_points_not_mesh_nodes",
+            "reference_kind": "closed_form_temperature",
+            "limit_relative_max": 0.02
+          },
+          "message": ""
+        },
+        {
+          "name": "output.series",
+          "category": "output",
+          "status": "pass",
+          "required": true,
+          "expected": null,
+          "actual": {
+            "times_s": [
+              0.0
+            ],
+            "required_times_s": []
+          },
+          "message": ""
+        },
+        {
+          "name": "output.final_matches_GF",
+          "category": "output",
+          "status": "pass",
+          "required": true,
+          "expected": null,
+          "actual": {
+            "rms_K": 0.017897001386431428,
+            "max_K": 0.0247013705719894,
+            "reference_span_K": 138.20345033560713,
+            "relative_max": 0.0001787319383995529,
+            "samples": 1681,
+            "sampling": "fixed_physical_points_not_mesh_nodes",
+            "limit_K": 2.7640690067121425
+          },
+          "message": ""
+        },
+        {
+          "name": "artifacts.stable",
+          "category": "artifacts",
+          "status": "pass",
+          "required": true,
+          "expected": null,
+          "actual": {
+            "files_checked": 6
+          },
+          "message": ""
+        }
+      ],
+      "common_acceptance": "pass",
+      "run_directory": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/comparison_two_arm/case1/20261111T170720Z_1900e827/agent_snapshot_on"
+    },
+    "codex": {
+      "status": "FAIL",
+      "execution_status": "TIMEOUT",
+      "execution": {
+        "returncode": 0,
+        "timed_out": true,
+        "process_seconds": 900.0335473330051,
+        "cleanup_seconds": 0.1988322090182919,
+        "elapsed_seconds": 900.2323795420234,
+        "cleanup_complete": true,
+        "cleanup": {
+          "complete": true,
+          "terminated_pids": [
+            94894,
+            94896,
+            94921,
+            94922,
+            94923,
+            94948
+          ],
+          "killed_pids": [],
+          "surviving_pids": [],
+          "errors": [],
+          "scope": "67c1408e6ae5404cb5ece3c42cdb68c8"
+        },
+        "interrupted": false,
+        "controller_error": null
+      },
+      "usage": {
+        "total_tokens": null,
+        "usage_complete": false
+      },
+      "numerical_acceptance": "INCOMPLETE",
+      "field_metrics": null,
+      "checks": [
+        {
+          "name": "submission.adapter",
+          "category": "artifacts",
+          "status": "fail",
+          "required": true,
+          "expected": null,
+          "actual": null,
+          "message": "[Errno 2] No such file or directory: '/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/case1/20261111T170720Z_36bc1471/work/output/metadata.json'"
+        }
+      ],
+      "common_acceptance": "fail",
+      "run_directory": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/case1/20261111T170720Z_36bc1471"
+    }
+  },
+  "codex_trace": {
+    "completed_terminal_request_items": 159,
+    "terminal_status_counts": {
+      "completed": 139,
+      "failed": 18,
+      "declined": 2
+    },
+    "turn_completed_events": 0,
+    "model_mcp_tool_items": 0,
+    "model_mcp_calls_log_present": false,
+    "native_tool_records": 3,
+    "warning": "Terminal/native requests are not LLM calls or independent repair counts."
+  },
+  "infrastructure_interference": {
+    "native_process_registration": "ps returned EPERM inside Codex workspace-write execution",
+    "automatic_approval": "doctor rejected after automatic review request returned ECNU 401: 获取第三方元数据失败",
+    "additional_interface_errors": [
+      "model-list schema mismatch",
+      "unsupported call: apply_patch"
+    ],
+    "controller_did_not_reexecute_or_relax_rejected_action": true
+  },
+  "post_run_codex_artifact_diagnostics": "/Users/ych/Desktop/GraduationProject/agent-mfem/docs/results/case1_codex_artifact_diagnostics_20261112.json",
+  "limitations": [
+    "One trial per arm; development task, not an independent held-out family.",
+    "Codex tools were configured but not fully usable; do not infer system superiority from this trial.",
+    "Timeout usage remains unknown; 900 seconds is a deadline, not a measured completion time.",
+    "Codex field diagnostics assume degC from source declarations because final metadata is absent; they do not change acceptance.",
+    "Current local workspaces are not strictly read-isolated."
+  ],
+  "record_files_sha256": {
+    "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/comparison_two_arm/case1/20261111T170720Z_1900e827/manifest.json": "fe564153779c5b0cbe63f94f2ed2f245c0804cb0d8e61c3ac1d8c3e4f9d8b2e0",
+    "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/comparison_two_arm/case1/20261111T170720Z_1900e827/results.json": "fa18bce1a2ce1823457ed062dffa03f2bf072c3b48b7e7d0d005c230269ca883",
+    "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/case1/20261111T170720Z_36bc1471/events.jsonl": "cc395d919fe71ba8b243f513e8dd80f110a3af49d3d8a87fa4b850ab9b0087ee",
+    "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/case1/20261111T170720Z_36bc1471/execution.json": "305b60f49a8965f8dede51ad245c2d1aebf599b6604ef1210b550f348eb53322",
+    "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/case1/20261111T170720Z_36bc1471/process_cleanup.json": "02e36bbbe0c96d72e3bec9202a4f71bfd45ed8cb52bb2bfc71e96f078f498097"
+  },
+  "agent_accuracy": {
+    "ordinary_repair_attempts": 0,
+    "accuracy_attempts": 1,
+    "initial_order": 1,
+    "initial_relative_indicator": 0.02954135627172807,
+    "final_order": 2,
+    "final_relative_indicator": 3.5888485627438427e-09
+  }
+}

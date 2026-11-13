@@ -49,10 +49,37 @@ def constrain_policy(policy: AccuracyPolicy, intent: str) -> AccuracyPolicy:
     text = intent.lower()
     order_named = bool(re.search(r"阶|\border\b|\bp\s*=|\bp\d+\b|finite.element", text))
     mesh_named = bool(re.search(r"网格|加密|\bmesh\b|refin", text))
-    p_permission = bool(re.search(r"(?:允许|可以|可)[^。；;\n]{0,12}升阶|allow[^.;\n]{0,20}order increase", text))
-    h_permission = bool(re.search(r"(?:允许|可以|可)[^。；;\n]{0,12}加密|allow[^.;\n]{0,20}refin", text))
-    p_denied = bool(re.search(r"(?:不|禁止|不得)[^。；;\n]{0,12}升阶|(?:no|not|never)[^.;\n]{0,20}order increase", text))
-    h_denied = bool(re.search(r"(?:不|禁止|不得)[^。；;\n]{0,12}加密|(?:no|not|never)[^.;\n]{0,20}refin", text))
+    # Scope a directive up to the next directive/sentence, so "保持物理条件不变"
+    # is not an action prohibition and long conditional permissions still work.
+    directives = re.compile(
+        r"不(?:允许|可以|可|能|得|应)|禁止|不得|不要|无[需须]|不(?:再|额外)|"
+        r"不(?=(?:做|进行|均匀|网格|有限元)*(?:加密|升阶))|允许|可以|可|"
+        r"\b(?:do\s+not\s+allow|not\s+allow|never\s+allow|no|not|never|allow(?:ed)?)\b"
+    )
+    actions = (r"升阶|\border increase\b", r"加密|\brefin\w*")
+    permitted, denied = [False, False], [False, False]
+    for sentence in re.split(r"[。；;\n]|(?<!\d)\.(?!\d)", text):
+        matches = list(directives.finditer(sentence))
+        for index, match in enumerate(matches):
+            end = matches[index + 1].start() if index + 1 < len(matches) else len(sentence)
+            segment = sentence[match.start():end]
+            target = permitted if match.group() in ("允许", "可以", "可", "allow", "allowed") else denied
+            for action, pattern in enumerate(actions):
+                target[action] |= bool(re.search(pattern, segment))
+        for index, pattern in enumerate(actions):
+            denied[index] |= bool(re.search("(?:" + pattern + r")(?:\s|和|与|及|、|加密|升阶|均|都|一律|也)*"
+                                            r"(?:不允许|不可以|不可|禁止|不得|不能)", sentence))
+    # Explicitly fixed fields remain locked even if a later permission conflicts.
+    fields = (r"(?:(?:有限元)?阶(?:数|次)|[一二三四五六七八1-8]阶(?:有限元)?)", r"网格")
+    field_list = r"(?:\s|初始|计算|有限元|网格|阶数|阶次|密度|分辨率|和|与|及|、|的)*"
+    for index, field in enumerate(fields):
+        for clause in re.split(r"[，,。；;\n]", text):
+            locked = (re.search(r"(?:固定|不得(?:改变|调整|修改)|不(?:改变|调整|修改))" + field_list + field, clause)
+                      or re.search(r"保持" + field_list + field + field_list + r"不变", clause)
+                      or re.search(field + field_list + r"(?:保持不变|固定|(?:不可|不得)(?:改变|调整|修改))", clause))
+            denied[index] |= bool(locked)
+    p_permission, h_permission = permitted
+    p_denied, h_denied = denied
     return policy.model_copy(update={
         "allow_order_increase": policy.allow_order_increase and not p_denied and (not order_named or p_permission),
         "allow_mesh_refinement": policy.allow_mesh_refinement and not h_denied and (not mesh_named or h_permission),

@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "case_id": "case1",
+  "prompt_sha256": "576523f04d45c898ed0dbaeec7af2ce1749c28651f3e53a1a9dac5058a3d34ca",
+  "expected_model": {
+    "problem_type": "steady",
+    "dimension": 2,
+    "origin": [
+      0.0,
+      0.0
+    ],
+    "size": [
+      0.1,
+      0.1
+    ],
+    "voids": [],
+    "material": {
+      "conductivity": 50.0
+    },
+    "source": {
+      "type": "constant",
+      "value": 4000000.0
+    },
+    "surface_sources": [],
+    "regions": [],
+    "boundary": {
+      "left": {
+        "type": "dirichlet",
+        "temperature": 100.0
+      },
+      "right": {
+        "type": "dirichlet",
+        "temperature": 20.0
+      },
+      "bottom": {
+        "type": "neumann",
+        "flux": 0.0
+      },
+      "top": {
+        "type": "neumann",
+        "flux": 0.0
+      }
+    }
+  },
+  "reference_files_sha256": {
+    "scripts/case1_reference.py": "86d986fd1ce4dc8dc783b6e37c2d58edcdc307e3ea976f87dd0a48afd329a9d4",
+    "case/case1/reference.cpp": "4cb489a18b180477f8157e1a9b2e50d2916e9c7cb0d6ef99455be78055594102"
+  },
+  "final_time_s": null,
+  "probe_per_axis": 41,
+  "final_max_relative_error": 0.02,
+  "required_output_times_s": [],
+  "sampled_times_s": [],
+  "series_max_error_K": null,
+  "threshold_status": "engineering_demo_not_calibrated",
+  "limitations": [
+    "Declared physical facts are checked; this does not prove the C++ implements those declarations.",
+    "The independent analytical oracle is T(x,y)=100+3200*x-40000*x*x in degC, using SI coordinates.",
+    "Spatial samples do not prove identical geometry or a continuous-domain maximum error bound.",
+    "Thresholds are frozen project choices, not official benchmark tolerances.",
+    "VTK checks sample the exported piecewise linear field; unsupported VTK cell types remain incomplete.",
+    "ZZ and internal repair/termination decisions are recorded separately and are not external accuracy evidence."
+  ]
+}

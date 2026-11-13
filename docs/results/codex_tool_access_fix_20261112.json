@@ -1,0 +1,465 @@
+{
+  "schema_version": 1,
+  "date_local": "2026-11-12",
+  "recorded_at": "2026-11-12T08:25:58.930456+00:00",
+  "scope": "Codex_ECNU_tool_access_repair_not_new_simulation_benchmark",
+  "mcp_baseline": "codex_mfem_mcp_v2",
+  "wrapper_version": 6,
+  "transport_adapter": "ecnu_namespace_flatten_v1",
+  "format_probe": [
+    {
+      "format": "flat",
+      "status_code": 200,
+      "seconds": 1.2551250830001663,
+      "output": [
+        {
+          "id": "msg_160c8fc6505345d08bbce93b412be531",
+          "type": "message",
+          "status": "completed",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "output_text",
+              "text": "",
+              "annotations": []
+            }
+          ],
+          "model": "ecnu-max"
+        },
+        {
+          "id": "fc_aff160cff6ba4124974175edb905a516",
+          "type": "function_call",
+          "status": "completed",
+          "call_id": "call_35b14bca2d764b66894062d2",
+          "name": "fixture_echo",
+          "arguments": "{\"message\": \"hello\"}"
+        }
+      ],
+      "usage": {
+        "input_tokens": 286,
+        "input_tokens_details": {
+          "cached_tokens": 0
+        },
+        "output_tokens": 40,
+        "output_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "total_tokens": 326
+      }
+    },
+    {
+      "format": "namespace",
+      "status_code": 500,
+      "seconds": 1.6214444999932311,
+      "output": null,
+      "usage": null,
+      "error": "{'detail': 'Internal Server Error'}"
+    }
+  ],
+  "real_probes": [
+    {
+      "directory": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/tool_access_checks/20261112T020918Z_88798745",
+      "status": "fail",
+      "usage": {
+        "prompt_tokens": 15962,
+        "completion_tokens": 75,
+        "total_tokens": 16037,
+        "cached_input_tokens": 7936,
+        "usage_complete": true,
+        "total_source": "codex_input_plus_output",
+        "turns": 1
+      },
+      "echo_calls": 0,
+      "native_attempts": 0,
+      "transport": null,
+      "report_sha256": "a0fcedf4da01891753f2490a1d57a4bd4a13c745eeea652a56c16040002a9a53"
+    },
+    {
+      "directory": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/tool_access_checks/20261112T022604Z_da2b2235",
+      "status": "fail",
+      "usage": {
+        "total_tokens": null,
+        "usage_complete": false
+      },
+      "echo_calls": 0,
+      "native_attempts": 0,
+      "transport": {
+        "adapter": "ecnu_namespace_flatten_v1",
+        "upstream": "https://chat.ecnu.edu.cn/open/api/v1",
+        "base_url": "http://127.0.0.1:53724",
+        "permissions_changed": false,
+        "approval_errors": "forwarded_without_retry",
+        "statistics": {
+          "requests": 0,
+          "upstream_requests": 0,
+          "authorization_failures": 0,
+          "path_failures": 0,
+          "codec_failures": 0,
+          "transport_failures": 0,
+          "handler_errors": 0,
+          "sse_events": 0,
+          "sse_transformed_events": 0,
+          "json_responses": 0,
+          "upstream_statuses": {},
+          "shutdown_complete": false
+        }
+      },
+      "report_sha256": "7182add55b88cceb05580746c8024a114c47d3ec5df59aede3c835e76c798adf"
+    },
+    {
+      "directory": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/tool_access_checks/20261112T022837Z_35f721e3",
+      "status": "pass",
+      "usage": {
+        "prompt_tokens": 129711,
+        "completion_tokens": 57,
+        "total_tokens": 129768,
+        "cached_input_tokens": 5120,
+        "usage_complete": true,
+        "total_source": "codex_input_plus_output",
+        "turns": 1
+      },
+      "echo_calls": 1,
+      "native_attempts": 0,
+      "transport": {
+        "adapter": "ecnu_namespace_flatten_v1",
+        "upstream": "https://chat.ecnu.edu.cn/open/api/v1",
+        "base_url": "http://127.0.0.1:53968",
+        "permissions_changed": false,
+        "approval_errors": "forwarded_without_retry",
+        "statistics": {
+          "requests": 4,
+          "upstream_requests": 4,
+          "authorization_failures": 0,
+          "path_failures": 0,
+          "codec_failures": 0,
+          "transport_failures": 0,
+          "handler_errors": 0,
+          "sse_events": 30,
+          "sse_transformed_events": 3,
+          "json_responses": 0,
+          "upstream_statuses": {
+            "200": 4
+          },
+          "shutdown_complete": true
+        }
+      },
+      "report_sha256": "f396821747a60e57365b2731583853c4c388bd70be5785f9a0a70b979d528acd"
+    }
+  ],
+  "source_files_sha256": {
+    "scripts/run_case.py": "039193f43c1c0aae5a38c0aeb91292a0c6f117a689e817a3969468323a07ab64",
+    "scripts/compare_cases.py": "ad78a798e9d62cd410fe557c5d7cc6c5be5242e0216b7cd2ddf763c12d63d3b6",
+    "scripts/compare_case1.py": "18302ffb117b4d1d223aa5a8f655a48f68fc61f02eb95bb655946889cf391590",
+    "scripts/tool_readiness.py": "ccafdc14c2080e9b7044c40c367798f074a2b4f11d25647bea8baa394233fbfe",
+    "scripts/codex_transport.py": "05c6a02210ab254134aee03bcb0f8b6e1b2d856cbb2e62eee59a40b006b60616",
+    "scripts/ecnu_tool_codec.py": "690bff1d775e4443f7d4a3357b8d9692ce5c460d96481627cdc59a4587870da8",
+    "scripts/ecnu_responses_proxy.py": "ef216582b0767dba7fcf819cfc6cea55e59b315ec97db3cb9417cd7cbb0cb87d",
+    "scripts/probe_ecnu_mcp.py": "ecaee2ce0a01a4328e1ba97377dbeb643e3d5cd0ed0a4f2a80dca0526bc4b2bc",
+    "toolkit/mfem_tools/MCP_SKILL.md": "f7a850b2fde07756a3c87133b18de0aec9f38b61cd4b88699a2b06e9e35a9e4e",
+    "toolkit/mfem_tools/WORKFLOW.md": "da2f14c7758b46b769c5b45892aa377ff65241abd05e2044770af5770bb793b1",
+    "tests/test_auto_review_route.py": "818ee12916efa8052446b4e73ecc51c4cd2a7872b72b4a8025d248f862a0f091",
+    "tests/fixtures/mcp_review_route_server.py": "cd103972bb2f0ac56838b4cb67d5069cbd735650b2363330485368e60abbe716",
+    "tests/test_ecnu_responses_proxy.py": "1e0be79d8a1de3c1837b39679e0cf2264d9839bb181839289b4fc3837db5a779"
+  },
+  "permissions": {
+    "sandbox": "workspace-write",
+    "approval_policy": "on-request",
+    "approvals_reviewer": "auto_review",
+    "personal_configuration_modified": false,
+    "identity_checks_removed": false,
+    "rejected_doctor_retried": false,
+    "real_upstream_credentials_found_in_probe_files": false
+  },
+  "native_verification": {
+    "directory": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/tool_access_checks/20261112T025736Z_20b6888f",
+    "status": "blocked_by_approval_401",
+    "diagnosis": {
+      "scope": "read_only_classification_of_completed_native_probe",
+      "status": "blocked",
+      "approval_service_health": "unavailable",
+      "issue": {
+        "code": "approval_review_unavailable",
+        "evidence": "events.jsonl",
+        "http_status": 401,
+        "message": "Automatic approval review failed before MCP execution."
+      },
+      "user_authorized_scope": "One environment check plus temporary C++ compile/run; no simulation",
+      "model_MCP_attempts": 1,
+      "MCP_server_executed_calls": 0,
+      "native_process_records": 0,
+      "compiled_program": false,
+      "simulation_run": false,
+      "source_sha256_verified": "4da0d7681077d2ce25723d5f852eca6c451031bc71495343c316629df879238f",
+      "cleanup_complete": true,
+      "proxy_shutdown_complete": true,
+      "credential_found_in_artifacts": false,
+      "original_report_unchanged": true,
+      "original_report_sha256": "3a40ab1ad393750236138429fb4c7e1b64df24e82a9f8af23a382d9d13aeb493"
+    },
+    "usage": {
+      "total_tokens": null,
+      "usage_complete": false
+    }
+  },
+  "approval_service_401_health": "unavailable; observed before MCP server execution",
+  "simulation_runs_this_task": 0,
+  "historical_case1_records_rewritten": false,
+  "notes": [
+    "Positive remote echo preceded unrelated-app catalog reduction; reduced catalog verified locally.",
+    "CLI process registration remains strict; macOS restricted CLI mode fails before model calls.",
+    "Successful text echo proves RPC compatibility, not native tools or remote approval-service recovery."
+  ],
+  "tests": {
+    "passed": 118,
+    "seconds": 88.31,
+    "log": "/Users/ych/Desktop/GraduationProject/agent-mfem/out/codex_tool_access_tests_20261112.log",
+    "sha256": "a6916b522f583392fc50660b5eb245690b99f44394e3aa75b6c79ae60e007ad6"
+  },
+  "latest_offline_preparation": {
+    "directory": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/comparison_two_arm/case1/20261112T082204Z_81b88c0a",
+    "wrapper_version": 7,
+    "baseline": "codex_mfem_mcp_v3",
+    "model_requests": 0,
+    "tool_calls": 0,
+    "status": "catalog_ready"
+  },
+  "approval_model_diagnosis": {
+    "scope": "offline_client_route_and_independent_text_only_provider_availability_not_native_retry",
+    "codex_version": "0.152.1",
+    "default_route": {
+      "primary_model": "ecnu-max",
+      "review_model": "codex-auto-review",
+      "same_provider": true,
+      "evidence": "local Codex with loopback-only synthetic 401 reviewer"
+    },
+    "provider_availability": {
+      "recorded_at_utc": "2026-11-12T07:47:25.446904+00:00",
+      "scope": "model_availability_only_no_tools_or_approval_decision",
+      "tool_calls": 0,
+      "native_operations": 0,
+      "records": [
+        {
+          "operation": "list_models",
+          "status_code": 200,
+          "model_ids": [
+            "ecnu-max",
+            "ecnu-plus",
+            "ecnu-embedding-small",
+            "ecnu-embedding-vl",
+            "ecnu-rerank",
+            "ecnu-rerank-vl",
+            "ecnu-decision",
+            "ecnu-image",
+            "ecnu-music",
+            "ecnu-tts"
+          ]
+        },
+        {
+          "operation": "text_only_model_availability",
+          "model": "ecnu-max",
+          "status_code": 200,
+          "seconds": 2.9559594999882393,
+          "usage": {
+            "input_tokens": 12,
+            "input_tokens_details": {
+              "cached_tokens": 0
+            },
+            "output_tokens": 1,
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "total_tokens": 13
+          }
+        },
+        {
+          "operation": "text_only_model_availability",
+          "model": "codex-auto-review",
+          "status_code": 401,
+          "seconds": 0.6263823340123054,
+          "usage": null,
+          "error": {
+            "detail": "Error code: 401 - {'detail': '获取第三方元数据失败'}"
+          }
+        }
+      ]
+    },
+    "provider_availability_report": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/tool_access_checks/reviewer_model_availability_20261112.json",
+    "provider_availability_report_sha256": "07b80a217e8b0069d63eda6866db2d20ddad745268bd4d37cf5d5e8ab6019965",
+    "catalog_override_local_experiment": {
+      "scope": "offline_catalog_override_route_only",
+      "requested_override": "fixture-reviewer",
+      "request_models": [
+        "ecnu-max",
+        "fixture-reviewer",
+        "fixture-reviewer",
+        "fixture-reviewer",
+        "fixture-reviewer",
+        "fixture-reviewer",
+        "fixture-reviewer",
+        "ecnu-max",
+        "ecnu-max",
+        "ecnu-max",
+        "ecnu-max",
+        "ecnu-max",
+        "ecnu-max",
+        "ecnu-max",
+        "ecnu-max",
+        "ecnu-max",
+        "ecnu-max",
+        "ecnu-max",
+        "ecnu-max",
+        "ecnu-max",
+        "ecnu-max",
+        "ecnu-max",
+        "ecnu-max",
+        "ecnu-max",
+        "ecnu-max"
+      ],
+      "override_observed": true,
+      "review_result": "synthetic_401",
+      "gated_action_executed": false,
+      "remote_requests": 0,
+      "production_configuration_modified": false
+    },
+    "catalog_override_report": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/tool_access_checks/reviewer_catalog_override_20261112.json",
+    "catalog_override_report_sha256": "63be9bc85f7ce06f51974c0f204a0b3ec7fec3c7dfa5f443b0af1f4cace53ab9",
+    "production_reviewer_changed": false,
+    "approval_configuration_choice": "superseded: user explicitly chose no approvals and full access; no reviewer-model override applied",
+    "proposed_change": {
+      "scope": "single experiment run only",
+      "primary_model": "ecnu-max",
+      "review_model": "ecnu-max",
+      "approval_policy": "on-request",
+      "approvals_reviewer": "auto_review",
+      "sandbox": "workspace-write",
+      "user_profile_modified": false,
+      "native_test": "one newly authorized environment check plus text-only temporary C++ compile/run; no thermal simulation"
+    },
+    "limits": [
+      "Historical native probe did not capture request model names; diagnosis uses same-client local route reproduction and independent provider availability.",
+      "Catalog override was tested only against a failing loopback reviewer, not a real ECNU safety review.",
+      "No claim of equivalent safety-review ability for ecnu-max."
+    ],
+    "native_action_retried_this_continuation": false,
+    "historical_probe_records_rewritten": false,
+    "current_regression_route_records": [
+      {
+        "catalog_override": "fixture-reviewer",
+        "gated_action_executed": false,
+        "main_model": "ecnu-max",
+        "non_primary_models": [
+          "fixture-reviewer"
+        ],
+        "provider": "loopback fixture",
+        "remote_requests": 0,
+        "reviewer_result": "synthetic_401",
+        "request_model_counts": {
+          "ecnu-max": 19,
+          "fixture-reviewer": 6
+        }
+      },
+      {
+        "catalog_override": null,
+        "gated_action_executed": false,
+        "main_model": "ecnu-max",
+        "non_primary_models": [
+          "codex-auto-review"
+        ],
+        "provider": "loopback fixture",
+        "remote_requests": 0,
+        "reviewer_result": "synthetic_401",
+        "request_model_counts": {
+          "ecnu-max": 19,
+          "codex-auto-review": 6
+        }
+      }
+    ]
+  },
+  "current_mcp_baseline": "codex_mfem_mcp_v3",
+  "current_wrapper_version": 7,
+  "original_permissions_scope": "historical restricted verification; current settings are recorded separately",
+  "current_permission_configuration": {
+    "changed_at_utc": "2026-11-12T08:21:14.362166+00:00",
+    "profile": "/Users/ych/.codex/ecnu.config.toml",
+    "backup": "/Users/ych/.codex/ecnu.config.toml.before_full_access_20261112T082114Z",
+    "before": {
+      "approvals_reviewer": "auto_review",
+      "approval_policy": null,
+      "sandbox_mode": null
+    },
+    "after": {
+      "approvals_reviewer": "user",
+      "approval_policy": "never",
+      "sandbox_mode": "danger-full-access"
+    },
+    "other_profile_fields_unchanged": true,
+    "profile_sha256": "4872f995fce083f1024129a57dfe3e0df9679bdd26c4d65609c615e408b3a6ec",
+    "source": "User explicitly requested disabling automatic approval and raising permissions.",
+    "report_sha256": "9a7b6d1bbdbc3520642958d53a655b5402dfb4df26c5cb38c04eef61013e21cb"
+  },
+  "latest_permissions": {
+    "sandbox_mode": "danger-full-access",
+    "approval_policy": "never",
+    "approvals_reviewer": "user",
+    "mcp_tools_approval_mode": "approve",
+    "user_authorized": true,
+    "source": "User explicitly requested closing automatic approval and raising permissions."
+  },
+  "latest_tests": {
+    "passed": 118,
+    "seconds": 95.85,
+    "log": "/Users/ych/Desktop/GraduationProject/agent-mfem/out/ecnu_full_access_tests_20261112.log",
+    "sha256": "4394a79009e2064bd1f4abc40746511ae7095ab76f4ab94dc0fe9238a30c5aea"
+  },
+  "source_files_sha256_scope": "current implementation after user-authorized permission change; historical probe reports retain their original hashes",
+  "latest_resolution_status": "full_access_native_health_pass_no_auto_review_request",
+  "full_access_native_verification": {
+    "directory": "/Users/ych/Desktop/GraduationProject/codex-deepseek/workspace/tool_access_checks/20261112T082405Z_801e22a0",
+    "status": "pass",
+    "report_sha256": "7278cba78e398809a77b0ffa05db9eec2d8e707d182555ba1a8c322423e3de50",
+    "execution": {
+      "returncode": 0,
+      "timed_out": false,
+      "process_seconds": 22.857315458008088,
+      "cleanup_seconds": 0.10197154199704528,
+      "elapsed_seconds": 22.959287000005133,
+      "cleanup_complete": true,
+      "cleanup": {
+        "complete": true,
+        "terminated_pids": [],
+        "killed_pids": [],
+        "surviving_pids": [],
+        "errors": [],
+        "scope": "a510dc899b114735a4d3309454cb7bac"
+      },
+      "interrupted": false,
+      "tool_issue": null,
+      "controller_error": null
+    },
+    "model_http_statuses": {
+      "ecnu-max": {
+        "200": 4
+      }
+    },
+    "proxy_shutdown_complete": true,
+    "successful_tools": [
+      "check_environment",
+      "compile_cpp",
+      "run_solver"
+    ],
+    "native_process_records": 4,
+    "shell_command_items": 0,
+    "usage": {
+      "prompt_tokens": 41222,
+      "completion_tokens": 155,
+      "total_tokens": 41377,
+      "cached_input_tokens": 23552,
+      "usage_complete": true,
+      "total_source": "codex_input_plus_output",
+      "turns": 1
+    },
+    "simulation_run": false,
+    "real_upstream_credential_found_in_artifacts": false,
+    "source_sha256": "4da0d7681077d2ce25723d5f852eca6c451031bc71495343c316629df879238f"
+  }
+}

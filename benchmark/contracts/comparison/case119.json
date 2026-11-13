@@ -1,0 +1,127 @@
+{
+  "schema_version": 1,
+  "case_id": "case119",
+  "prompt_sha256": "11f8a36ae4079a1d8dd35b715b2b9bbbdfc4a9fd19f654a356889070f1c150e1",
+  "expected_model": {
+    "problem_type": "transient",
+    "dimension": 3,
+    "origin": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "size": [
+      0.1,
+      0.01,
+      0.01
+    ],
+    "voids": [],
+    "material": {
+      "conductivity": 35.0,
+      "density": 7200.0,
+      "specific_heat": 440.5
+    },
+    "source": {
+      "type": "constant",
+      "value": 0.0
+    },
+    "surface_sources": [],
+    "regions": [],
+    "initial_temperature": 0.0,
+    "boundary": {
+      "left": {
+        "type": "dirichlet",
+        "temperature": 0.0
+      },
+      "right": {
+        "type": "dirichlet",
+        "temperature": {
+          "type": "expression",
+          "expression": "100*sin(pi*t/40)"
+        }
+      },
+      "front": {
+        "type": "neumann",
+        "flux": 0.0
+      },
+      "back": {
+        "type": "neumann",
+        "flux": 0.0
+      },
+      "bottom": {
+        "type": "neumann",
+        "flux": 0.0
+      },
+      "top": {
+        "type": "neumann",
+        "flux": 0.0
+      }
+    },
+    "time": {
+      "t_end": 32.0,
+      "dt": 0.1,
+      "scheme": "backward_euler"
+    },
+    "output_interval_s": 1.0
+  },
+  "reference_files_sha256": {
+    "case/case119/ref.mesh": "ef3176910998984973568c3675d4c7896941bd037b8a74c317a7ba98f9837ba7",
+    "case/case119/ref.gf": "7a3c5bb0b06b365d339cc37a5f9c404f3a733ca7c9f9e789b8aad0fc445ecbd3",
+    "case/case119/ref.meta": "22c8d829df391f69f9a20733906b45cf23ebb60acf7630b0e892ad4973fc1989",
+    "case/case119/reference.json": "0b27bc0d55528f50b062a5547ec9f5d302d79b1c6429b783ee7b06b79b366039",
+    "scripts/case119_reference.py": "bd2050b2820d550e27f71f5154d0d5b7aa18ecca6751884920ce8da76a4ffb7a"
+  },
+  "final_time_s": 32.0,
+  "probe_per_axis": 41,
+  "final_max_relative_error": 0.02,
+  "required_output_times_s": [
+    0.0,
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0,
+    6.0,
+    7.0,
+    8.0,
+    9.0,
+    10.0,
+    11.0,
+    12.0,
+    13.0,
+    14.0,
+    15.0,
+    16.0,
+    17.0,
+    18.0,
+    19.0,
+    20.0,
+    21.0,
+    22.0,
+    23.0,
+    24.0,
+    25.0,
+    26.0,
+    27.0,
+    28.0,
+    29.0,
+    30.0,
+    31.0,
+    32.0
+  ],
+  "sampled_times_s": [
+    1.0,
+    8.0,
+    20.0,
+    32.0
+  ],
+  "series_max_error_K": 2.0,
+  "threshold_status": "engineering_demo_not_calibrated",
+  "limitations": [
+    "Declared physical facts are checked; this does not prove the C++ implements those declarations.",
+    "Spatial samples do not prove identical geometry or a continuous-domain maximum error bound.",
+    "Thresholds are frozen project choices, not official benchmark tolerances.",
+    "VTK time checks sample the exported piecewise linear field; unsupported VTK cell types remain incomplete.",
+    "ZZ and internal repair/termination decisions are recorded separately and are not external accuracy evidence."
+  ]
+}

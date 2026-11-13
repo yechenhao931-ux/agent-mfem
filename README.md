@@ -382,6 +382,21 @@ docs/                # README 图片、精简结果与来源说明
 
 ## 后续工作
 
+多用例批量执行、固定DSL修复消融、快照消融和失败结果汇总，见
+[实验执行脚本](docs/CASE_SUITE_EXPERIMENTS.md)。默认只准备计划，不调用模型：
+
+```bash
+venv/bin/python scripts/run_case_suite.py case119 -k 1
+```
+
+Agent-MFEM 与 Codex 的 [共同验收 v1](docs/COMMON_ACCEPTANCE.md) 已覆盖 case1、113、116、119：
+共享物理声明、实际 mesh/GF、固定物理点参考误差及瞬态 VTK 过程检查。
+两边允许自行选择网格与阶次，ZZ 单列；未覆盖或缺少证据的检查不计为通过。
+
+[case1 首次共同验收联调](docs/CASE1_COMMON_COMPARISON_20261112.md) 已完成：
+Agent通过并由P1升至P2；Codex超时缺元数据，但已有原生场的额外诊断精度很好。
+Codex工具登记与审批接口受到执行环境限制，本轮保留为预实验，不作为公平主对照的正式成绩。
+
 - 接入任务级 Context 的存储、阶段视图与恢复机制，并评估约束保持、修复过程和用量变化。
 - 接入知识检索到具体 Flow 节点，记录检索证据的实际使用。
 - 扩充有独立判定依据的复杂用例、真实解析偏差与故障修复实验。

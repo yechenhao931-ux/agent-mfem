@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "name": "thermal-development",
+  "notes": "已有开发用例，不是留出测试集。增加表达变体时须保留相同family。参考文件缺失会在调用模型前停止。各阈值为工程配置，尚未做跨用例标定。",
+  "cases": [
+    {"case": "case1", "family": "poisson_plate", "probe": 41},
+    {"case": "case105", "family": "inclusion_total_power", "reference_tolerance": 0.0834,
+     "probe": 25, "initial_dsl": "examples/steady_heat_total_power_inclusions_3d.json"},
+    {"case": "case113", "family": "nafems_t4", "probe": 41,
+     "initial_dsl": "examples/steady_heat_nafems_t4_2d.json"},
+    {"case": "case116", "family": "slab_quench", "probe": 41,
+     "initial_dsl": "examples/transient_heat_slab_quench_2d.json"},
+    {"case": "case117", "family": "partial_face_heating", "reference_tolerance": 0.03,
+     "probe": 17, "initial_dsl": "examples/transient_heat_partial_face_3d.json"},
+    {"case": "case118", "family": "cuboid_convection", "probe": 17,
+     "initial_dsl": "examples/transient_heat_cuboid_convection_3d.json"},
+    {"case": "case119", "family": "nafems_t3", "probe": 17,
+     "initial_dsl": "examples/transient_heat_time_boundary_3d.json"}
+  ]
+}
