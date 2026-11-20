@@ -10,7 +10,7 @@ from unittest.mock import patch
 from pydantic import ValidationError
 
 from agent_mfem.accuracy import (AccuracyPolicy, allowed_candidates, assess,
-                                 validate_candidate)
+                                 select_fixed_candidate, validate_candidate)
 from agent_mfem.dsl import HeatDSL, render
 from agent_mfem.diagnose import diagnose
 from agent_mfem.flow.pipeline import run_repair_loop
@@ -57,7 +57,7 @@ class AccuracyModelTests(unittest.TestCase):
     def test_policy_validates_and_cannot_be_mutated(self):
         policy = AccuracyPolicy()
         for kwargs in ({"relative_target": 0}, {"relative_target": float("nan")},
-                       {"max_dofs": 0}, {"max_attempts": -1}, {"answer_key": "x"}):
+                       {"max_dofs": 0}, {"max_attempts": -1}, {"strategy": "unknown"}, {"answer_key": "x"}):
             with self.assertRaises(ValidationError):
                 AccuracyPolicy(**kwargs)
         with self.assertRaises(ValidationError):
@@ -88,6 +88,19 @@ class AccuracyModelTests(unittest.TestCase):
         self.assertEqual([c["path"] for c in allowed_candidates(before, 1089, AccuracyPolicy(max_order=1))],
                          ["domain.mesh.refine"])
 
+    def test_fixed_priorities_fallback_and_empty_candidates(self):
+        candidates = allowed_candidates(case1(), 1089, AccuracyPolicy())
+        before = copy.deepcopy(candidates)
+        for strategy, path in (("p_first", "numerics.fem.order"), ("h_first", "domain.mesh.refine")):
+            # Selection does not depend on the generator's list order.
+            self.assertEqual(select_fixed_candidate(candidates[::-1], strategy)["path"], path)
+            for only in candidates:
+                self.assertEqual(select_fixed_candidate([only], strategy), only)
+            self.assertIsNone(select_fixed_candidate([], strategy))
+        self.assertEqual(candidates, before)
+        with self.assertRaises(ValueError):
+            select_fixed_candidate(candidates, "llm")
+
     def test_renderer_is_opt_in_and_has_no_reference_solution(self):
         old = render(case1()).code
         code = render(case1(), estimate_error=True, max_dofs=2000).code
@@ -113,6 +126,77 @@ class AccuracyFlowTests(unittest.TestCase):
             state = asyncio.run(run_repair_loop(case1(), llm, temp, enable_sanity=False, **kwargs))
             saved = json.loads((Path(temp) / "accuracy_report.json").read_text())
             return state, saved, probe.call_args_list
+
+    def test_explicit_fixed_strategies_rerun_without_any_llm(self):
+        for strategy, path in (("p_first", "numerics.fem.order"), ("h_first", "domain.mesh.refine")):
+            with self.subTest(strategy=strategy):
+                state, saved, calls = self.run_flow([report(), report(.001)],
+                    repair_policy="deterministic_only", accuracy_policy=AccuracyPolicy(strategy=strategy))
+                self.assertEqual(state["status"], "done")
+                self.assertEqual(state["attempts"], 0)
+                self.assertEqual(state["accuracy_attempts"], 1)
+                self.assertEqual(state["dsl"].physics, case1().physics)
+                self.assertEqual(saved["strategy"], strategy)
+                self.assertEqual(saved["numerical_run_count"], 2)
+                self.assertEqual(saved["numerical_run_seconds"], sum(h["seconds"] for h in saved["numerical_history"]))
+                self.assertEqual(saved["history"][0]["proposal"]["changes"], [[path, 2 if strategy == "p_first" else 1]])
+                self.assertEqual(saved["numerical_history"][1]["changes"], saved["history"][0]["proposal"]["changes"])
+                self.assertEqual(len(calls), 2)
+
+    def test_explicit_llm_accuracy_is_independent_of_ordinary_repair_policy(self):
+        llm = ScriptedLLM([[('numerics.fem.order', 2)]])
+        state, _, _ = self.run_flow([report(), report(.001)], llm,
+            repair_policy="deterministic_only", accuracy_policy=AccuracyPolicy(strategy="llm"))
+        self.assertEqual(state["status"], "done")
+        self.assertEqual(len(llm.requests), 1)
+        # Omitting the new strategy preserves old rules-only callers.
+        llm = ScriptedLLM([])
+        state, _, calls = self.run_flow([report()], llm, repair_policy="deterministic_only")
+        self.assertEqual(state["halt_reason"], "accuracy_requires_llm_or_user")
+        self.assertEqual(llm.requests, [])
+        self.assertEqual(len(calls), 1)
+
+    def test_fixed_strategy_falls_back_and_respects_locks_and_budgets(self):
+        state, saved, _ = self.run_flow([report(), report(.001)],
+            accuracy_policy=AccuracyPolicy(strategy="p_first", max_order=1))
+        self.assertEqual(state["dsl"].numerics.fem.order, 1)
+        self.assertEqual(state["dsl"].domain.mesh.refine, 1)
+        self.assertEqual(saved["history"][0]["proposal"]["candidates"][0]["path"], "domain.mesh.refine")
+        for kwargs, reason in (
+            ({"allow_order_increase": False, "allow_mesh_refinement": False}, "accuracy_actions_locked_by_requirement"),
+            ({"max_dofs": 2000}, "accuracy_no_action_within_budget"),
+            ({"max_attempts": 0}, "accuracy_attempt_budget_exhausted"),
+        ):
+            state, _, calls = self.run_flow([report()], accuracy_policy=AccuracyPolicy(strategy="p_first", **kwargs))
+            self.assertEqual(state["halt_reason"], reason)
+            self.assertEqual(len(calls), 1)
+
+    def test_fixed_strategy_keeps_preferring_its_action_on_each_round(self):
+        state, saved, calls = self.run_flow([report(.1), report(.05), report(.01)],
+            accuracy_policy=AccuracyPolicy(strategy="p_first"))
+        self.assertEqual(state["status"], "done")
+        self.assertEqual(state["dsl"].numerics.fem.order, 3)
+        self.assertEqual(state["dsl"].domain.mesh.refine, 0)
+        self.assertEqual(len(calls), 3)
+        self.assertEqual([h["proposal"]["strategy"] for h in saved["history"][:-1]], ["p_first", "p_first"])
+
+    def test_fixed_patches_pass_the_same_validator_and_confirmation(self):
+        with patch("agent_mfem.flow.pipeline.accuracy_mod.validate_candidate", return_value=["rejected"]):
+            state, _, calls = self.run_flow([report()], accuracy_policy=AccuracyPolicy(strategy="p_first"))
+        self.assertEqual(state["halt_reason"], "accuracy_repair_failed: accuracy_candidate_rejected")
+        self.assertEqual(state["dsl"].normalized(), case1().normalized())
+        self.assertEqual(len(calls), 1)
+        state, _, calls = self.run_flow([report()], accuracy_policy=AccuracyPolicy(strategy="h_first"),
+                                       ask_confirm=lambda *_: False)
+        self.assertEqual(state["halt_reason"], "accuracy_user_rejected_patch")
+        self.assertEqual(len(calls), 1)
+
+    def test_fixed_strategy_report_mode_never_selects_an_action(self):
+        with patch("agent_mfem.flow.pipeline.accuracy_mod.select_fixed_candidate") as select:
+            state, _, calls = self.run_flow([report()], accuracy_policy=AccuracyPolicy(mode="report", strategy="h_first"))
+        select.assert_not_called()
+        self.assertEqual(state["status"], "done")
+        self.assertEqual(len(calls), 1)
 
     def test_llm_gets_evidence_and_patch_is_rerun_without_oracle(self):
         llm = ScriptedLLM([[('numerics.fem.order', 2)]])

@@ -169,6 +169,7 @@ def probe_dsl(
     dump_solution: bool = False,
     estimate_error: bool = False,
     max_dofs: int | None = None,
+    temporal_trace: bool = False,
 ) -> RunReport:
     """RENDER + MESH + COMPILE + RUN a DSL end to end — the flow's runner node.
 
@@ -180,7 +181,7 @@ def probe_dsl(
     workdir.mkdir(parents=True, exist_ok=True)
     cpp = workdir / f"{name}.cpp"
     rendered = render(dsl, dump_solution=dump_solution,
-                      estimate_error=estimate_error, max_dofs=max_dofs)
+                      estimate_error=estimate_error, max_dofs=max_dofs, temporal_trace=temporal_trace)
     cpp.write_text(rendered.code)
     if dsl.domain.mesh.backend == "gmsh":
         build_mesh(dsl, workdir)

@@ -67,7 +67,7 @@ class GeneralHeatModelTests(unittest.TestCase):
             self.assertEqual(assess(transient(), bad, AccuracyPolicy()).status, "unavailable", key)
 
     def test_case_constraints_freeze_order_and_grid_independently(self):
-        expected = {1: (True, True), 8: (False, True), 9: (False, False),
+        expected = {1: (True, True), 8: (False, True), 9: (False, True),
                     100: (False, False), 101: (False, False), 102: (True, True),
                     113: (True, True), 116: (True, True), 119: (True, True)}
         for case, flags in expected.items():

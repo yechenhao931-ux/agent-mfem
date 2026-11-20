@@ -20,6 +20,15 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 from scripts.summarize_case_suite import write_report
 from agent_mfem.process_control import bounded_process
+from agent_mfem.accuracy import AccuracyPolicy
+
+
+ACCURACY_ARMS = {
+    'accuracy_report': ('report', 'llm'),
+    'accuracy_p_first': ('adaptive', 'p_first'),
+    'accuracy_h_first': ('adaptive', 'h_first'),
+    'accuracy_llm': ('adaptive', 'llm'),
+}
 
 
 class Case(BaseModel):
@@ -112,23 +121,39 @@ def prepare(suite, args):
         for arm in arms:
             work = batch / 'jobs' / f'{len(jobs)+1:03d}_{case.case}_{arm}'
             work.mkdir(parents=True)
+            mode, strategy = ACCURACY_ARMS.get(arm, (args.accuracy_mode, args.accuracy_strategy))
             command = [sys.executable, str(ROOT / 'scripts/repeat_case.py'), str(folder),
                        '-k', str(args.repeats), '--tol', str(case.reference_tolerance),
                        '--probe', str(case.probe), '--temperature', str(args.temperature),
-                       '--accuracy-mode', args.accuracy_mode, '--timeout', str(args.solve_timeout),
+                       '--accuracy-mode', mode, '--timeout', str(args.solve_timeout),
                        '--run-timeout', str(args.run_timeout),
                        '--output-dir', str(work / 'result')]
+            for flag, value in (
+                ('--accuracy-target', args.accuracy_target),
+                ('--max-accuracy-attempts', args.max_accuracy_attempts),
+                ('--accuracy-max-order', args.accuracy_max_order),
+                ('--accuracy-max-dofs', args.accuracy_max_dofs),
+            ):
+                command += [flag, str(value)]
+            if strategy is not None:
+                command += ['--accuracy-strategy', strategy]
+            if args.accuracy_lock_order:
+                command.append('--accuracy-lock-order')
+            if args.accuracy_lock_mesh:
+                command.append('--accuracy-lock-mesh')
             if initial:
                 command += ['--initial-dsl', str(initial)]
             if args.no_sanity:
                 command.append('--no-sanity')
-            if arm == 'rules':
+            if arm == 'rules' or arm in ACCURACY_ARMS:
                 command += ['--repair-policy', 'deterministic_only']
             elif arm == 'no_repair':
                 command += ['--max-attempts', '0', '--max-sanity-attempts', '0']
             elif arm == 'snapshot_off':
                 command.append('--no-state-snapshot')
             jobs.append({'case': case.case, 'family': case.family, 'split': case.split, 'arm': arm,
+                         'accuracy_mode': mode, 'accuracy_strategy': strategy,
+                         'repair_policy': 'deterministic_only' if arm == 'rules' or arm in ACCURACY_ARMS else 'full',
                          'reference_tolerance': case.reference_tolerance, 'status': 'prepared',
                          'command': command, 'output_dir': str(work / 'result'), 'directory': str(work)})
     git = subprocess.run(['git', 'rev-parse', 'HEAD'], cwd=ROOT, capture_output=True, text=True)
@@ -136,13 +161,14 @@ def prepare(suite, args):
     protocol = {'schema_version': 1, 'suite': suite.model_dump(), 'entry': args.entry,
                 'repeats': args.repeats, 'temperature': args.temperature, 'jobs': jobs,
                 'accuracy_mode': args.accuracy_mode, 'job_wall_timeout_s': args.job_timeout,
+                'accuracy_policy': args.accuracy_policy.model_dump(),
                 'run_wall_timeout_s': args.run_timeout,
                 'python': sys.version, 'platform': platform.platform(),
                 'git_commit': git.stdout.strip(), 'git_dirty': bool(dirty.stdout.strip()),
                 'files_sha256': tracked, 'status': 'prepared',
                 'limitations': ['Model alias is recorded by each child; alias does not pin provider weights.',
                     'Sources/assets remain at original paths and are hash-checked before/after jobs; not a filesystem sandbox.',
-                    'Only ordinary Flow repair is ablated; proactive result_review is not enabled.',
+                    'Ordinary repair and accuracy decision arms are separate; proactive result_review is not enabled.',
                     'Case-specific external checkers differ in scope. GF error and ZZ do not prove NL compliance.']}
     save(batch / 'experiment.json', protocol)
     return batch, protocol
@@ -177,10 +203,18 @@ def main():
     parser.add_argument('--run', action='store_true', help='实际运行，会调用已配置模型')
     parser.add_argument('--dry-run', action='store_true', help='只准备计划；优先于--run')
     parser.add_argument('--entry', choices=('nl', 'dsl'), default='nl')
-    parser.add_argument('--arms', nargs='+', choices=('full', 'rules', 'no_repair', 'snapshot_off'), default=['full'])
+    parser.add_argument('--arms', nargs='+', choices=('full', 'rules', 'no_repair', 'snapshot_off', *ACCURACY_ARMS), default=['full'])
     parser.add_argument('-k', '--repeats', type=int, default=5)
     parser.add_argument('--temperature', type=float, default=1.)
     parser.add_argument('--accuracy-mode', choices=('report', 'adaptive'), default='report')
+    parser.add_argument('--accuracy-strategy', choices=('llm', 'p_first', 'h_first'),
+                        help='单一精度策略；专用accuracy_*实验组会分别固定模式与策略')
+    parser.add_argument('--accuracy-target', type=float, default=.02)
+    parser.add_argument('--max-accuracy-attempts', type=int, default=2)
+    parser.add_argument('--accuracy-max-order', type=int, default=4)
+    parser.add_argument('--accuracy-max-dofs', type=int, default=200000)
+    parser.add_argument('--accuracy-lock-order', action='store_true')
+    parser.add_argument('--accuracy-lock-mesh', action='store_true')
     parser.add_argument('--no-sanity', action='store_true', help='仅固定DSL隔离实验；对所有组一致关闭')
     parser.add_argument('--solve-timeout', type=float, default=120., help='单次求解进程限时（秒）')
     parser.add_argument('--run-timeout', type=float, default=900., help='每轮独立的完整流程墙钟预算（秒）')
@@ -197,12 +231,22 @@ def main():
             raise ValueError('超时须为有限正数，temperature须有限')
         if args.no_sanity and args.entry != 'dsl':
             raise ValueError('--no-sanity只用于固定DSL实验')
+        if set(args.arms) & ACCURACY_ARMS.keys():
+            if args.entry != 'dsl' or set(args.arms) - ACCURACY_ARMS.keys():
+                raise ValueError('精度决策实验只允许固定DSL入口及accuracy_*组；不要混入普通修复消融')
+            if args.accuracy_strategy is not None:
+                raise ValueError('accuracy_*组已固定各自策略，不接受--accuracy-strategy覆盖')
         if 'snapshot_off' in args.arms and (args.entry != 'nl' or set(args.arms) - {'full', 'snapshot_off'}):
             raise ValueError('快照消融只比较NL入口的full/snapshot_off')
         if len(set(args.arms) & {'full', 'rules', 'no_repair'}) > 1 and args.entry != 'dsl':
             raise ValueError('修复消融请使用--entry dsl，避免把解析差异混入修复效果')
         if 'no_repair' in args.arms and args.accuracy_mode != 'report':
             raise ValueError('no_repair需report模式，避免ZZ分支继续修复')
+        args.accuracy_policy = AccuracyPolicy(
+            mode=args.accuracy_mode, strategy=args.accuracy_strategy, relative_target=args.accuracy_target,
+            max_attempts=args.max_accuracy_attempts, max_order=args.accuracy_max_order,
+            max_dofs=args.accuracy_max_dofs, allow_order_increase=not args.accuracy_lock_order,
+            allow_mesh_refinement=not args.accuracy_lock_mesh)
         suite = Suite.model_validate_json(args.suite.read_text())
         if args.cases:
             if len(set(args.cases)) != len(args.cases) or set(args.cases) - {c.case for c in suite.cases}:

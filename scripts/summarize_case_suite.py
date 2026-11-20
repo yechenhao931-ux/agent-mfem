@@ -71,6 +71,8 @@ def collect(batch, *, external=True):
             run_folder = folder / f'run{index:02d}'
             row = {'case': job['case'], 'family': job['family'], 'split': job['split'],
                    'arm': job['arm'], 'entry': protocol['entry'], 'repeat': index,
+                   'accuracy_mode': job.get('accuracy_mode', protocol.get('accuracy_mode')),
+                   'accuracy_strategy': job.get('accuracy_strategy'),
                    'job_status': job['status'], 'directory': str(run_folder),
                    'reference_tolerance': job['reference_tolerance'], 'collection_error': error}
             if not isinstance(run, dict):
@@ -84,6 +86,12 @@ def collect(batch, *, external=True):
             score = run.get('score') or {}
             accuracy = run.get('accuracy') or {}
             row.update(flow=run.get('status'), halt_reason=run.get('halt_reason'),
+                       accuracy_mode=run.get('accuracy_mode', row['accuracy_mode']),
+                       accuracy_strategy=run.get('accuracy_strategy', row['accuracy_strategy']),
+                       numerical_run_seconds=run.get('numerical_run_seconds'),
+                       numerical_run_count=run.get('numerical_run_count'),
+                       final_ndofs=(run.get('solver_diag') or {}).get('ndofs'),
+                       accuracy_actions=run.get('accuracy_actions'),
                        reference_status=run.get('reference_status', 'N/A'),
                        rms_K=score.get('rms'), max_K=score.get('max'), relative_max=score.get('rel_max'),
                        reference_span_K=score.get('span'), zz_status=accuracy.get('status', 'NOT_RUN'),
@@ -135,6 +143,7 @@ def write_report(batch, target, *, external=True):
                'scope': 'common v1 acceptance for case1/113/116/119; other external scopes differ; NOT_RUN is not PASS'}
     (target / 'summary.json').write_text(json.dumps(payload, ensure_ascii=False, indent=2, allow_nan=False) + '\n')
     columns = ['case', 'family', 'split', 'arm', 'entry', 'repeat', 'job_status', 'flow',
+               'accuracy_mode', 'accuracy_strategy', 'numerical_run_seconds', 'numerical_run_count', 'final_ndofs',
                'reference_status', 'rms_K', 'max_K', 'relative_max', 'reference_span_K',
                'external_status', 'acceptance_status', 'acceptance_numerical', 'acceptance_quality',
                'zz_status', 'zz_relative', 'total_tokens', 'usage_complete',

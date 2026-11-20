@@ -126,7 +126,7 @@ class RepairResult:
     rounds: int = 0
 
 
-_SYSTEM_PROMPT = """你是 MFEM 稳态热仿真 DSL 的修复器。给定一次失败的诊断(证据 + 受疑字段白名单)
+_SYSTEM_PROMPT = """你是 MFEM 稳态与瞬态热仿真 DSL 的修复器。给定一次失败的诊断(证据 + 受疑字段白名单)
 和当前 DSL,提出**最小的定向修改**来修复问题。规则:
 - 只能改白名单里的字段;改其他字段会被代码拒绝。
 - 用 patch_dsl(changes=[{path, value}], rationale) 输出;path 用点号路径。
@@ -138,6 +138,7 @@ _SYSTEM_PROMPT = """你是 MFEM 稳态热仿真 DSL 的修复器。给定一次�
   · 超时 → 同上,必要时降低网格分辨率;
   · spatial_accuracy_insufficient → 只从证据 candidates 中选一个升阶/加密动作;
     ZZ 是无参考解的空间指标，不是真实 RMS。禁止改物理条件或放宽验收目标;
+  · temporal_accuracy_insufficient → 引用时间步复算的温差和目标，按诊断采用实测的 fine_dt_s。
   · 温度越界 / NaN → 检查诊断的物理前提与材料单位；有非零热流时不能把环境温度当温度上限。"""
 
 

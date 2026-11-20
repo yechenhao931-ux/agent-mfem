@@ -85,6 +85,29 @@ class CaseSuiteTests(unittest.TestCase):
             self.assertEqual(command[command.index('--run-timeout') + 1], '42.0')
         self.assertEqual(plan['repeats'], 3)
 
+    def test_accuracy_arms_share_DSL_and_budgets_but_select_distinct_policies(self):
+        _, directory, _ = self.main(['case1', '--entry', 'dsl', '--no-sanity',
+            '--arms', *batch.ACCURACY_ARMS, '--accuracy-target', '.03',
+            '--max-accuracy-attempts', '3', '--accuracy-max-order', '5', '--accuracy-max-dofs', '9000'])
+        plan = reporting.read_json(directory / 'experiment.json')
+        jobs = plan['jobs']
+        self.assertEqual(len(jobs), 4)
+        paths = {j['command'][j['command'].index('--initial-dsl') + 1] for j in jobs}
+        self.assertEqual(len(paths), 1)
+        for job in jobs:
+            command = job['command']
+            mode, strategy = batch.ACCURACY_ARMS[job['arm']]
+            self.assertEqual(command[command.index('--accuracy-mode') + 1], mode)
+            self.assertEqual(command[command.index('--accuracy-strategy') + 1], strategy)
+            self.assertEqual(command[command.index('--repair-policy') + 1], 'deterministic_only')
+            self.assertEqual(command[command.index('--max-accuracy-attempts') + 1], '3')
+            self.assertEqual(command[command.index('--accuracy-max-order') + 1], '5')
+            self.assertEqual(command[command.index('--accuracy-max-dofs') + 1], '9000')
+            self.assertIn('--no-sanity', command)
+            self.assertEqual(job['accuracy_mode'], mode)
+            self.assertEqual(job['accuracy_strategy'], strategy)
+        self.assertEqual(plan['accuracy_policy']['relative_target'], .03)
+
     def test_preflight_rejects_all_missing_inputs_before_starting(self):
         (self.root / 'case/case2/ref.mesh').unlink()
         with patch.object(batch, 'ROOT', self.root), patch.object(batch, 'execute') as worker, \
@@ -100,7 +123,11 @@ class CaseSuiteTests(unittest.TestCase):
         with patch.object(batch, 'ROOT', self.root), self.assertRaisesRegex(ValueError, '不能跨'):
             batch.validate(suite, argparse.Namespace(entry='nl'))
         for args in (['--arms', 'no_repair', 'full'], ['--entry', 'dsl', '--arms', 'snapshot_off'],
-                     ['--arms', 'no_repair', '--accuracy-mode', 'adaptive']):
+                     ['--arms', 'no_repair', '--accuracy-mode', 'adaptive'],
+                     ['--arms', 'accuracy_llm'],
+                     ['--entry', 'dsl', '--arms', 'accuracy_llm', 'rules'],
+                     ['--entry', 'dsl', '--arms', 'accuracy_llm', '--accuracy-strategy', 'p_first'],
+                     ['--accuracy-max-dofs', '0']):
             with self.subTest(args=args), patch.object(batch, 'ROOT', self.root), \
                  patch.object(sys, 'argv', ['run_case_suite.py', '--suite', str(self.suite), *args]), \
                  redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
@@ -190,7 +217,9 @@ class CaseSuiteTests(unittest.TestCase):
         output = self.root / 'experiment'
         args = ['repeat_case.py', str(self.root / 'case/case1'), '-k', '1', '--output-dir', str(output),
                 '--initial-dsl', str(self.root / 'initial.json'), '--repair-policy', 'deterministic_only',
-                '--max-attempts', '0', '--max-sanity-attempts', '0', '--no-sanity', '--no-state-snapshot']
+                '--max-attempts', '0', '--max-sanity-attempts', '0', '--no-sanity', '--no-state-snapshot',
+                '--accuracy-mode', 'adaptive', '--accuracy-strategy', 'h_first',
+                '--max-accuracy-attempts', '3', '--accuracy-max-dofs', '9999', '--accuracy-lock-order']
         with patch.object(repeat, 'ROOT', self.root), patch.object(sys, 'argv', args), \
              patch.object(repeat, '_load_env'), patch.object(repeat, 'is_built', return_value=True), \
              patch.object(repeat, '_one_bounded', return_value=row) as one, \
@@ -204,8 +233,13 @@ class CaseSuiteTests(unittest.TestCase):
             self.assertEqual(options['max_sanity_attempts'], 0)
             self.assertFalse(options['enable_sanity'])
             self.assertFalse(options['include_state_snapshot'])
+            self.assertEqual(options['accuracy_policy'].strategy, 'h_first')
+            self.assertEqual(options['accuracy_policy'].max_attempts, 3)
+            self.assertEqual(options['accuracy_policy'].max_dofs, 9999)
+            self.assertFalse(options['accuracy_policy'].allow_order_increase)
             metadata = reporting.read_json(output / 'experiment.json')
             self.assertEqual(metadata['entry'], 'fixed_dsl')
+            self.assertEqual(metadata['accuracy_policy']['strategy'], 'h_first')
             before = (output / 'summary.json').read_bytes()
             with self.assertRaises(FileExistsError):
                 asyncio.run(repeat.main())

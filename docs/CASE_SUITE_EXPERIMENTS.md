@@ -46,6 +46,8 @@ venv/bin/python scripts/run_case_suite.py case119 \
 `no_repair`把运行失败修复和SANITY修复预算均设为0，但仍保留检查；默认ZZ为report，不进行精度修复。
 `--no-sanity`则彻底绕过前置检查，且只能用于固定DSL实验。它是隔离实验，不代表完整用户流程。
 NL入口中的解析、Schema归一化和默认补齐仍存在，不能把`no_repair`说成取消了所有处理。
+独立的精度决策对照现使用`accuracy_report / accuracy_p_first / accuracy_h_first / accuracy_llm`，
+固定同一初始DSL、普通修复与预算，见[精度策略说明](ACCURACY_STRATEGIES.md)。旧`rules`组保持原语义。
 为了隔离修复因素，多组修复消融必须使用固定DSL；快照消融只允许NL入口的full/snapshot_off两组。
 每组内连续运行k次，起始组别按case轮换，并非逐轮随机交错；不要据此宣称消除了全部顺序效应。
 

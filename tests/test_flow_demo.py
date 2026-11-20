@@ -60,6 +60,9 @@ class FlowDemoPromptTest(unittest.TestCase):
         self.assertFalse(args.accuracy_policy.allow_mesh_refinement)
         self.assertEqual(flow_demo._parse_args([]).accuracy_policy.mode, "adaptive")
         self.assertEqual(flow_demo._parse_args(["--accuracy-mode", "report"]).accuracy_policy.mode, "report")
+        self.assertIsNone(flow_demo._parse_args([]).accuracy_policy.strategy)
+        for strategy in ("llm", "p_first", "h_first"):
+            self.assertEqual(flow_demo._parse_args(["--accuracy-strategy", strategy]).accuracy_policy.strategy, strategy)
         for value in ("nan", "0", "1"):
             with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
                 flow_demo._parse_args(["--accuracy-target", value])

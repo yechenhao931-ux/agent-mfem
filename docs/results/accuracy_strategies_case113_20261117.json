@@ -1,0 +1,246 @@
+{
+  "date": "2026-11-17",
+  "scope": "single development case; one run per arm; not a statistical superiority claim",
+  "batch": "/Users/ych/Desktop/GraduationProject/agent-mfem/workspace/case_suites/20261117T025212Z_071b7c9e",
+  "source_hashes_unchanged": true,
+  "identical_initial_dsl": true,
+  "initial_dsl_signature": "e570854eee940b6232784f3024edf5edb4795f21",
+  "budget": {
+    "wall_seconds_per_run": 300,
+    "solve_timeout_seconds": 120,
+    "accuracy_attempts": 2,
+    "max_order": 4,
+    "max_dofs": 200000,
+    "zz_target": 0.02
+  },
+  "shared_settings": {
+    "entry": "dsl",
+    "sanity": false,
+    "repair_policy": "deterministic_only",
+    "proactive_result_review": false,
+    "temperature": 1.0
+  },
+  "tests": {
+    "count": 418,
+    "passed": true,
+    "seconds": 103.31,
+    "log": "out/accuracy_strategies_tests_20261117.log",
+    "log_sha256": "6bc7d3ccc24d482883ce73c7f9b88e40167031781e7eee98b89b71019ca6ae78"
+  },
+  "rows": [
+    {
+      "arm": "accuracy_report",
+      "mode": "report",
+      "strategy": "llm",
+      "flow": "done",
+      "halt_reason": null,
+      "common_acceptance": "FAIL",
+      "common_numerical": "FAIL",
+      "common_quality": "FAIL",
+      "api_model_alias": "ecnu-max",
+      "total_tokens": 0,
+      "usage_complete": true,
+      "logged_model_responses": 0,
+      "wall_seconds": 1.4556743749999441,
+      "numerical_run_seconds": 1.3074726660270244,
+      "numerical_run_count": 1,
+      "actions": [],
+      "final_rms_K": 0.11235354689926541,
+      "final_max_K": 3.8383603833967186,
+      "final_relative_max": 0.03941264605121078,
+      "trajectory": [
+        {
+          "order": 1,
+          "refine": 0,
+          "dofs": 1089,
+          "zz_relative": 0.07881941291965824,
+          "run_seconds": 1.3074726660270244
+        }
+      ],
+      "cleanup_complete": true,
+      "protected_files_sha256": {
+        "workspace/case_suites/20261117T025212Z_071b7c9e/jobs/001_case113_accuracy_report/result/summary.json": "848e163a7d6f42114460f49a2129b3ae18fe7f53c514b05571180a626378d795",
+        "workspace/case_suites/20261117T025212Z_071b7c9e/jobs/001_case113_accuracy_report/result/experiment.json": "a14131a0f01ec9dc99ba0374e44ab5b2d6aede435598a1b3a696c7d792995c76",
+        "workspace/case_suites/20261117T025212Z_071b7c9e/jobs/001_case113_accuracy_report/result/run01/accuracy_report.json": "600f10410b29706ed705f2c3b79451233a8df0a8e68127e3cc1ff1bca0abff27",
+        "workspace/case_suites/20261117T025212Z_071b7c9e/jobs/001_case113_accuracy_report/result/run01/execution.json": "d6ecb63977120e24a83e969869a00d6fa6c7f24b354b5d1e8d0c3310f352e4e4"
+      }
+    },
+    {
+      "arm": "accuracy_p_first",
+      "mode": "adaptive",
+      "strategy": "p_first",
+      "flow": "done",
+      "halt_reason": null,
+      "common_acceptance": "PASS",
+      "common_numerical": "PASS",
+      "common_quality": "PASS",
+      "api_model_alias": "ecnu-max",
+      "total_tokens": 0,
+      "usage_complete": true,
+      "logged_model_responses": 0,
+      "wall_seconds": 2.7006224579527043,
+      "numerical_run_seconds": 2.518520498997532,
+      "numerical_run_count": 2,
+      "actions": [
+        [
+          [
+            "numerics.fem.order",
+            2
+          ]
+        ]
+      ],
+      "final_rms_K": 0.0058783070676508295,
+      "final_max_K": 0.1921983882849645,
+      "final_relative_max": 0.0019735111590499016,
+      "trajectory": [
+        {
+          "order": 1,
+          "refine": 0,
+          "dofs": 1089,
+          "zz_relative": 0.07881941291965824,
+          "run_seconds": 1.1892907909932546
+        },
+        {
+          "order": 2,
+          "refine": 0,
+          "dofs": 4225,
+          "zz_relative": 0.010749234948660667,
+          "run_seconds": 1.3292297080042772
+        }
+      ],
+      "cleanup_complete": true,
+      "protected_files_sha256": {
+        "workspace/case_suites/20261117T025212Z_071b7c9e/jobs/002_case113_accuracy_p_first/result/summary.json": "931d3e68007c38d7b5694b20ec7c57c03c795adfc813e02baf03ee092d90e2aa",
+        "workspace/case_suites/20261117T025212Z_071b7c9e/jobs/002_case113_accuracy_p_first/result/experiment.json": "682a23784a8edf1680bad9ff08645ca1aab719bfa96242f5ac6da47fa9b9a2c5",
+        "workspace/case_suites/20261117T025212Z_071b7c9e/jobs/002_case113_accuracy_p_first/result/run01/accuracy_report.json": "603fba865c5d0a463079326ff52aeb6f03f1ff9024c1c954e2c95c8d44a5c52d",
+        "workspace/case_suites/20261117T025212Z_071b7c9e/jobs/002_case113_accuracy_p_first/result/run01/execution.json": "6fdc1e652d21edc461f2a2db3827641d2735a3470dcde85fe0790f0779efa78e"
+      }
+    },
+    {
+      "arm": "accuracy_h_first",
+      "mode": "adaptive",
+      "strategy": "h_first",
+      "flow": "halt",
+      "halt_reason": "accuracy_attempt_budget_exhausted",
+      "common_acceptance": "FAIL",
+      "common_numerical": "PASS",
+      "common_quality": "PASS",
+      "api_model_alias": "ecnu-max",
+      "total_tokens": 0,
+      "usage_complete": true,
+      "logged_model_responses": 0,
+      "wall_seconds": 4.120726249995641,
+      "numerical_run_seconds": 3.9658986249705777,
+      "numerical_run_count": 3,
+      "actions": [
+        [
+          [
+            "domain.mesh.refine",
+            1
+          ]
+        ],
+        [
+          [
+            "domain.mesh.refine",
+            2
+          ]
+        ]
+      ],
+      "final_rms_K": 0.007367106722506749,
+      "final_max_K": 0.2512697786826976,
+      "final_relative_max": 0.0025800617611167315,
+      "trajectory": [
+        {
+          "order": 1,
+          "refine": 0,
+          "dofs": 1089,
+          "zz_relative": 0.07881941291965824,
+          "run_seconds": 1.331949999963399
+        },
+        {
+          "order": 1,
+          "refine": 1,
+          "dofs": 4225,
+          "zz_relative": 0.04784047576675857,
+          "run_seconds": 1.282387958955951
+        },
+        {
+          "order": 1,
+          "refine": 2,
+          "dofs": 16641,
+          "zz_relative": 0.027860614355437612,
+          "run_seconds": 1.3515606660512276
+        }
+      ],
+      "cleanup_complete": true,
+      "protected_files_sha256": {
+        "workspace/case_suites/20261117T025212Z_071b7c9e/jobs/003_case113_accuracy_h_first/result/summary.json": "7e2b7beb03c27aa754f13569ce8820946985cbb1b1718e92b4c9e7b702a008e4",
+        "workspace/case_suites/20261117T025212Z_071b7c9e/jobs/003_case113_accuracy_h_first/result/experiment.json": "1a22363f5e8421cd24429845463c6ee42fc202ba36fae4a99e6ec9ba8620ee60",
+        "workspace/case_suites/20261117T025212Z_071b7c9e/jobs/003_case113_accuracy_h_first/result/run01/accuracy_report.json": "f2ddfa0147875b03065d9d149f21691b9f0795f3efe3801c31f78628717ce68c",
+        "workspace/case_suites/20261117T025212Z_071b7c9e/jobs/003_case113_accuracy_h_first/result/run01/execution.json": "ea51d235b1729bfc2b85883bad40b742eb8523e3928eb66bfe282e5f22149b8f"
+      }
+    },
+    {
+      "arm": "accuracy_llm",
+      "mode": "adaptive",
+      "strategy": "llm",
+      "flow": "done",
+      "halt_reason": null,
+      "common_acceptance": "PASS",
+      "common_numerical": "PASS",
+      "common_quality": "PASS",
+      "api_model_alias": "ecnu-max",
+      "total_tokens": 2428,
+      "usage_complete": true,
+      "logged_model_responses": 1,
+      "wall_seconds": 4.768056792032439,
+      "numerical_run_seconds": 2.5806285830331035,
+      "numerical_run_count": 2,
+      "actions": [
+        [
+          [
+            "numerics.fem.order",
+            2
+          ]
+        ]
+      ],
+      "final_rms_K": 0.0058783070676508295,
+      "final_max_K": 0.1921983882849645,
+      "final_relative_max": 0.0019735111590499016,
+      "trajectory": [
+        {
+          "order": 1,
+          "refine": 0,
+          "dofs": 1089,
+          "zz_relative": 0.07881941291965824,
+          "run_seconds": 1.2226621670415625
+        },
+        {
+          "order": 2,
+          "refine": 0,
+          "dofs": 4225,
+          "zz_relative": 0.010749234948660667,
+          "run_seconds": 1.357966415991541
+        }
+      ],
+      "cleanup_complete": true,
+      "protected_files_sha256": {
+        "workspace/case_suites/20261117T025212Z_071b7c9e/jobs/004_case113_accuracy_llm/result/summary.json": "b8fb29b6c90f7f5569edee143c154a6bb14b770e2d90365d8f8ba05f644a5ca3",
+        "workspace/case_suites/20261117T025212Z_071b7c9e/jobs/004_case113_accuracy_llm/result/experiment.json": "104d859379b1adc58fdd5048f576a37f2d64d1985d14c6339e01b2f45057e243",
+        "workspace/case_suites/20261117T025212Z_071b7c9e/jobs/004_case113_accuracy_llm/result/run01/accuracy_report.json": "558628fac4b096fb656d05746c4733920b60ab8c993a8d5f9bbcf6fb35b0b669",
+        "workspace/case_suites/20261117T025212Z_071b7c9e/jobs/004_case113_accuracy_llm/result/run01/execution.json": "2002119d25ab69a990010508abf0a9935607ee7edb8eaeeb2bf7bbb0f1efab23"
+      }
+    }
+  ],
+  "interpretation": [
+    "p_first and llm selected the same p=2 result; p_first had lower wall time and no model tokens.",
+    "h_first improved sampled true error but did not meet the independent ZZ target within two actions.",
+    "h_first common overall failure is execution.completed (HALT); its numerical and output quality checks passed.",
+    "reference values are used only by external post-run evaluation; ZZ is not a true-error bound."
+  ],
+  "report_files_sha256": {
+    "workspace/case_suites/20261117T025212Z_071b7c9e/experiment.json": "868ea4b67d42f447659c258b5030d149d850dbb88510ddd7775d94ffd71ef6e0",
+    "workspace/case_suites/20261117T025212Z_071b7c9e/report/summary.json": "117ff158834060c1d7201d8e3cb7005e2674e0bdb8b1d2bfaccb35a759522166",
+    "workspace/case_suites/20261117T025212Z_071b7c9e/report/SUMMARY.md": "d8915e2dbd115b87a78c641dcc29e77ee3009848fc35db83e283ed41e85280ea"
+  }
+}

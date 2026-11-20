@@ -21,6 +21,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, StrictInt
 
 from agent_mfem.agent.intent_parser import _schema_tool
+from agent_mfem.accuracy import AccuracyPolicy, constrain_policy
 from agent_mfem.diagnose import numerical_context, phys_check
 from agent_mfem.dsl import HeatDSL
 from agent_mfem.dsl.sanity import sanity_check
@@ -39,6 +40,8 @@ class ReviewPolicy(BaseModel):
     max_review_calls: int = Field(8, ge=0, le=32)
     review_timeout: float = Field(60, gt=0)
     allow_mesh_changes: bool = False
+    allow_solver_tol_change: bool = True
+    allow_max_iter_change: bool = True
     max_dofs: int = Field(200000, ge=1)
     max_spatial_checks: int = Field(3, ge=0, le=6)
     spatial_max_delta_K: float = Field(0.1, gt=0)
@@ -65,17 +68,18 @@ class ReviewDecision(BaseModel):
         "Only for repair_mesh. For repair_solver/accept/stop omit or set null, even if the mesh stays unchanged.")
 
 
-def constrain_review_policy(policy: ReviewPolicy | None, intent: str) -> ReviewPolicy | None:
-    """Conservative common-language locks; complex requirements need explicit policy."""
+def constrain_review_policy(policy: ReviewPolicy | None, intent: str,
+                            parameters: AccuracyPolicy | None = None) -> ReviewPolicy | None:
+    """Reviewers share the same numerical locks as sanity, runtime and ZZ repair."""
     if policy is None:
         return None
     text = re.sub(r"\s+", "", intent.lower())
-    permission = re.search(r"允许[^。；;]{0,25}(?:重新分配|调整|修改|加密|减少)[^。；;]{0,20}网格|allow.{0,20}mesh", text)
-    denied = re.search(r"(?:禁止|不得|不允许)[^。；;]{0,12}(?:修改|调整|加密|粗化)[^。；;]{0,12}网格|网格(?:必须)?保持不变|固定网格|(?:no|never)meshchanges", text)
+    parameters = parameters or constrain_policy(AccuracyPolicy(), intent)
     limits = re.findall(r"迭代(?:次数|上限|预算)?(?:不超过|最多|<=|≤)(\d+)", text)
     return policy.model_copy(update={
-        "allow_mesh_changes": policy.allow_mesh_changes and not denied and
-            (not re.search(r"网格|mesh", text) or bool(permission)),
+        "allow_mesh_changes": policy.allow_mesh_changes and parameters.allow_mesh_refinement,
+        "allow_solver_tol_change": policy.allow_solver_tol_change and parameters.allow_solver_tol_change,
+        "allow_max_iter_change": policy.allow_max_iter_change and parameters.allow_max_iter_change,
         "max_iterations": min([policy.max_iterations, *map(int, limits)]) if limits else policy.max_iterations,
     })
 
@@ -204,6 +208,16 @@ async def llm_review(llm, dsl: HeatDSL, evidence: dict, history: list,
     return ReviewDecision.model_validate(reply.tool_calls[0].arguments)
 
 
+def _validate_review_solver(dsl: HeatDSL, candidate: HeatDSL, policy: ReviewPolicy) -> None:
+    for key, allowed in (("tol", policy.allow_solver_tol_change), ("max_iter", policy.allow_max_iter_change)):
+        if not allowed and getattr(candidate.numerics.solver, key) != getattr(dsl.numerics.solver, key):
+            raise ValueError(f"numerics.solver.{key} is locked")
+    if candidate.numerics.solver.tol > dsl.numerics.solver.tol:
+        raise ValueError("cannot loosen solver tolerance")
+    if candidate.numerics.solver.max_iter > policy.max_iterations:
+        raise ValueError("iteration budget exceeded")
+
+
 def apply_solver_decision(dsl: HeatDSL, decision: ReviewDecision,
                           policy: ReviewPolicy) -> HeatDSL:
     if decision.mesh_resolution is not None:
@@ -217,10 +231,7 @@ def apply_solver_decision(dsl: HeatDSL, decision: ReviewDecision,
     raw = dsl.normalized()
     raw["numerics"]["solver"].update(changes)
     candidate = HeatDSL.from_dict(raw)
-    if candidate.numerics.solver.tol > dsl.numerics.solver.tol:
-        raise ValueError("cannot loosen solver tolerance")
-    if candidate.numerics.solver.max_iter > policy.max_iterations:
-        raise ValueError("iteration budget exceeded")
+    _validate_review_solver(dsl, candidate, policy)
     if signature(candidate, exclude_solver=True) != signature(dsl, exclude_solver=True):
         raise ValueError("problem/discretization changed")
     if signature(candidate) == signature(dsl):
@@ -259,10 +270,7 @@ def apply_review_decision(dsl: HeatDSL, decision: ReviewDecision, policy: Review
     if decision.solver is not None:
         raw["numerics"]["solver"].update(decision.solver.model_dump(exclude_none=True))
     candidate = HeatDSL.from_dict(raw)
-    if candidate.numerics.solver.tol > dsl.numerics.solver.tol:
-        raise ValueError("cannot loosen solver tolerance")
-    if candidate.numerics.solver.max_iter > policy.max_iterations:
-        raise ValueError("iteration budget exceeded")
+    _validate_review_solver(dsl, candidate, policy)
     check_mesh_scope(candidate, policy)
     errors = [i.code for i in sanity_check(candidate).issues if i.level == "error"]
     if errors:

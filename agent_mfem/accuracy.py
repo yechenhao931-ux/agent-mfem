@@ -11,6 +11,7 @@ from dataclasses import asdict, dataclass
 import json
 import math
 import re
+import unicodedata
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -23,12 +24,23 @@ class AccuracyPolicy(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
     enabled: bool = True
     mode: Literal["report", "adaptive"] = "adaptive"
+    # None preserves legacy deterministic_only callers. An explicit strategy
+    # controls accuracy decisions independently of ordinary failure repair.
+    strategy: Literal["llm", "p_first", "h_first"] | None = None
     relative_target: float = Field(0.02, gt=0, lt=1)
     max_attempts: int = Field(2, ge=0, le=5)
     max_order: int = Field(4, ge=1, le=8)
     max_dofs: int = Field(200_000, ge=1)
     allow_order_increase: bool = True
     allow_mesh_refinement: bool = True
+    allow_time_step_change: bool = True
+    allow_solver_tol_change: bool = True
+    allow_max_iter_change: bool = True
+    temporal_strategy: Literal["halve", "llm"] = "halve"
+    temporal_target_k: float | None = Field(None, gt=0)
+    temporal_max_pairs: int = Field(3, ge=1, le=5)
+    initial_parameters: tuple[Literal["mesh", "order", "dt", "solver_tol", "max_iter"], ...] = ()
+    temporal_adapt: bool = True
 
 
 def unsupported_reason(dsl: HeatDSL) -> str | None:
@@ -39,16 +51,66 @@ def unsupported_reason(dsl: HeatDSL) -> str | None:
     return None
 
 
-def constrain_policy(policy: AccuracyPolicy, intent: str) -> AccuracyPolicy:
-    """Conservative NL guard, not a general semantic constraint parser.
+_NUMBER = r"(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?"
+_ASSIGN = r"\s*(?:(?:初始值|初值|起始值|提示|取值|设定|指定|设置|采用|使用|取|用|设|定|等于|为|是|is|of|=|:|约)\s*)*"
+_MESH = r"(?:网格(?:划分|密度|分辨率|参数|大小|尺寸|数量|数)?|密度参数|单元尺寸|特征长度|(?:mesh|grid)(?:\s+(?:resolution|density|size))?|resolution)"
+_ORDER = r"(?:有限元阶(?:数|次)?|阶数|阶次|(?:fem[. ])?order|(?<![a-z0-9])p(?=\s*[=:\d]))"
+_DT = r"(?:时间步(?:长)?|步长|time[- ]?step(?:\s+size)?|δ\s*t|(?<![a-z])dt(?![a-z]))"
+_TOL = r"(?:求解器容差|相对容差|收敛容差|solver tolerance|relative tolerance|\btol\b)"
+_ITER = r"(?:最大迭代次数|最多迭代次数|迭代(?:次数|上限|预算)|max(?:imum)?[ _-]?(?:iterations|iter)\b)"
+_ORDER_VALUE = r"(?:[一二三四五六七八1-8]\s*阶(?!时间|精度|后向|隐式|欧拉|微分|方程|导数)(?:\s*h1)?(?:有限元)?|(?<![a-z0-9])p[1-8](?![a-z0-9]))"
+_INITIAL = r"(?:初始|起始|初值|initial(?:ly)?|starting)"
+_CHANGE = r"(?:调整|调节|修改|更改|变更|优化|改变|加密|升阶|减小|减半|缩小|重新分配|adjust|change|refine|halve|reduce)"
+_LOCK = r"(?:固定|锁定|不得|禁止|不可以|不可|不能|不要|不许|不允许|不变|不调整|不改变|保持|保留|fixed|locked|must not|do not|unchanged)"
+# Limit modifiers to their own parameter, including in a sentence that names several.
+_SETTING = "|".join((_MESH, _ORDER, _DT, _TOL, _ITER))
+_GAP = rf"(?:(?!{_SETTING})[^，,。;；、\n]){{0,34}}?"
 
-    Mentioned order/mesh settings are frozen unless an explicit matching
-    refinement permission is recognized. Negative instructions take precedence.
-    API/DSL callers can use the two policy flags directly.
-    """
-    text = intent.lower()
-    order_named = bool(re.search(r"阶|\border\b|\bp\s*=|\bp\d+\b|finite.element", text))
-    mesh_named = bool(re.search(r"网格|加密|\bmesh\b|refin", text))
+
+def _setting_flags(text: str, label: str, value: str = _NUMBER, reverse: str = "") -> tuple[bool, bool, bool]:
+    assignment = label + _ASSIGN + value
+    named = bool(re.search(assignment, text) or (reverse and re.search(reverse, text)))
+    subject = "(?:" + label + ("|" + reverse if reverse else "") + ")"
+    initial_prefix = r"(?:\s|的|值|采用|使用|选用|给定|建议|参考|计算|有限元|取|设为|为|the|value|of)*"
+    initial = re.search(_INITIAL + initial_prefix + subject + "|" + subject + _GAP + r"(?:作为|为|是|as)\s*" + _INITIAL
+                        + "|" + subject + r"\s*(?:的)?(?:初始值|初值|起始值)", text)
+    allowed = re.search(r"(?:允许|可以|可根据|可按|可自适应|allow(?:ed)?|may|can)" + _GAP
+                        + "(?:" + _CHANGE + _GAP + subject + "|" + subject + _GAP + _CHANGE + ")", text)
+    lock_prefix = r"(?:\s|的|数值|初始|计算|当前|时间积分|有限元|求解器|the|a|this|" + _CHANGE + r")*"
+    locked = re.search(_LOCK + lock_prefix + subject + "|" + subject + _GAP + r"(?:固定|锁定|不变|不得修改|不可修改|fixed|locked|unchanged)", text)
+    locked = locked or re.search(r"\bno\s+(?:changes?\s+to\s+(?:the\s+)?" + subject
+                                 + "|" + subject + r"\s+changes?)\b", text)
+    local = r"(?:" + assignment + ("|" + reverse if reverse else "") + ")" + _GAP
+    trailing = re.search(local + r"(?:[,，(]\s*)?(?:(?:仅)?(?:作|作为)?初始值|允许调整|可调整|允许修改)"
+                         r"(?=\s*[)。.,;；，、\n]|\s*$)", text)
+    prior_group = re.search(local + r"(?:[^。;；\n]{0,100}(?:,\s*(?:均|都)(?:为|是)|[。.]\s*(?:上述(?:参数|数值)|这些)(?:均|都)?(?:为|是)))"
+                            r"(?:起始|初始)(?:设置|值|参数)", text)
+    locked = locked or re.search(r"保留[^,。;；\n]{1,18}(?:和|与|及|、)" + subject, text)
+    return named, bool(initial or allowed or trailing or prior_group), bool(locked)
+
+
+def constrain_policy(policy: AccuracyPolicy, intent: str) -> AccuracyPolicy:
+    """Resolve permissions from user text, independently of numbers filled by the parser."""
+    text = unicodedata.normalize("NFKC", intent).lower().replace("\\delta", "δ")
+    text = re.sub(r"(?<![。；;\n])\n(?!\n)", " ", text)
+    text = text.replace("\\(", "").replace("\\)", "").replace("\\,", " ").replace("**", "")
+    text = re.sub(r"不是不可修改的|并非不可修改的", "可调整的", text)
+    # Treat a numeric mesh vector as one value for clause-scoped modifiers.
+    text = re.sub(r"[\[(]\s*(\d+(?:\s*[,，]\s*\d+){1,2})\s*[\])]",
+                  lambda m: re.sub(r"\s*[,，]\s*", "×", m[1]), text)
+    mesh_vector = r"\d+(?:\s*[×x*]\s*\d+){1,2}"
+    # Expand lists of fields governed by one explicit lock (e.g. 固定网格、阶数和时间步).
+    def expand_lock(match):
+        return "，".join("固定" + label for label in re.findall(_SETTING, match[1]))
+    text = re.sub(r"(?:固定|锁定)\s*((?:" + _SETTING + r")(?:\s*(?:和|与|及|、|and)\s*(?:" +
+                  _SETTING + r"))+)", expand_lock, text)
+    mesh_named, mesh_override, mesh_locked = _setting_flags(
+        text, _MESH, reverse=mesh_vector + r"\s*(?:的)?\s*(?:均匀|结构化|四边形|三角形|六面体|四面体|\s)*(?:网格|mesh|grid)")
+    order_named, order_override, order_locked = _setting_flags(text, _ORDER, reverse=_ORDER_VALUE)
+    time_named, time_override, time_locked = _setting_flags(
+        text, _DT, reverse=_NUMBER + r"\s*(?:ms|s|秒|毫秒)\s*(?:为|的|as (?:the )?)\s*" + _DT)
+    tol_named, tol_override, tol_locked = _setting_flags(text, _TOL)
+    iter_named, iter_override, iter_locked = _setting_flags(text, _ITER)
     # Scope a directive up to the next directive/sentence, so "保持物理条件不变"
     # is not an action prohibition and long conditional permissions still work.
     directives = re.compile(
@@ -80,10 +142,70 @@ def constrain_policy(policy: AccuracyPolicy, intent: str) -> AccuracyPolicy:
             denied[index] |= bool(locked)
     p_permission, h_permission = permitted
     p_denied, h_denied = denied
+    initial = policy.initial_parameters
+    dt_allowed = policy.allow_time_step_change and not time_locked and (not time_named or time_override or "dt" in initial)
     return policy.model_copy(update={
-        "allow_order_increase": policy.allow_order_increase and not p_denied and (not order_named or p_permission),
-        "allow_mesh_refinement": policy.allow_mesh_refinement and not h_denied and (not mesh_named or h_permission),
+        "allow_time_step_change": dt_allowed,
+        "temporal_adapt": policy.temporal_adapt and dt_allowed,
+        "allow_order_increase": policy.allow_order_increase and not (p_denied or order_locked)
+                                and (not order_named or p_permission or order_override or "order" in initial),
+        "allow_mesh_refinement": policy.allow_mesh_refinement and not (h_denied or mesh_locked)
+                                 and (not mesh_named or h_permission or mesh_override or "mesh" in initial),
+        "allow_solver_tol_change": policy.allow_solver_tol_change and not tol_locked and (not tol_named or tol_override or "solver_tol" in initial),
+        "allow_max_iter_change": policy.allow_max_iter_change and not iter_locked and (not iter_named or iter_override or "max_iter" in initial),
     })
+
+
+def locked_paths(policy: AccuracyPolicy) -> list[str]:
+    return [path for path, allowed in (
+        ("domain.mesh", policy.allow_mesh_refinement),
+        ("numerics.fem.order", policy.allow_order_increase),
+        ("numerics.time.dt", policy.allow_time_step_change),
+        ("numerics.solver.tol", policy.allow_solver_tol_change),
+        ("numerics.solver.max_iter", policy.allow_max_iter_change),
+    ) if not allowed]
+
+
+def validate_parameter_locks(before: HeatDSL, after: HeatDSL, policy: AccuracyPolicy) -> list[str]:
+    """Check actual field values, even when a patch replaces an entire parent object."""
+    errors = []
+    for path in locked_paths(policy):
+        old, new = before, after
+        for key in path.split("."):
+            old, new = getattr(old, key, None), getattr(new, key, None)
+        if old != new:
+            errors.append(f"用户锁定参数 {path}，必须保持原值")
+    return errors
+
+
+def constrain_input_dsl(policy: AccuracyPolicy, raw: dict) -> AccuracyPolicy:
+    """For a user-supplied JSON file, inspect only explicitly written keys."""
+    mesh = raw.get("domain", {}).get("mesh", {})
+    numerics = raw.get("numerics", {})
+    present = {"mesh": "resolution" in mesh or "refine" in mesh,
+               "order": "order" in numerics.get("fem", {}),
+               "dt": "dt" in (numerics.get("time") or {}),
+               "solver_tol": "tol" in numerics.get("solver", {}),
+               "max_iter": "max_iter" in numerics.get("solver", {})}
+    fields = {"mesh": "allow_mesh_refinement", "order": "allow_order_increase",
+              "dt": "allow_time_step_change", "solver_tol": "allow_solver_tol_change",
+              "max_iter": "allow_max_iter_change"}
+    changes = {fields[key]: False for key, supplied in present.items()
+               if supplied and key not in policy.initial_parameters}
+    if "allow_time_step_change" in changes:
+        changes["temporal_adapt"] = False
+    return policy.model_copy(update=changes)
+
+
+def clarification_text(questions: list[str], answer: str) -> str:
+    """Attach a bare number to a single unambiguous field, without copying suggested values."""
+    if len(questions) == 1 and re.fullmatch(r"[\d\s.,，\[\]()×x*+e-]+(?:ms|s|秒|毫秒)?", answer.strip(), re.I):
+        labels = [name for pattern, name in ((_MESH, "网格"), (_ORDER, "阶数"), (_DT, "时间步长"),
+                  (_ITER, "迭代上限"), (_TOL, "求解器容差")) if re.search(pattern, questions[0].lower())]
+        if len(labels) == 1:
+            return labels[0] + "=" + answer
+    return answer
+
 
 
 @dataclass
@@ -152,7 +274,7 @@ def assess(dsl: HeatDSL, diag: dict | None, policy: AccuracyPolicy) -> AccuracyR
     if relative is None:
         return result("unavailable", "non-finite/negative evidence or indeterminate energy scale")
     status = "satisfied" if relative <= policy.relative_target else "needs_refinement"
-    return result(status, "maximum per-step spatial ZZ; time error NOT assessed" if transient
+    return result(status, "maximum per-step spatial ZZ (time-step sensitivity reported separately)" if transient
                   else "relative ZZ recovery indicator versus configured target", relative)
 
 
@@ -193,6 +315,20 @@ def validate_candidate(before: HeatDSL, after: HeatDSL, candidates: list[dict]) 
         if after.normalized() == expected:
             return []
     return ["只能采用 candidates 中一个完整动作；不得降阶、粗化、修改物理/求解器或越过预算"]
+
+
+def select_fixed_candidate(candidates: list[dict], strategy: str) -> dict | None:
+    """Select only from the already filtered legal actions, with no model call.
+
+    The preferred action is chosen on every round, falling back only when it is
+    unavailable (permissions, order or DOF cap). This is not an alternating policy.
+    """
+    paths = ("numerics.fem.order", "domain.mesh.refine")
+    if strategy == "h_first":
+        paths = paths[::-1]
+    elif strategy != "p_first":
+        raise ValueError(f"Not a fixed accuracy strategy: {strategy}")
+    return next((c for path in paths for c in candidates if c["path"] == path), None)
 
 
 def diagnosis(result: AccuracyResult, candidates: list[dict], history: list[dict]) -> Diagnosis:

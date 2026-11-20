@@ -18,6 +18,7 @@ import hashlib
 from dataclasses import replace
 import json
 from pathlib import Path
+import tempfile
 import time
 from typing import Any
 
@@ -25,6 +26,7 @@ from pydantic import ValidationError
 
 from agent_mfem import diagnose as diag_mod
 from agent_mfem import runner
+from agent_mfem import temporal
 from agent_mfem import accuracy as accuracy_mod
 from agent_mfem.accuracy import AccuracyPolicy
 from agent_mfem.agent import console_ask, parse_intent
@@ -98,13 +100,27 @@ def _apply_proposal(dsl: Any, prop: Any, whitelist: list[str]) -> RepairResult |
 async def _parse(state: dict[str, Any]) -> dict[str, Any]:
     """PARSE: NL intent → validated DSL (parse_intent handles ASK_USER itself)."""
     try:
+        def ask(questions):
+            answer = (state.get("ask_user") or console_ask)(questions)
+            # Only user answers can introduce a new setting; do not treat
+            # example values in a model's question as requirements.
+            if answer and answer.strip():
+                state.setdefault("clarifications", []).append(accuracy_mod.clarification_text(questions, answer))
+            return answer
+
         res = await parse_intent(
-            state["llm"], state["intent"], ask_user=state.get("ask_user") or console_ask,
+            state["llm"], state["intent"], ask_user=ask,
             include_state_snapshot=state.get("include_state_snapshot", True),
             max_dofs=(state.get("accuracy_policy", AccuracyPolicy()).max_dofs
                       if state.get("accuracy_policy", AccuracyPolicy()).enabled else None),
         )
         state["dsl"] = res.dsl
+        if state.get("clarifications"):
+            state["intent"] += "\n" + "\n".join(state["clarifications"])
+            effective = accuracy_mod.constrain_policy(state["requested_accuracy_policy"], state["intent"])
+            state["accuracy_policy"] = effective
+            state["result_review_policy"] = review_mod.constrain_review_policy(
+                state.get("requested_review_policy"), state["intent"], effective)
         state["assumptions"] = res.assumptions
         state["parsed"] = True
         state["trace"].append(f"PARSE → DSL built ({res.rounds} 轮, {len(res.assumptions)} 处默认假设)")
@@ -155,6 +171,12 @@ async def _sanity_check(state: dict[str, Any]) -> dict[str, Any]:
             report = SanityReport(updated)
     # Retain warnings as evidence, but don't ask the LLM to evade the limit by
     # altering the physical feature named by a deferred issue.
+    locks = accuracy_mod.locked_paths(policy)
+    for issue in report.issues:
+        field = (issue.suggestion or {}).get("field") or issue.field
+        if any(field == path or field.startswith(path + ".") for path in locks):
+            deferred.add(issue.code)
+            state["trace"].append(f"SANITY_CHECK → {issue.code}: 保留告警，{field} 已锁定")
     state["sanity_actionable"] = SanityReport([i for i in report.issues if i.code not in deferred])
     state["sanity"] = report
     state.setdefault("sanity_history", []).append(report)
@@ -210,9 +232,11 @@ async def _sanity_repair(state: dict[str, Any]) -> dict[str, Any]:
                 None, [], "", error="无确定性修复可用(需用户提供物理量或启用 LLM)"
             )
         else:
-            res = await repair(state["llm"], state["dsl"], dg, intent=state.get("intent"))
+            res = await _repair_free_fields(state, dg)
 
     # The LLM-only repair path is subject to the same resource/requirement guard.
+    if res.dsl is not None:
+        res = _check_patch_locks(state, res)
     if res.dsl is not None:
         before = state["dsl"].domain.mesh
         after = res.dsl.domain.mesh
@@ -251,6 +275,7 @@ async def _run(state: dict[str, Any]) -> dict[str, Any]:
     # An older successful check must not label a newer failed solve as accurate.
     state.pop("accuracy", None)
     state.pop("accuracy_warning", None)
+    state.pop("temporal_assessment", None)
     if state.get("result_review_policy") is not None:
         state["result_review_status"] = "not_run"
     if state.get("result_review_policy") is not None and state["dsl"].problem.type != "steady_heat":
@@ -271,6 +296,7 @@ async def _run(state: dict[str, Any]) -> dict[str, Any]:
             return state
     policy = state.get("accuracy_policy", AccuracyPolicy())
     estimate = policy.enabled and accuracy_mod.unsupported_reason(state["dsl"]) is None
+    trace_time = policy.temporal_target_k is not None and state["dsl"].problem.type == "transient_heat"
     started = time.monotonic()
     timeout = state.get("timeout", 1200)
     if state.get("result_review_policy") is not None:
@@ -278,7 +304,8 @@ async def _run(state: dict[str, Any]) -> dict[str, Any]:
     rep = runner.probe_dsl(
         state["dsl"], state["workdir"],
         name=state.get("name", "probe"), timeout=timeout,
-        dump_solution=state.get("dump_solution", False) or bool(review_policy and review_policy.allow_mesh_changes),
+        dump_solution=state.get("dump_solution", False) or bool(review_policy and review_policy.allow_mesh_changes) or trace_time,
+        **({"temporal_trace": True} if trace_time else {}),
         estimate_error=estimate, max_dofs=(min(policy.max_dofs, review_policy.max_dofs)
             if review_policy and review_policy.allow_mesh_changes else policy.max_dofs if estimate else None),
     )
@@ -372,8 +399,13 @@ async def _accuracy_check(state: dict[str, Any]) -> dict[str, Any]:
     state["accuracy"] = result
     history = state.setdefault("accuracy_history", [])
     sig = _dsl_signature(dsl)
+    temporal_assessment = state.get("temporal_assessment", {})
+    if temporal_assessment.get("dsl_signature") == sig:
+        result.temporal_status = temporal_assessment["status"]
     repeated = any(h["dsl_signature"] == sig for h in history)
     previous = history[-1]["accuracy"]["relative_indicator"] if history else None
+    if history and history[-1]["dsl"]["numerics"].get("time") != dsl.normalized()["numerics"].get("time"):
+        previous = None
     history.append({
         "dsl_signature": sig, "dsl": dsl.normalized(), "accuracy": result.as_dict(),
         "ndofs": diag.get("ndofs"), "num_elements": diag.get("num_elements"),
@@ -405,30 +437,142 @@ async def _accuracy_check(state: dict[str, Any]) -> dict[str, Any]:
         reason = ("accuracy_actions_locked_by_requirement"
                   if not policy.allow_order_increase and not policy.allow_mesh_refinement
                   else "accuracy_no_action_within_budget")
-    elif state.get("llm") is None or state.get("repair_policy") == "deterministic_only":
+    elif (policy.strategy or "llm") == "llm" and (
+            state.get("llm") is None or
+            policy.strategy is None and state.get("repair_policy") == "deterministic_only"):
         reason = "accuracy_requires_llm_or_user"
     if reason:
         state["accuracy_stop_reason"] = reason
     return state
 
 
+def _spatial_finished(s: dict) -> bool:
+    return (s.get("accuracy_policy", AccuracyPolicy()).mode == "report"
+            or s["accuracy"].status in ("satisfied", "unsupported", "disabled"))
+
+
+async def _temporal_check(state: dict) -> dict:
+    """One independent half-step replay. Only an explicitly adjustable trial adopts it."""
+    dsl, policy = state["dsl"], state["accuracy_policy"]
+    base = Path(state["workdir"])
+    history = state.setdefault("temporal_history", [])
+    if len(history) >= policy.temporal_max_pairs:
+        state["accuracy_stop_reason"] = "temporal_pair_budget_exhausted"
+        return state
+    entry = {"coarse_dt_s": dsl.numerics.time.dt, "target_k": policy.temporal_target_k}
+    history.append(entry)
+    work = Path(tempfile.mkdtemp(prefix="temporal_pair_", dir=base))
+    entry["directory"] = work.name
+    name = state.get("name", "probe")
+    try:
+        diag = state["report"].diag
+        ndofs = diag["ndofs"]
+        fine = temporal.halved_dsl(dsl, ndofs)
+        started = time.monotonic()
+        rep = temporal.solve_half(fine, base, work, name=name, timeout=state.get("timeout", 1200),
+                                  estimate_error=policy.enabled, max_dofs=policy.max_dofs)
+        seconds = time.monotonic() - started
+        state["numerical_history"].append(review_mod.json_safe({
+            "attempt": len(state["numerical_history"]), "purpose": "temporal_half_step",
+            "seconds": seconds, "execution": {"ok": rep.ok, "phase": rep.phase, "timed_out": rep.timed_out},
+            "changes": [], "measurements": diag_mod.numerical_context(rep, fine),
+        }))
+        fine_diag = rep.diag or {}
+        if not rep.ok or fine_diag.get("converged") is not True or not diag_mod.phys_check(fine_diag, fine).ok:
+            raise ValueError(f"half-step solve failed physical or numerical checks ({rep.phase}): " +
+                             (rep.stderr or rep.compile_log)[-400:])
+        if fine_diag.get("ndofs") != ndofs or fine_diag.get("steps") != 2 * diag["steps"]:
+            raise ValueError("unaligned degrees of freedom or solved times")
+        entry.update(temporal.compare(base, work, dsl, ndofs))
+        passed = max(entry["field_delta_k"], entry["peak_delta_k"]) <= policy.temporal_target_k
+        entry["status"] = "satisfied" if passed else "needs_refinement"
+        state["trace"].append(f"TEMPORAL_CHECK → {entry['status']}, "
+                              f"dt={entry['coarse_dt_s']:g}/{entry['fine_dt_s']:g} s, "
+                              f"field={entry['field_delta_k']:.6g} K, peak={entry['peak_delta_k']:.6g} K")
+        if policy.temporal_adapt and policy.allow_time_step_change:
+            if not passed and policy.temporal_strategy == "llm":
+                # The fine solution has already been solved and checked. Only
+                # allow its dt; publish adjusts the output stride to keep physical times.
+                entry["decision_source"] = "llm"
+                proposal = await _propose_measured_dt(state, fine, entry)
+                entry["proposal"] = {"changes": proposal.changes, "rationale": proposal.rationale,
+                                     "error": proposal.error}
+                if proposal.dsl is None:
+                    state["accuracy_stop_reason"] = "temporal_proposal_rejected"
+                    state["trace"].append(f"TEMPORAL_REPAIR → {proposal.error}")
+            confirm = state.get("ask_confirm")
+            if not state.get("accuracy_stop_reason") and confirm and not confirm(
+                    [("numerics.time.dt", fine.numerics.time.dt)], f"采用实测细步解，最大节点温差 {entry['field_delta_k']:.6g} K"):
+                state["accuracy_stop_reason"] = "temporal_user_rejected_patch"
+            if not state.get("accuracy_stop_reason"):
+                temporal.publish(work, base, fine, name, with_zz=policy.enabled)
+                state.update(dsl=fine, report=rep, phys=diag_mod.phys_check(fine_diag, fine), last_run_seconds=seconds)
+        elif not passed:
+            state["accuracy_stop_reason"] = "temporal_target_unmet_at_requested_dt"
+    except (OSError, ValueError, KeyError, OverflowError, ImportError) as exc:
+        entry.update(status="unavailable", reason=str(exc))
+        state["accuracy_stop_reason"] = "temporal_evidence_unavailable"
+        state["trace"].append(f"TEMPORAL_CHECK → unavailable: {exc}")
+    finally:
+        (work / temporal.TRACE).unlink(missing_ok=True)
+    selected = _dsl_signature(state["dsl"])
+    state["temporal_assessment"] = {"dsl_signature": selected, "status": entry["status"]}
+    if state["accuracy_history"][-1]["dsl_signature"] == selected:
+        state["accuracy"].temporal_status = entry["status"]
+        state["accuracy_history"][-1]["accuracy"]["temporal_status"] = entry["status"]
+    return state
+
+
+async def _propose_measured_dt(state: dict, fine: HeatDSL, evidence: dict) -> RepairResult:
+    if state.get("llm") is None:
+        return RepairResult(None, [], "", error="时间步策略需要 LLM")
+    before = state["dsl"]
+    expected = before.normalized()
+    expected["numerics"]["time"]["dt"] = fine.numerics.time.dt
+    def validate(after):
+        return [] if after.normalized() == expected else ["仅允许采用已经复算的细步长"]
+    diagnosis = diag_mod.Diagnosis(
+        phase="accuracy", category="A", klass="temporal_accuracy_insufficient",
+        suspect_fields=["numerics.time.dt"],
+        evidence="时间步复算超差。根据实测温差说明修改原因，用 patch_dsl 采用已验证可运行的 fine_dt_s。"
+                 "保存时刻由程序对齐。\n" + json.dumps(evidence, ensure_ascii=False),
+    )
+    try:
+        result = await repair(state["llm"], before, diagnosis, candidate_validator=validate, intent=state.get("intent"))
+        if result.dsl is not None and validate(result.dsl):
+            return RepairResult(None, [], "", error="时间步补丁超出允许范围")
+        return result
+    except Exception as exc:
+        return RepairResult(None, [], "", error=f"时间步修正失败: {type(exc).__name__}")
+
+
 async def _accuracy_repair(state: dict[str, Any]) -> dict[str, Any]:
     state["accuracy_attempts"] = state.get("accuracy_attempts", 0) + 1
+    strategy = state.get("accuracy_policy", AccuracyPolicy()).strategy or "llm"
     candidates = state["accuracy_candidates"]
     before = state["dsl"]
     dg = accuracy_mod.diagnosis(state["accuracy"], candidates, state["accuracy_history"])
     state["accuracy_diagnosis"] = dg
     validate = lambda after: accuracy_mod.validate_candidate(before, after, candidates)
     try:
-        res = await repair(state["llm"], before, dg, candidate_validator=validate,
-                           intent=state.get("intent"))
+        if strategy == "llm":
+            res = await repair(state["llm"], before, dg, candidate_validator=validate,
+                               intent=state.get("intent"))
+        else:
+            candidate = accuracy_mod.select_fixed_candidate(candidates, strategy)
+            changes = [(candidate["path"], candidate["value"])]
+            raw, errors = apply_patch(before.normalized(), changes, dg.suspect_fields)
+            res = (RepairResult(None, [], "", error="; ".join(errors)) if errors else
+                   RepairResult(HeatDSL.from_dict(raw), changes,
+                                f"固定策略 {strategy}：每轮优先选择首选合法动作，不可用时使用另一动作。", rounds=0))
         # Defense at the flow boundary as well (e.g. a replaced repair backend).
         if res.dsl is not None and validate(res.dsl):
             res = RepairResult(None, [], "", error="accuracy_candidate_rejected")
     except Exception as exc:  # preserve the last successful solve on API failure
-        res = RepairResult(None, [], "", error=f"accuracy LLM failed: {type(exc).__name__}")
+        res = RepairResult(None, [], "", error=f"accuracy {strategy} failed: {type(exc).__name__}")
     state["accuracy_repair"] = res
     state["accuracy_history"][-1]["proposal"] = {
+        "strategy": strategy, "candidates": candidates,
         "changes": res.changes, "rationale": res.rationale, "error": res.error,
     }
     if res.dsl is None:
@@ -444,6 +588,7 @@ async def _accuracy_confirm(state: dict[str, Any]) -> dict[str, Any]:
     state["accuracy_history"][-1]["proposal"]["accepted"] = accepted
     if accepted:
         state["dsl"] = res.dsl
+        state["pending_runtime_patch"] = res.changes
     else:
         state["accuracy_stop_reason"] = "accuracy_user_rejected_patch"
     state["trace"].append(f"ACCURACY_CONFIRM → {accepted}")
@@ -456,14 +601,22 @@ def _save_accuracy(state: dict[str, Any]) -> None:
         return
     work = Path(state["workdir"])
     work.mkdir(parents=True, exist_ok=True)
+    if (state["accuracy_policy"].temporal_target_k is not None and state.get("dsl") is not None
+            and state["dsl"].problem.type == "transient_heat"):
+        (work / temporal.TRACE).unlink(missing_ok=True)
     report = {
         "policy": state["accuracy_policy"].model_dump(),
+        "locked_parameter_paths": accuracy_mod.locked_paths(state["accuracy_policy"]),
+        "strategy": state["accuracy_policy"].strategy or "llm",
+        "numerical_run_seconds": sum(item["seconds"] for item in state.get("numerical_history", [])),
+        "numerical_run_count": len(state.get("numerical_history", [])),
         "result": state["accuracy"].as_dict() if state.get("accuracy") else None,
         "attempts": state.get("accuracy_attempts", 0),
         "stop_reason": state.get("accuracy_stop_reason"),
         "warning": state.get("accuracy_warning"),
         "flow_status": state["status"], "halt_reason": state.get("halt_reason"),
         "history": state.get("accuracy_history", []),
+        "temporal_history": state.get("temporal_history", []),
         "mesh_budget_history": state.get("mesh_budget_history", []),
         "numerical_history": state.get("numerical_history", []),
         "sanity_issues": [i.as_dict() for i in state["sanity"].issues] if state.get("sanity") else [],
@@ -515,23 +668,23 @@ async def _repair(state: dict[str, Any]) -> dict[str, Any]:
     if policy != "llm_only":
         consumed = state.setdefault("ladder", {})
         prop = propose_ladder_patch(dg.klass, state["dsl"], consumed)
-        if prop is not None:
+        while prop is not None:
             res = _apply_proposal(state["dsl"], prop, dg.suspect_fields)
-            if res is not None:
+            if res is not None and _check_patch_locks(state, res).dsl is not None:
                 tier = "H"
                 state["ladder_step"] = prop.ladder_step
+                break
+            res = None
+            prop = propose_ladder_patch(dg.klass, state["dsl"], consumed)
     if res is None:
         if state.get("llm") is None or policy == "deterministic_only":
             tier = "U"
             res = RepairResult(None, [], "", error="确定性阶梯已用尽且未配置 LLM")
         else:
-            res = await repair(state["llm"], state["dsl"], dg, intent=state.get("intent"))
+            res = await _repair_free_fields(state, dg)
 
     state["repair"] = res
     state["repair_tier"] = tier
-    if res.dsl is not None:
-        state["dsl"] = res.dsl
-        state["pending_runtime_patch"] = res.changes
     step = f" [{tier}:{state['ladder_step']}]" if tier == "H" else f" [{tier}]"
     state["trace"].append(
         f"REPAIR #{state['attempts']}{step} → {res.changes}"
@@ -545,8 +698,36 @@ async def _confirm(state: dict[str, Any]) -> dict[str, Any]:
     ask = state.get("ask_confirm") or (lambda changes, rationale: True)
     res = state["repair"]
     state["confirmed"] = bool(ask(res.changes, res.rationale))
+    if state["confirmed"]:
+        state["dsl"] = res.dsl
+        state["pending_runtime_patch"] = res.changes
     state["trace"].append(f"CONFIRM → {state['confirmed']}")
     return state
+
+
+def _check_patch_locks(state: dict, result: RepairResult) -> RepairResult:
+    if result.dsl is not None:
+        errors = accuracy_mod.validate_parameter_locks(
+            state["dsl"], result.dsl, state.get("accuracy_policy", AccuracyPolicy()))
+        if errors:
+            return RepairResult(None, [], "", error="; ".join(errors))
+    return result
+
+
+async def _repair_free_fields(state: dict, diagnosis) -> RepairResult:
+    policy = state.get("accuracy_policy", AccuracyPolicy())
+    locked = accuracy_mod.locked_paths(policy)
+    if locked:
+        free = [field for field in diagnosis.suspect_fields
+                if not any(field == path or field.startswith(path + ".") for path in locked)]
+        if not free:
+            return RepairResult(None, [], "", error="诊断建议修改的参数均已锁定")
+        diagnosis = replace(diagnosis, suspect_fields=free, evidence=diagnosis.evidence +
+                            "\n用户锁定参数（包括父对象补丁中的子字段）：" + ", ".join(locked))
+    before = state["dsl"]
+    result = await repair(state["llm"], before, diagnosis, intent=state.get("intent"),
+                          candidate_validator=lambda after: accuracy_mod.validate_parameter_locks(before, after, policy))
+    return _check_patch_locks(state, result)
 
 
 async def _done(state: dict[str, Any]) -> dict[str, Any]:
@@ -698,6 +879,7 @@ def build_flow(with_parse: bool = False, *, enable_sanity: bool = True) -> Flow:
         ("run", _run), ("phys_check", _phys_check), ("diagnose", _diagnose),
         ("result_review", _result_review),
         ("accuracy_check", _accuracy_check), ("accuracy_repair", _accuracy_repair),
+        ("temporal_check", _temporal_check),
         ("accuracy_confirm", _accuracy_confirm),
         ("repair", _repair), ("confirm", _confirm), ("done", _done), ("halt", _halt),
     ]
@@ -734,11 +916,16 @@ def build_flow(with_parse: bool = False, *, enable_sanity: bool = True) -> Flow:
     f.add_edge("result_review", "phys_check")
     f.add_edge("phys_check", "accuracy_check", _phys_ok)
     f.add_edge("phys_check", "diagnose")
-    f.add_edge("accuracy_check", "done", lambda s:
-               s.get("accuracy_policy", AccuracyPolicy()).mode == "report"
-               or s["accuracy"].status in ("satisfied", "unsupported", "disabled"))
+    f.add_edge("accuracy_check", "temporal_check", lambda s: _spatial_finished(s)
+               and s.get("accuracy_policy", AccuracyPolicy()).temporal_target_k is not None
+               and s["dsl"].problem.type == "transient_heat"
+               and s["accuracy"].temporal_status != "satisfied")
+    f.add_edge("accuracy_check", "done", _spatial_finished)
     f.add_edge("accuracy_check", "halt", lambda s: bool(s.get("accuracy_stop_reason")))
     f.add_edge("accuracy_check", "accuracy_repair")
+    f.add_edge("temporal_check", "halt", lambda s: bool(s.get("accuracy_stop_reason")))
+    f.add_edge("temporal_check", "accuracy_check", lambda s: s["accuracy_policy"].temporal_adapt and s["accuracy_policy"].allow_time_step_change)
+    f.add_edge("temporal_check", "done")
     f.add_edge("accuracy_repair", "halt", lambda s: bool(s.get("accuracy_stop_reason")))
     f.add_edge("accuracy_repair", "accuracy_confirm")
     f.add_edge("accuracy_confirm", "halt", lambda s: bool(s.get("accuracy_stop_reason")))
@@ -790,7 +977,8 @@ async def run_repair_loop(
         "repair_policy": repair_policy,
         "dump_solution": dump_solution,
         "accuracy_policy": accuracy_policy or AccuracyPolicy(),
-        "result_review_policy": result_review_policy, "result_review_llm": result_review_llm,
+        "result_review_policy": review_mod.constrain_review_policy(result_review_policy, "", accuracy_policy),
+        "result_review_llm": result_review_llm,
         "attempts": 0, "trace": [], "dsl_history": [],
     }
     return await build_flow(enable_sanity=enable_sanity).run(state)
@@ -818,6 +1006,7 @@ async def run_from_intent(
     result_review_llm: Any = None,
 ) -> dict[str, Any]:
     """Full chain: NL intent → DSL → closed loop, until DONE or HALT."""
+    effective = accuracy_mod.constrain_policy(accuracy_policy or AccuracyPolicy(), intent)
     state = {
         "intent": intent, "llm": llm, "workdir": workdir,
         "include_state_snapshot": include_state_snapshot,
@@ -829,8 +1018,9 @@ async def run_from_intent(
         "max_sanity_attempts": max_sanity_attempts,
         "repair_policy": repair_policy,
         "dump_solution": dump_solution,
-        "accuracy_policy": accuracy_mod.constrain_policy(accuracy_policy or AccuracyPolicy(), intent),
-        "result_review_policy": review_mod.constrain_review_policy(result_review_policy, intent), "result_review_llm": result_review_llm,
+        "accuracy_policy": effective,
+        "requested_accuracy_policy": accuracy_policy or AccuracyPolicy(), "requested_review_policy": result_review_policy,
+        "result_review_policy": review_mod.constrain_review_policy(result_review_policy, intent, effective), "result_review_llm": result_review_llm,
         "attempts": 0, "trace": [], "dsl_history": [],
     }
     return await build_flow(with_parse=True, enable_sanity=enable_sanity).run(state)

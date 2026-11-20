@@ -49,6 +49,7 @@ from agent_mfem.dsl.schema import (
 # Auto frame budget: when output.save_every is None, aim for ~this many saved frames
 # regardless of step count (few steps → every step; many steps → coarser interval).
 _TARGET_SAVE_FRAMES = 200
+MAX_TEMPORAL_TRACE_BYTES = 128 * 1024**2
 
 
 def _effective_save_every(dsl: HeatDSL) -> int:
@@ -295,7 +296,7 @@ def _dump_lines(name: str, *, time_expr: str | None = None) -> list[str]:
 
 def render(
     dsl: HeatDSL, *, exact: str | None = None, dump_solution: bool = False,
-    estimate_error: bool = False, max_dofs: int | None = None,
+    estimate_error: bool = False, max_dofs: int | None = None, temporal_trace: bool = False,
 ) -> RenderResult:
     """Render a validated heat DSL to MFEM C++ + field_map.
 
@@ -315,7 +316,7 @@ def render(
                 "closed-form solution evaluated at the final step, nsteps*dt"
             )
         return _render_transient(dsl, dump_solution=dump_solution,
-                                 estimate_error=estimate_error, max_dofs=max_dofs)
+                                 estimate_error=estimate_error, max_dofs=max_dofs, temporal_trace=temporal_trace)
     return _render_steady(dsl, exact=exact, dump_solution=dump_solution,
                           estimate_error=estimate_error, max_dofs=max_dofs)
 
@@ -699,7 +700,7 @@ def _render_steady(
 
 def _render_transient(
     dsl: HeatDSL, *, dump_solution: bool = False,
-    estimate_error: bool = False, max_dofs: int | None = None,
+    estimate_error: bool = False, max_dofs: int | None = None, temporal_trace: bool = False,
 ) -> RenderResult:
     """Render a validated transient-heat DSL: ρc ∂T/∂t = ∇·(k∇T) + f (Backward Euler).
 
@@ -1067,6 +1068,24 @@ def _render_transient(
         "   const int nsteps = (int)(t_final / dt + 0.5);",
     )
     b.add(f"   const int save_every = {_effective_save_every(dsl)};", field="output.save_every")
+    if temporal_trace:
+        # Native float64 rows: nodal coordinates per axis, initial T, then every solved T.
+        b.add(
+            '   static_assert(sizeof(real_t) == sizeof(double), "temporal trace needs double precision");',
+            '   ofstream fields("temporal_fields.bin", ios::binary | ios::trunc);',
+            f'   const bool record_fields = (double(nsteps) + dim + 1) * T.Size() * sizeof(double) <= {MAX_TEMPORAL_TRACE_BYTES};',
+            '   auto write_field = [&](const GridFunction &v) {',
+            '      fields.write(reinterpret_cast<const char *>(v.HostRead()), v.Size() * sizeof(double));',
+            '   };',
+            '   if (record_fields) {',
+            '      GridFunction position(&fespace);',
+            '      for (int d = 0; d < dim; ++d) {',
+            '         FunctionCoefficient coordinate([d](const Vector &x) { return x[d]; });',
+            '         position.ProjectCoefficient(coordinate); write_field(position);',
+            '      }',
+            '      write_field(T);',
+            '   }',
+        )
     if estimate_error:
         b.add(
             '   ofstream zz_samples("zz_samples.jsonl"); zz_samples << setprecision(17);',
@@ -1134,8 +1153,12 @@ def _render_transient(
         "      last_iters = solver.GetNumIterations();",
         "      last_res = solver.GetFinalNorm();",
     )
+    if estimate_error or temporal_trace:
+        b.add("      T = w; T += Td;")
+    if temporal_trace:
+        b.add('      if (record_fields) { write_field(T); }')
     if estimate_error:
-        b.add("      T = w; T += Td;", "      {")
+        b.add("      {")
         # Recreate the estimator for each new field: MFEM's cached estimates
         # otherwise only invalidate on mesh updates, not time/solution changes.
         b.add(*_zz_lines(dsl.numerics.fem.order))

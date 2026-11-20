@@ -44,7 +44,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from agent_mfem.agent.console_input import read_line
-from agent_mfem.accuracy import AccuracyPolicy
+from agent_mfem.accuracy import AccuracyPolicy, constrain_input_dsl, locked_paths
 from agent_mfem.dsl import HeatDSL
 from agent_mfem.dsl.sanity import sanity_check
 from agent_mfem.flow.pipeline import run_from_intent, run_repair_loop
@@ -132,20 +132,39 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--no-accuracy-check", action="store_true", help="关闭无参考解 ZZ 精度检查（消融）")
     p.add_argument("--accuracy-mode", choices=("report", "adaptive"), default="adaptive",
                    help="report 仅记录 ZZ 风险；adaptive 未达标尝试改进（默认）")
+    p.add_argument("--accuracy-strategy", choices=("llm", "p_first", "h_first"),
+                   help="独立精度策略；固定策略每轮优先升阶/加密，不可用时换另一动作。省略保持旧行为")
     p.add_argument("--accuracy-target", type=float, default=0.02, help="相对 ZZ 指标目标，默认 0.02；不是温度 RMS")
     p.add_argument("--max-accuracy-attempts", type=int, default=2, help="精度改进次数，默认 2，与错误修复预算独立")
     p.add_argument("--accuracy-max-order", type=int, default=4, help="精度改进允许的最高阶次，默认 4")
     p.add_argument("--accuracy-max-dofs", type=int, default=200000, help="ZZ 检查路径求解前的自由度上限")
-    p.add_argument("--accuracy-lock-order", action="store_true", help="仅诊断或加密；禁止 ZZ 补丁升阶")
-    p.add_argument("--accuracy-lock-mesh", action="store_true", help="仅诊断或升阶；禁止 ZZ 补丁加密")
+    p.add_argument("--temporal-target-k", type=float, help="瞬态时间步减半检查容差（K），默认关闭")
+    p.add_argument("--temporal-adapt", action=argparse.BooleanOptionalAction, default=None,
+                   help="开启时间检查后，默认允许调整未指定或标为初始值的步长；--no-temporal-adapt 仅诊断")
+    p.add_argument("--initial-parameter", action="append", choices=("mesh", "order", "dt", "solver_tol", "max_iter"),
+                   default=[], help="将给出的数值标记为可调整初值，可重复；明确固定或禁止修改时优先锁定")
+    p.add_argument("--accuracy-lock-dt", action="store_true", help="锁住正式解的时间步长，适用于所有修复阶段")
+    p.add_argument("--temporal-strategy", choices=("halve", "llm"),
+                   help="超差且允许改步长时，由规则或 LLM 提议采用已复算的半步解")
+    p.add_argument("--temporal-max-pairs", type=int, default=3, help="半步复算总次数上限（1 至 5）")
+    p.add_argument("--accuracy-lock-order", action="store_true", help="锁住正式解的有限元阶数")
+    p.add_argument("--accuracy-lock-mesh", action="store_true", help="锁住正式解的网格划分参数")
+    p.add_argument("--confirm-numerics", action="store_true", help="对允许变更的数值参数也逐次确认")
     p.add_argument("-q", "--quiet", action="store_true", help="降低日志噪音(只显示 WARNING+)")
     args = p.parse_args(argv)
+    if (args.temporal_adapt or args.temporal_strategy == "llm") and args.temporal_target_k is None:
+        p.error("时间步自适应或 LLM 时间步策略需要 --temporal-target-k")
     try:
         args.accuracy_policy = AccuracyPolicy(
             enabled=not args.no_accuracy_check, relative_target=args.accuracy_target,
-            mode=args.accuracy_mode,
+            mode=args.accuracy_mode, strategy=args.accuracy_strategy,
             max_attempts=args.max_accuracy_attempts, max_order=args.accuracy_max_order,
             max_dofs=args.accuracy_max_dofs,
+            initial_parameters=tuple(args.initial_parameter), temporal_target_k=args.temporal_target_k,
+            temporal_strategy=args.temporal_strategy or ("llm" if args.accuracy_strategy == "llm" else "halve"),
+            temporal_adapt=args.temporal_target_k is not None and args.temporal_adapt is not False and not args.accuracy_lock_dt,
+            allow_time_step_change=not args.accuracy_lock_dt,
+            temporal_max_pairs=args.temporal_max_pairs,
             allow_order_increase=not args.accuracy_lock_order,
             allow_mesh_refinement=not args.accuracy_lock_mesh,
         )
@@ -262,6 +281,8 @@ def _print_trace(trace: list) -> None:
 
 def _print_accuracy(state: dict) -> None:
     print(f"\n{_RULE}\nACCURACY_CHECK (无参考解 ZZ 空间指标，不是真实 RMS)")
+    if state.get("accuracy_policy"):
+        print("  已锁定的数值参数  " + (", ".join(locked_paths(state["accuracy_policy"])) or "无"))
     result = state.get("accuracy")
     if result is None:
         print("  未完成精度检查；不能据此宣称精度达标。")
@@ -280,7 +301,10 @@ def _print_accuracy(state: dict) -> None:
               f"ZZ={item['accuracy']['relative_indicator']}")
     if state.get("accuracy_stop_reason"):
         print(f"  停止原因 : {state['accuracy_stop_reason']}")
-    print("  范围     : 仅空间离散指标；不验证需求语义、真实温度 RMS 或瞬态时间误差。")
+    for pair in state.get("temporal_history", []):
+        print(f"  时间步复算  {pair['status']}，全场节点最大温差 {pair.get('field_delta_k')} K，"
+              f"峰值差 {pair.get('peak_delta_k')} K，目标 {pair['target_k']} K")
+    print("  ZZ 衡量空间离散；半步复算衡量时间步敏感性。")
 
 
 def _console_confirm(changes: list, rationale: str) -> bool:
@@ -290,6 +314,13 @@ def _console_confirm(changes: list, rationale: str) -> bool:
         print(f"    {path} = {value}")
     print(f"  理由: {rationale}")
     return read_line("  采纳? [Y/n] ").strip().lower() in ("", "y", "yes")
+
+
+def _confirm_unlocked_numerics(changes: list, rationale: str) -> bool:
+    numerical = all(path in {"domain.mesh.resolution", "domain.mesh.refine", "numerics.fem.order",
+                             "numerics.time.dt", "numerics.solver"} or path.startswith("numerics.solver.")
+                    for path, _ in changes)
+    return (_auto_confirm if numerical else _console_confirm)(changes, rationale)
 
 
 def _auto_confirm(changes: list, rationale: str) -> bool:
@@ -346,7 +377,12 @@ async def main() -> None:
     mfem_path = _detect_mfem()
     _print_header(mode, value, args, llm_model, mfem_path)
 
-    confirm = _auto_confirm if args.yes else _console_confirm
+    if args.yes:
+        confirm = _auto_confirm
+    elif args.confirm_numerics:
+        confirm = _console_confirm
+    else:
+        confirm = _confirm_unlocked_numerics
     workdir = ROOT / "workspace" / "flow_out"
     base = ROOT / "logs" / f"flow_{time.strftime('%Y%m%d_%H%M%S')}"
     with RunLogger(path=base) as runlog:
@@ -361,7 +397,12 @@ async def main() -> None:
             state = await run_from_intent(str(value), llm, workdir,
                                           include_state_snapshot=not args.no_state_snapshot, **common)
         else:
-            dsl = HeatDSL.from_dict(json.loads(Path(value).read_text())) if mode == "dsl" else _load_demo_dsl()
+            if mode == "dsl":
+                raw = json.loads(Path(value).read_text())
+                dsl = HeatDSL.from_dict(raw)
+                common["accuracy_policy"] = constrain_input_dsl(args.accuracy_policy, raw)
+            else:
+                dsl = _load_demo_dsl()
             state = await run_repair_loop(dsl, llm, workdir, **common)
 
     # ---- 结果 ----

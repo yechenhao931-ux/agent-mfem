@@ -46,11 +46,11 @@ if str(ROOT) not in sys.path:
 
 from agent_mfem.flow.pipeline import run_from_intent, run_repair_loop  # noqa: E402
 from agent_mfem.dsl import HeatDSL  # noqa: E402
-from agent_mfem.accuracy import AccuracyPolicy  # noqa: E402
+from agent_mfem.accuracy import AccuracyPolicy, constrain_policy, locked_paths  # noqa: E402
 from agent_mfem.llm import LLMClient  # noqa: E402
 from agent_mfem.observability import RunLogger  # noqa: E402
 from agent_mfem.runner import is_built, mfem_dir  # noqa: E402
-from agent_mfem.result_review import ReviewPolicy  # noqa: E402
+from agent_mfem.result_review import ReviewPolicy, constrain_review_policy  # noqa: E402
 from agent_mfem.process_control import bounded_process  # noqa: E402
 from scripts.compare_fields import Score, score, _read_meta  # noqa: E402
 
@@ -236,6 +236,9 @@ async def _one(intent: str, workdir: Path, temperature: float | None,
     """
     asked: list[str] = []
     policy = accuracy_policy or AccuracyPolicy(mode="report")
+    if initial_dsl is not None:
+        policy = constrain_policy(policy, intent)
+        result_review_policy = constrain_review_policy(result_review_policy, intent, policy)
 
     def ask_user(questions: list[str]) -> str:
         asked.extend(questions)
@@ -271,6 +274,7 @@ async def _one(intent: str, workdir: Path, temperature: float | None,
                 "tool_calls": _tool_calls(workdir / "llm.jsonl"),
                 "assumptions": [], "dsl": None, "seconds": time.time() - t0,
                 "accuracy_mode": policy.mode, "accuracy": None,
+                "accuracy_strategy": policy.strategy or "llm",
                 "result_review_enabled": result_review_policy is not None,
                 "result_review_status": "error" if result_review_policy is not None else "disabled",
                 "result_review_calls": review_rl.turns if review_rl else 0,
@@ -289,11 +293,18 @@ async def _one(intent: str, workdir: Path, temperature: float | None,
         "status": state["status"],
         "halt_reason": state.get("halt_reason"),
         "accuracy_mode": policy.mode,
+        "accuracy_strategy": policy.strategy or "llm",
         "accuracy": state["accuracy"].as_dict() if state.get("accuracy") else None,
         "accuracy_attempts": state.get("accuracy_attempts", 0),
+        "temporal_history": state.get("temporal_history", []),
+        "locked_parameter_paths": locked_paths(state.get("accuracy_policy", policy)),
+        "accuracy_actions": [item["proposal"]["changes"] for item in state.get("accuracy_history", [])
+                             if item.get("proposal", {}).get("accepted")],
         "accuracy_warning": state.get("accuracy_warning"),
         "mesh_budget_history": state.get("mesh_budget_history", []),
         "numerical_history": state.get("numerical_history", []),
+        "numerical_run_seconds": sum(item["seconds"] for item in state.get("numerical_history", [])),
+        "numerical_run_count": len(state.get("numerical_history", [])),
         "solver_diag": state["report"].diag if state.get("report") else None,
         "solver_phase": state["report"].phase if state.get("report") else None,
         "solver_ok": state["report"].ok if state.get("report") else None,
@@ -419,6 +430,7 @@ def _one_bounded(intent, workdir, temperature, timeout, *, run_timeout, **option
                   'attempts': 0, 'parse_rounds': None, 'asked': [], 'tool_calls': None,
                   'assumptions': [], 'dsl': None, 'accuracy': None,
                   'accuracy_mode': options['accuracy_policy'].mode,
+                  'accuracy_strategy': options['accuracy_policy'].strategy or 'llm',
                   'solver_ok': False, 'solver_phase': status, 'phys_check_ok': False,
                   **_partial_usage(workdir)}
     else:
@@ -562,8 +574,24 @@ async def main() -> int:
                    help="参考误差阈值（新运行默认 0.02）；旧数据重报须指定或有实验配置")
     p.add_argument("--accuracy-mode", choices=("report", "adaptive"), default="report",
                    help="ZZ report 仅诊断（默认）；adaptive 允许受约束的精度改进")
+    p.add_argument("--accuracy-strategy", choices=("llm", "p_first", "h_first"),
+                   help="独立精度策略；固定策略每轮优先升阶/加密，不可用时换另一动作。省略保持旧行为")
     p.add_argument("--no-accuracy-check", action="store_true", help="关闭 ZZ（消融），不记作 ZZ 达标")
     p.add_argument("--accuracy-target", type=float, default=.02, help="ZZ 目标，与 --tol 独立")
+    p.add_argument("--max-accuracy-attempts", type=int, default=2, help="精度改进预算，与普通修复次数独立")
+    p.add_argument("--accuracy-max-order", type=int, default=4)
+    p.add_argument("--accuracy-max-dofs", type=int, default=200000)
+    p.add_argument("--temporal-target-k", type=float, help="瞬态时间步减半检查容差（K），默认关闭")
+    p.add_argument("--temporal-adapt", action=argparse.BooleanOptionalAction, default=None,
+                   help="开启时间检查后，默认允许调整未指定或标为初始值的步长；--no-temporal-adapt 仅诊断")
+    p.add_argument("--initial-parameter", action="append", choices=("mesh", "order", "dt", "solver_tol", "max_iter"),
+                   default=[], help="将给出的数值标记为可调整初值，可重复；明确固定或禁止修改时优先锁定")
+    p.add_argument("--accuracy-lock-dt", action="store_true", help="锁住正式解的时间步长，适用于所有修复阶段")
+    p.add_argument("--temporal-strategy", choices=("halve", "llm"),
+                   help="超差且允许改步长时，由规则或 LLM 提议采用已复算的半步解")
+    p.add_argument("--temporal-max-pairs", type=int, default=3, help="半步复算总次数上限（1 至 5）")
+    p.add_argument("--accuracy-lock-order", action="store_true")
+    p.add_argument("--accuracy-lock-mesh", action="store_true")
     p.add_argument("--llm-result-review", action="store_true",
                    help="每次稳态求解后调用 LLM 审阅真实残差，允许受约束的求解器修复")
     p.add_argument("--review-max-repairs", type=int, default=2, help="每次测评的结果审阅修复预算（默认 2）")
@@ -594,6 +622,8 @@ async def main() -> int:
     p.add_argument("--temperature", type=float, default=None,
                    help="采样温度 (默认用 LLMClient 的 0.1)。与对照 agent 比方差时须调成一致")
     args = p.parse_args()
+    if (args.temporal_adapt or args.temporal_strategy == "llm") and args.temporal_target_k is None:
+        p.error("时间步自适应或 LLM 时间步策略需要 --temporal-target-k")
 
     if args.tol is not None and (not math.isfinite(args.tol) or args.tol <= 0):
         p.error("--tol 必须为有限正数")
@@ -635,7 +665,16 @@ async def main() -> int:
         p.error("--review-allow-mesh 需要 --llm-result-review")
     try:
         policy = AccuracyPolicy(mode=args.accuracy_mode, enabled=not args.no_accuracy_check,
-                                relative_target=args.accuracy_target)
+                                strategy=args.accuracy_strategy, relative_target=args.accuracy_target,
+                                max_attempts=args.max_accuracy_attempts, max_order=args.accuracy_max_order,
+                                max_dofs=args.accuracy_max_dofs,
+                                initial_parameters=tuple(args.initial_parameter), temporal_target_k=args.temporal_target_k,
+                                temporal_strategy=args.temporal_strategy or ("llm" if args.accuracy_strategy == "llm" else "halve"),
+                                temporal_adapt=args.temporal_target_k is not None and args.temporal_adapt is not False and not args.accuracy_lock_dt,
+                                allow_time_step_change=not args.accuracy_lock_dt,
+                                temporal_max_pairs=args.temporal_max_pairs,
+                                allow_order_increase=not args.accuracy_lock_order,
+                                allow_mesh_refinement=not args.accuracy_lock_mesh)
         review_policy = (ReviewPolicy(relative_residual=args.review_residual_tol,
                                       max_repairs=args.review_max_repairs,
                                       max_review_calls=args.review_max_calls,
@@ -694,6 +733,7 @@ async def main() -> int:
 
     print(f"温度     : {args.temperature if args.temperature is not None else 'LLMClient 默认'}")
     print(f"ZZ       : {'关闭' if not policy.enabled else policy.mode}；目标 {policy.relative_target:.2%}，与参考误差判据独立")
+    print(f"精度策略 : {policy.strategy or 'llm（兼容旧修复开关）'}；改进预算 {policy.max_attempts} 次")
     print(f'总限时   : 每轮 {args.run_timeout:g}s；单次求解 {args.timeout:g}s')
     print(f"结果审阅 : {'LLM（稳态，真实残差检查 + 求解器修复）' if review_policy else '关闭'}")
     if review_policy and review_policy.allow_mesh_changes:
@@ -716,6 +756,7 @@ async def main() -> int:
                  "attempts": 0, "parse_rounds": None, "asked": [],
                  "tool_calls": None, "assumptions": [], "dsl": None, "seconds": 0.0,
                  "accuracy_mode": policy.mode, "accuracy": None}
+            r['accuracy_strategy'] = policy.strategy or 'llm'
             r.update(result_review_enabled=review_policy is not None,
                      result_review_status="error" if review_policy else "disabled")
         # Scoring is separate from running: a run can finish yet be unscorable
