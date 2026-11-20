@@ -185,6 +185,20 @@ def equivalent(actual, expected, end):
     return equal(actual, expected)
 
 
+def physical_comparison_value(model, key):
+    """A 2D XY declaration may include an exactly zero redundant z coordinate.
+
+    Keep the original declaration as evidence. Nonzero z values, booleans,
+    extra components and 3D models are never projected away.
+    """
+    value = model.get(key)
+    if (model.get('dimension') == 2 and key in ('origin', 'size')
+            and isinstance(value, list) and len(value) == 3
+            and type(value[2]) in (int, float) and value[2] == 0):
+        return value[:2]
+    return value
+
+
 def sample_points(contract):
     model = contract.expected_model
     if contract.case_id == 'case119':
@@ -227,8 +241,9 @@ def evaluate_submission(case, root, metadata, execution=None, *, prompt_sha256=N
     if not isinstance(metadata, dict):
         raise ValueError('metadata must be a JSON object')
     checks = []
-    report = {'schema_version': 1, 'protocol': 'mfem-common-acceptance-v1', 'case_id': case,
+    report = {'schema_version': 1, 'protocol': 'mfem-common-acceptance-v1.1', 'case_id': case,
               'contract_sha256': digest(CONTRACTS/f'{case}.json'), 'checks': checks,
+              'normalizations': [],
               'threshold_status': contract.threshold_status, 'limitations': contract.limitations,
               'reference_files_sha256': contract.reference_files_sha256, 'artifacts_sha256': {}}
     report['evaluator_files_sha256'] = {p: digest(ROOT/p) for p in (
@@ -260,8 +275,13 @@ def evaluate_submission(case, root, metadata, execution=None, *, prompt_sha256=N
         checks.append(check_result('physics.declared', 'physics', 'fail', message='model_spec must be an object'))
     else:
         for key, expected in contract.expected_model.items():
-            record(f'physics.{key}', 'physics', lambda k=key, e=expected: (
-                equivalent(model.get(k), e, contract.final_time_s or 0), model.get(k)))
+            actual = model.get(key)
+            comparison = physical_comparison_value(model, key)
+            if comparison is not actual:
+                report['normalizations'].append({'field': 'physics.'+key,
+                    'rule': 'redundant_zero_z_for_2d', 'original': actual, 'comparison': comparison})
+            record(f'physics.{key}', 'physics', lambda a=actual, c=comparison, e=expected: (
+                equivalent(c, e, contract.final_time_s or 0), a))
     frame_map, native = {}, None
     try:
         verify_reference(contract)

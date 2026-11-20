@@ -70,6 +70,41 @@ class CommonProtocolTests(unittest.TestCase):
         self.assertEqual(result['numerical_status'], 'pass')
         self.assertEqual(result['overall'], 'fail')
 
+    def test_redundant_zero_z_in_2d_is_equivalent_and_original_evidence_is_preserved(self):
+        metadata=deepcopy(self.metadata)
+        model=metadata['model_spec']
+        model['origin'].append(0.)
+        model['size'].append(0.)
+        before=deepcopy(metadata)
+        result=self.grade(metadata)
+        self.assertEqual(result['overall'],'pass')
+        self.assertEqual(result['protocol'],'mfem-common-acceptance-v1.1')
+        self.assertEqual(metadata,before)
+        self.assertEqual(len(result['normalizations']),2)
+        origin=next(c for c in result['checks'] if c['name']=='physics.origin')
+        self.assertEqual(origin['actual'],[0,0,0])
+
+    def test_2d_coordinate_normalization_never_hides_nonzero_or_invalid_axes(self):
+        for key in ('origin','size'):
+            for suffix in ([.02],[1e-15],[False],['0'],[0,0]):
+                with self.subTest(field=key,suffix=suffix):
+                    metadata=deepcopy(self.metadata)
+                    metadata['model_spec'][key].extend(suffix)
+                    result=self.grade(metadata)
+                    checked=next(c for c in result['checks'] if c['name']=='physics.'+key)
+                    self.assertEqual(checked['status'],'fail')
+
+    def test_coordinate_normalization_does_not_project_3d_or_hide_xy_errors(self):
+        model={'dimension':3,'origin':[0,0,0],'size':[.1,.1,.02]}
+        for key in ('origin','size'):
+            self.assertIs(acceptance.physical_comparison_value(model,key),model[key])
+        metadata=deepcopy(self.metadata)
+        metadata['model_spec']['size']=[.7,1.,0.]
+        result=self.grade(metadata)
+        self.assertEqual(result['overall'],'fail')
+        checked=next(c for c in result['checks'] if c['name']=='physics.size')
+        self.assertEqual(checked['status'],'fail')
+
     def test_internal_ZZ_does_not_change_external_accuracy(self):
         self.metadata['accuracy'] = {'status':'needs_refinement', 'relative_indicator':.99}
         self.assertEqual(self.grade()['overall'], 'pass')

@@ -124,3 +124,9 @@ venv/bin/python scripts/run_case_suite.py --suite benchmark/suites/smoke.json -k
 同一次真实固定 DSL 求解另经 repeat、Agent 和 Codex 三种目录适配，指标与检查状态完全一致；
 把正确最终帧冒充 1 s 帧的负对照被过程 oracle 拒绝，最终 GF 检查仍通过。
 详细记录见 [common_acceptance_replay_20261102.json](results/common_acceptance_replay_20261102.json)。
+## v1.1：二维坐标的等价表示
+
+2026-11-13修正共享声明比较：当`dimension=2`时，origin/size的`[x,y,0]`与`[x,y]`
+视为等价。仅接受数值精确为0的第三项，不投影非零z、布尔值或三维模型，也不隐藏x/y错误。
+原始声明保留，报告的`normalizations`记录规范化过程；数值参考、采样及阈值不变。
+协议标记为`mfem-common-acceptance-v1.1`。既有原始报告不回写，复核应输出到新目录并注明事后复核。
