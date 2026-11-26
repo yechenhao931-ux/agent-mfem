@@ -82,21 +82,25 @@ def analytic_error(gf: Path, case: int) -> dict:
 def verify(case: int, work: Path) -> dict:
     directory = ROOT / "case" / f"case{case}"
     print(f"case{case}: build independent analytic reference", flush=True)
+    base = work/"reference"
+    base.mkdir()
     if case == 103:
         run([gmsh_bin(), directory/"layers.geo", "-2", "-format", "msh22",
-             "-v", "2", "-o", directory/"layers.msh"], directory)
+             "-v", "2", "-o", base/"layers.msh"], base)
     ok, log, binary = compile_cpp(directory/"reference.cpp")
     if not ok:
         raise RuntimeError(log)
-    print(run([binary], directory).strip(), flush=True)
-    reference_error = analytic_error(directory/"ref.gf", case)
+    print(run([binary], base).strip(), flush=True)
+    reference_error = analytic_error(base/"ref.gf", case)
     if reference_error["max_kelvin"] > 1e-4:
         raise RuntimeError(f"Reference interpolation error too large: {reference_error}")
+    reference = base
     refined_reference_error = None
     if case == 104:
         fine = work/"reference_refined"
         fine.mkdir(parents=True)
         run([binary, "-nx", "64"], fine)
+        reference = fine
         refined_reference_error = analytic_error(fine/"ref.gf", case)
         if refined_reference_error["max_kelvin"] > 1e-4:
             raise RuntimeError("Refined analytic reference failed interpolation check")
@@ -131,7 +135,7 @@ def verify(case: int, work: Path) -> dict:
         if not rep.ok or not rep.diag.get("converged") or rep.diag.get("nonfinite_nodes"):
             raise RuntimeError(rep.compile_log + rep.stderr + rep.stdout)
         error = analytic_error(target/"solution.gf", case)
-        comparison = score(directory/"ref.gf", target/"solution.gf", probe=41)
+        comparison = score(reference/"ref.gf", target/"solution.gf", probe=41)
         if not math.isfinite(comparison.rel_max):
             raise RuntimeError("Reference-field comparison is not finite")
         zz = assess(dsl, rep.diag, AccuracyPolicy()).as_dict()

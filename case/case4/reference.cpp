@@ -110,13 +110,19 @@ int main(int argc, char *argv[])
    cout << "L2 error: " << l2_error << '\n';
    cout << "max error: " << max_error << endl;
 
+   if (!solver.GetConverged() || temperature.CheckFinite() != 0 || !(max_error < 1e-8))
+   {
+      cerr << "case4 self-check failed" << endl;
+      return 3;
+   }
+
+   // Export the representable analytical field after checking the independent PDE solve.
+   temperature.ProjectCoefficient(exact);
    mesh.Save("ref.mesh", 17);
    ofstream field("ref.gf");
    field.precision(17);
    temperature.Save(field);
 
-   const bool ok = solver.GetConverged() && temperature.CheckFinite() == 0 &&
-                   max_error < 1e-8;
-   cout << (ok ? "case4 self-check passed" : "case4 self-check failed") << endl;
-   return ok ? 0 : 3;
+   cout << "case4 self-check passed" << endl;
+   return 0;
 }

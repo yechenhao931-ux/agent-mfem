@@ -113,34 +113,39 @@ def prepare(number):
         base,fine = exported['reference'],exported['reference_fine']
         base_error,fine_error = base['error']['max_K'],fine['error']['max_K']
         ascii_ok = base['ascii_series'] and fine['ascii_series']
-    return install_reference(number,work/'reference',base_error,fine_error,ascii_ok)
+    return install_reference(number,work/'reference_fine',base_error,fine_error,ascii_ok)
 
 
 def install_reference(number,built,base_error,fine_error,ascii_ok):
     """Install only verified pairs; shared by reference-only and full validation."""
+    destination = ROOT/f'case/case{number}'
+    manifest = reference_manifest(number,built,base_error,fine_error,ascii_ok)
+    for name in FILES:
+        shutil.copy2(built/name,destination/name)
+    (destination/'reference.json').write_text(json.dumps(manifest,indent=2,allow_nan=False)+'\n')
+    return check(destination,number,specification(number))
+
+
+def reference_manifest(number,built,base_error,fine_error,ascii_ok):
     spec = specification(number)
     if not ascii_ok or not fine_error<base_error:
         raise ValueError(f'case{number}: reference refinement or ASCII export failed')
     validation = check(built,number,spec,require_manifest=False)
+    if not math.isclose(validation['max_K'], fine_error, rel_tol=1e-6, abs_tol=1e-10):
+        raise ValueError(f'case{number}: selected field does not match the verified fine export')
     source_files = [f'case/case{number}/reference.cpp',f'scripts/case{number}_reference.py',
                     f'scripts/verify_case{number}.py','scripts/prepare_references.py']
-    manifest = {'schema_version':1,'case':f'case{number}','problem':'transient_heat',
+    return {'schema_version':1,'case':f'case{number}','problem':'transient_heat',
                 't_end_s':spec['t_end'],'dimension':3,'domain_size_m':spec['lengths'],
                 'units':{'coordinates':'m','temperature':'degC','temperature_error':'K'},
                 'reference_method':spec['method'],'source_url':spec['source_url'],
                 'parameter_origin':spec.get('parameter_origin','project_selected_adaptation_not_published_numeric_table'),
-                'field_format':'MFEM H1 order 2','llm_calls':0,
+                'field_format':'MFEM H1 order 2','export_level':'fine','llm_calls':0,
                 'files':{name:{'sha256':digest(built/name),'bytes':(built/name).stat().st_size} for name in FILES},
                 'source_sha256':{name:digest(ROOT/name) for name in source_files},
                 'validation':validation,'refinement':{'base_max_K':base_error,'fine_max_K':fine_error,'passed':True},
                 'rebuild_command':f'venv/bin/python scripts/prepare_references.py --case {number}',
                 'check_command':f'venv/bin/python scripts/prepare_references.py --case {number} --check-only'}
-    destination = ROOT/f'case/case{number}'
-    for name in FILES:
-        shutil.copy2(built/name,destination/name)
-    (destination/'reference.json').write_text(json.dumps(manifest,indent=2,allow_nan=False)+'\n')
-    check(destination,number,spec)
-    return validation
 
 
 def main():

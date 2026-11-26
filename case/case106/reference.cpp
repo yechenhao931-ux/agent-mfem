@@ -14,6 +14,15 @@ static void to_local(const Vector &x, Vector &y)
 
 int main(int argc, char **argv)
 {
+   if (argc==3 && std::string(argv[1])=="-translate-parent")
+   {
+      // The parent GF is copied verbatim. Preserve saved high-order DOF ordering.
+      Mesh mesh(argv[2], 0, 0, false);
+      if (!check_geometry(mesh)) { return 2; }
+      mesh.Transform(to_world);
+      mesh.Save("ref.mesh",17);
+      return 0;
+   }
    if (argc==3 && std::string(argv[1])=="-world-check")
    {
       Mesh mesh(argv[2]);
@@ -21,10 +30,10 @@ int main(int argc, char **argv)
       mesh.Transform(to_local);
       return check_geometry(mesh) ? 0 : 2;
    }
-   if (argc!=1) { std::cerr << "Use no options or -world-check mesh\n"; return 1; }
+   if (argc!=1) { std::cerr << "Use no options, -world-check mesh, or -translate-parent mesh\n"; return 1; }
    int code=case9_reference_main(argc,argv);
    if (code) { return code; }
-   Mesh mesh("ref.mesh");
+   Mesh mesh("ref.mesh", 0, 0, false);
    mesh.Transform(to_world);
    mesh.Save("ref.mesh",17);
    // Scalar FE coefficients and t=200 s metadata are unchanged by translation.

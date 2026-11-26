@@ -46,16 +46,18 @@ def main() -> int:
         parser.error("MFEM must be built before verification")
     work = args.workdir.resolve()
     work.mkdir(parents=True, exist_ok=True)
+    base = work / "base_reference"
+    base.mkdir(exist_ok=True)
     raw = json.loads(EXAMPLE.read_text())
     dsl = HeatDSL.from_dict(raw)
 
     print("Building case9 reference: independent geometry, P2, h=0.005 m, dt=0.5 s...", flush=True)
     _run([gmsh_bin(), str(CASE / "holes.geo"), "-3", "-format", "msh22", "-v", "2",
-          "-o", str(CASE / "holes.msh")], CASE)
+          "-o", str(base / "holes.msh")], base)
     ok, log, binary = compile_cpp(CASE / "reference.cpp")
     if not ok:
         raise RuntimeError(log)
-    print(_run([str(binary), "-vis", "1"], CASE), end="", flush=True)
+    print(_run([str(binary), "-vis", "1"], base), end="", flush=True)
 
     # Vary only one discretization at a time to distinguish spatial/time error.
     space = work / "space_refined"
@@ -68,12 +70,12 @@ def main() -> int:
     comparisons = {}
     for label, path, mesh, dt in [
         ("space", space, space / "holes.msh", "0.5"),
-        ("time", time, CASE / "holes.msh", "0.25"),
+        ("time", time, base / "holes.msh", "0.25"),
         ("space_time", fine, space / "holes.msh", "0.25"),
     ]:
         print(f"Checking {label} refinement, dt={dt} s...", flush=True)
         print(_run([str(binary), "-m", str(mesh), "-dt", dt], path), end="", flush=True)
-        comparisons[label] = score(path / "ref.gf", CASE / "ref.gf", args.probe)
+        comparisons[label] = score(path / "ref.gf", base / "ref.gf", args.probe)
 
     print("Checking DSL -> OCC -> Gmsh -> transient MFEM, P1, dt=1 s...", flush=True)
     candidate = work / "dsl"
@@ -85,7 +87,7 @@ def main() -> int:
 
     centers = [[(v.min[0]+v.max[0])/2, (v.min[1]+v.max[1])/2, z]
                for v in dsl.domain.voids for z in (0, 0.005, 0.01, 0.015, 0.02)]
-    for gf in (CASE / "ref.gf", candidate / "case9.gf"):
+    for gf in (base / "ref.gf", candidate / "case9.gf"):
         if any(value is not None for value in probe_field(gf.with_suffix(".mesh"), gf, centers)):
             raise RuntimeError(f"Hole or opening contains field values in {gf}")
 
@@ -105,9 +107,9 @@ def main() -> int:
 
     early = work / "early_time"
     early.mkdir(exist_ok=True)
-    print(_run([str(binary), "-m", str(CASE / "holes.msh"), "-te", "100"], early), end="")
+    print(_run([str(binary), "-m", str(base / "holes.msh"), "-te", "100"], early), end="")
     try:
-        score(CASE / "ref.gf", early / "ref.gf", args.probe)
+        score(base / "ref.gf", early / "ref.gf", args.probe)
     except ValueError as exc:
         if "瞬态终时不一致" not in str(exc):
             raise
@@ -118,8 +120,8 @@ def main() -> int:
     passed = (all(result.rel_max <= budgets[label] for label, result in comparisons.items())
               and candidate_error.rel_max <= budgets["dsl"])
     summary = {
-        "reference": str(CASE / "ref.gf"), "geometry": "three_z_through_holes",
-        "t_end": 200, "reference_dt": 0.5, "candidate_dt": 1, "probe_per_axis": args.probe,
+        "reference": str(fine / "ref.gf"), "geometry": "three_z_through_holes",
+        "t_end": 200, "base_reference_dt": 0.5, "reference_dt": 0.25, "candidate_dt": 1, "probe_per_axis": args.probe,
         "refinement": {label: asdict(result) for label, result in comparisons.items()},
         "dsl_vs_refined_reference": asdict(candidate_error), "budgets": budgets,
         "hole_centers_and_openings_empty": True,
@@ -130,7 +132,6 @@ def main() -> int:
     for label, result in comparisons.items():
         print(f"Reference {label} refinement: RMS {result.rel_rms:.4%}, Max {result.rel_max:.4%}")
     print(f"DSL vs refined reference: RMS {candidate_error.rel_rms:.4%}, Max {candidate_error.rel_max:.4%}")
-    print(f"Saved reference: {CASE / 'ref.gf'}")
     print(f"Verification summary: {work / 'verification.json'}")
     print("case9 verification " + ("PASSED" if passed else "FAILED"))
     return 0 if passed else 1

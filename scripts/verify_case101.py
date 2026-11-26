@@ -128,17 +128,19 @@ def main() -> int:
         parser.error("MFEM must be built before verification")
     work = args.workdir.resolve()
     work.mkdir(parents=True, exist_ok=True)
+    base = work / "base_reference"
+    base.mkdir(exist_ok=True)
     raw = json.loads(EXAMPLE.read_text())
     dsl = HeatDSL.from_dict(raw)
 
     print("Building independent case101 reference: P2, h=0.005 m, dt=0.025 s...", flush=True)
     _run([gmsh_bin(), str(CASE / "holes.geo"), "-3", "-format", "msh22", "-v", "2",
-          "-o", str(CASE / "holes.msh")], CASE)
+          "-o", str(base / "holes.msh")], base)
     ok, log, binary = compile_cpp(CASE / "reference.cpp")
     if not ok:
         raise RuntimeError(log)
-    print(_run([str(binary), "-vis", "1"], CASE), end="", flush=True)
-    histories = {"base": check_history(CASE / "history.csv", 0.025)}
+    print(_run([str(binary), "-vis", "1"], base), end="", flush=True)
+    histories = {"base": check_history(base / "history.csv", 0.025)}
 
     space, time, fine = (work / name for name in
                          ("space_refined", "time_refined", "space_time_refined"))
@@ -149,13 +151,13 @@ def main() -> int:
     comparisons = {}
     for label, path, mesh, dt in [
         ("space", space, space / "holes.msh", 0.025),
-        ("time", time, CASE / "holes.msh", 0.0125),
+        ("time", time, base / "holes.msh", 0.0125),
         ("space_time", fine, space / "holes.msh", 0.0125),
     ]:
         print(f"Checking {label} refinement, dt={dt} s...", flush=True)
         print(_run([str(binary), "-m", str(mesh), "-dt", str(dt)], path), end="", flush=True)
         histories[label] = check_history(path / "history.csv", dt)
-        comparisons[label] = score(path / "ref.gf", CASE / "ref.gf", args.probe)
+        comparisons[label] = score(path / "ref.gf", base / "ref.gf", args.probe)
 
     def run_candidate(candidate_raw, path):
         # The executable must not occupy the ParaView output directory's name.
@@ -199,8 +201,8 @@ def main() -> int:
     passed = (all(result.rel_max <= BUDGETS[label] for label, result in comparisons.items())
               and candidate_error.rel_max <= BUDGETS["dsl"] and rejected)
     summary = {
-        "reference": str(CASE / "ref.gf"), "geometry": "three_z_through_holes",
-        "t_end": 10, "source_active_time": [0, 8], "reference_dt": 0.025,
+        "reference": str(fine / "ref.gf"), "geometry": "three_z_through_holes",
+        "t_end": 10, "source_active_time": [0, 8], "base_reference_dt": 0.025, "reference_dt": 0.0125,
         "candidate_dt": 0.1, "probe_per_axis": args.probe,
         "refinement": {label: asdict(result) for label, result in comparisons.items()},
         "dsl_vs_refined_reference": asdict(candidate_error), "budgets": BUDGETS,

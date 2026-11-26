@@ -28,7 +28,7 @@ int main(int argc, char **argv)
    char *args[]={program,m,path,o,order,dt,&dt_string[0]};
    int code=case7_reference_main(7,args);
    if (code) { return code; }
-   Mesh solved("ref.mesh"); solved.Transform(rotate_to_side);
+   Mesh solved("ref.mesh", 0, 0, false); solved.Transform(rotate_to_side);
    const int mapping[7]={0,5,1,4,6,2,3};
    for (int e=0; e<solved.GetNBE(); ++e)
    { solved.GetBdrElement(e)->SetAttribute(mapping[solved.GetBdrAttribute(e)]); }

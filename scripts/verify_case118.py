@@ -198,7 +198,7 @@ def main():
     if result['passed']:
         from scripts.prepare_references import install_reference
         base,fine = result['references']['reference'],result['references']['reference_fine']
-        install_reference(118,work/'reference',base['error']['max_K'],fine['error']['max_K'],
+        install_reference(118,work/'reference_fine',base['error']['max_K'],fine['error']['max_K'],
                           base['ascii_series'] and fine['ascii_series'])
     for check,passed in result['checks'].items():
         print(f"{'PASS' if passed else 'FAIL'} {check}")

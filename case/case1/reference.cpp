@@ -137,7 +137,16 @@ int main(int argc, char *argv[])
    cout << "L2 误差  : " << l2 << endl;
    cout << "Max 误差 : " << linf << endl;
 
+   const bool exact_ok = T.CheckFinite() == 0 && (order < 2 || linf < 1e-9);
+   if (!exact_ok)
+   {
+      cerr << "自证失败，参考场未写出" << endl;
+      return 1;
+   }
+
    // ---------- 落盘: 供 probe_field 读取的真值 ----------
+   // Export the representable analytical field after checking the independent PDE solve.
+   if (order >= 2) { T.ProjectCoefficient(u_exact); }
    mesh.Save("ref.mesh", 17);
    T.Save("ref.gf", 17);
    cout << "已写出   : ref.mesh, ref.gf" << endl;
@@ -153,10 +162,6 @@ int main(int argc, char *argv[])
    pvdc.Save();
    cout << "wrote ParaView collection: " << "solution" << endl;
 
-   // order=2 时解析解落在有限元空间内, 离散误差恒为零。判据卡在这里:
-   // 不通过就是本文件写错了, 而不是网格不够细。
-   const bool exact_ok = (order < 2) || (linf < 1e-9);
-   cout << (exact_ok ? "自证通过 (P2 精确表示二次解)" : "自证失败 —— reference.cpp 有 bug")
-        << endl;
-   return exact_ok ? 0 : 1;
+   cout << "自证通过" << endl;
+   return 0;
 }

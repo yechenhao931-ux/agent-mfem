@@ -1,4 +1,6 @@
 编译：
+
+当前本地评分使用 v2 参考场。各例的重建参数、历史评分版本与逐例验证数据见 [参考解 v2](../docs/REFERENCE_PRECISION_V2.md)。
 cd /Users/ych/Desktop/GraduationProject/agent-mfem/case/case101 && M=$(cd ../.. && venv/bin/python -c "from agent_mfem.runner import mfem_dir; print(mfem_dir())") && c++ -std=c++11 -O3 -DNDEBUG -I $M/build -I $M reference.cpp $M/build/libmfem.a -o reference
 
 

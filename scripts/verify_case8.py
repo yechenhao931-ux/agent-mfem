@@ -1,4 +1,4 @@
-"""Rebuild case8's reference, save ref.gf, and verify the DSL path without an LLM.
+"""Build case8 reference levels in the work directory and verify the DSL path without an LLM.
 
     venv/bin/python scripts/verify_case8.py
 
@@ -44,14 +44,16 @@ def main() -> int:
         parser.error(f"MFEM is not built at {mfem_dir()}")
     work = args.workdir.resolve()
     work.mkdir(parents=True, exist_ok=True)
+    base = work / "base_reference"
+    base.mkdir(exist_ok=True)
 
     print("Building independent case8 reference (perforated surfaces, z-through hole, P2)...", flush=True)
     _run([gmsh_bin(), str(CASE / "cavity.geo"), "-3", "-format", "msh22", "-v", "2",
-          "-o", str(CASE / "cavity.msh")], CASE)
+          "-o", str(base / "cavity.msh")], base)
     ok, log, binary = compile_cpp(CASE / "reference.cpp")
     if not ok:
         raise RuntimeError(log)
-    print(_run([str(binary)], CASE), end="", flush=True)
+    print(_run([str(binary)], base), end="", flush=True)
 
     print("Checking a finer reference (mesh-size factor 0.7)...", flush=True)
     fine = work / "refined_reference"
@@ -59,7 +61,7 @@ def main() -> int:
     _run([gmsh_bin(), str(CASE / "cavity.geo"), "-3", "-format", "msh22", "-v", "2",
           "-clscale", "0.7", "-o", str(fine / "cavity.msh")], fine)
     print(_run([str(binary), "-m", str(fine / "cavity.msh")], fine), end="", flush=True)
-    reference_delta = score(fine, CASE, args.probe)
+    reference_delta = score(fine, base, args.probe)
 
     print("Checking DSL -> OpenCASCADE -> Gmsh -> MFEM (P1)...", flush=True)
     raw = json.loads((ROOT / "examples" / "steady_heat_box_through_hole_3d.json").read_text())
@@ -86,7 +88,7 @@ def main() -> int:
 
     passed = (reference_delta.missed == 0 and candidate_error.missed == 0 and
               reference_delta.rel_max <= 0.01 and candidate_error.rel_max <= 0.02)
-    summary = {"reference": str(CASE / "ref.gf"), "probe_per_axis": args.probe,
+    summary = {"reference": str(fine / "ref.gf"), "probe_per_axis": args.probe,
                "reference_refinement": asdict(reference_delta),
                "dsl_vs_refined_reference": asdict(candidate_error),
                "geometry": "z_through_hole", "missing_cavity_rejected": True,
@@ -95,7 +97,6 @@ def main() -> int:
     print(f"Reference refinement: RMS {reference_delta.rel_rms:.4%}, Max {reference_delta.rel_max:.4%}")
     print(f"DSL vs refined reference: RMS {candidate_error.rel_rms:.4%}, Max {candidate_error.rel_max:.4%}")
     print("Budgets: reference Max <= 1%, DSL Max <= 2% of reference sampled range.")
-    print(f"Saved reference: {CASE / 'ref.gf'}")
     print(f"Verification summary: {work / 'verification.json'}")
     print("case8 verification " + ("PASSED" if passed else "FAILED"))
     return 0 if passed else 1

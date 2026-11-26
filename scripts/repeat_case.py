@@ -703,6 +703,9 @@ async def main() -> int:
     if not is_built(mfem_dir()):
         raise SystemExit(f"MFEM 未编译: {mfem_dir()}")
 
+    reference_files = ("ref.gf", "ref.mesh", "ref.meta")
+    reference_hashes = {name: hashlib.sha256((args.case / name).read_bytes()).hexdigest()
+                        for name in reference_files if (args.case / name).is_file()}
     _load_env()
     intent = prompt.read_text().strip()
     # One directory per session, so a second k-run never overwrites the first's
@@ -714,6 +717,7 @@ async def main() -> int:
         (out / "initial_dsl.json").write_text(json.dumps(initial_dsl.normalized(), indent=2))
     (out / "experiment.json").write_text(json.dumps({
         "case": str(args.case.resolve()), "reference_tolerance": args.tol,
+        "reference_files_sha256": reference_hashes,
         "accuracy_policy": policy.model_dump(), "repeats": args.repeats,
         "result_review_policy": review_policy.model_dump() if review_policy else None,
         "temperature": args.temperature, "probe": args.probe,

@@ -7,6 +7,7 @@ import argparse
 import copy
 import json
 import math
+import shutil
 from pathlib import Path
 import subprocess
 import sys
@@ -48,10 +49,17 @@ def verify(case,work):
     print(f"case{case}: build independent reference",flush=True)
     ok,log,binary=compile_cpp(folder/"reference.cpp")
     if not ok: raise RuntimeError(log)
+    base=work/"reference_base"
+    base.mkdir()
     if case==106:
-        run([gmsh_bin(),folder/"holes.geo","-3","-format","msh22","-v","2",
-             "-o",folder/"holes.msh"],folder)
-    base_log=run([binary],folder)
+        parent=ROOT/"case/case9"
+        ok,log,parent_binary=compile_cpp(parent/"reference.cpp")
+        if not ok: raise RuntimeError(log)
+        run([gmsh_bin(),parent/"holes.geo","-3","-format","msh22","-v","2",
+             "-clscale","0.7","-o",base/"holes.msh"],base)
+        base_log=run([parent_binary,"-dt",".25"],base)
+    else:
+        base_log=run([binary],base)
     print(base_log[-1600:],flush=True)
     (work/"reference.log").write_text(base_log)
     checks={}
@@ -59,17 +67,23 @@ def verify(case,work):
     if case in (105,107):
         fine=work/"reference_refined"
         fine.mkdir()
-        options=["-n","6"] if case==105 else ["-n","80","-dt","0.00125"]
+        options=["-n","8"] if case==105 else ["-n","80","-dt","0.00125"]
         print(f"case{case}: reference refinement",flush=True)
         fine_log=run([binary,*options],fine)
         (work/"reference_refined.log").write_text(fine_log)
-        refinement=relative_score(fine/"ref.gf",folder/"ref.gf")
+        reference=fine
+        refinement=relative_score(fine/"ref.gf",base/"ref.gf")
         checks["reference_refinement_within_budget"]=refinement["relative_max"]<=BUDGETS["reference_refinement"]
         print(f"  reference difference: {refinement['relative_max']:.4%}",flush=True)
     else:
         # The parent case9 reference has its own spatial/time convergence script;
         # this test additionally verifies the world-coordinate geometry.
-        run([binary,"-world-check",folder/"ref.mesh"],work)
+        reference=work/"reference_translated"
+        reference.mkdir()
+        run([binary,"-translate-parent",base/"ref.mesh"],reference)
+        shutil.copy2(base/"ref.gf",reference/"ref.gf")
+        shutil.copy2(base/"ref.meta",reference/"ref.meta")
+        run([binary,"-world-check",reference/"ref.mesh"],work)
         checks["reference_world_geometry"]=True
 
     raw=json.loads((ROOT/"examples"/EXAMPLES[case]).read_text())
@@ -83,9 +97,7 @@ def verify(case,work):
     if not rep.ok or not rep.diag.get("converged") or rep.diag.get("nonfinite_nodes"):
         raise RuntimeError(rep.compile_log+rep.stderr+rep.stdout)
     field=candidate/f"case{case}.gf"
-    # Compare against the frozen reference used by repeat_case, not a hidden
-    # different oracle. Refinement quality is reported separately above.
-    comparison=relative_score(folder/"ref.gf",field)
+    comparison=relative_score(reference/"ref.gf",field)
     checks["candidate_reference_error"]=comparison["relative_max"]<=BUDGETS["candidate"]
     zz=assess(dsl,rep.diag,AccuracyPolicy()).as_dict()
     checks["zz_evidence_available"]=zz["status"] in ("satisfied","needs_refinement")
@@ -99,8 +111,8 @@ def verify(case,work):
         # Rotated reference samples must retain scalar values from the local mesh.
         local=[[.02,.03,.002],[.065,.03,.001],[.09,.05,0]]
         world=[[z,x,y] for x,y,z in local]
-        old=probe_field(folder/"reference_local.mesh",folder/"ref.gf",local)
-        new=probe_field(folder/"ref.mesh",folder/"ref.gf",world)
+        old=probe_field(reference/"reference_local.mesh",reference/"ref.gf",local)
+        new=probe_field(reference/"ref.mesh",reference/"ref.gf",world)
         checks["reference_rotation_preserves_field"]=all(a is not None and b is not None and abs(a-b)<1e-8 for a,b in zip(old,new))
     if case!=105:
         pvd=candidate/f"case{case}"/f"case{case}.pvd"

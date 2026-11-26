@@ -24,15 +24,15 @@ double exact_temperature(const Vector &x)
 
 int main()
 {
-   Mesh mesh = Mesh::MakeCartesian2D(400, 2, Element::QUADRILATERAL, true, .02, .002);
-   H1_FECollection fec(2, 2);
+   Mesh mesh = Mesh::MakeCartesian2D(800, 2, Element::QUADRILATERAL, true, .02, .002);
+   H1_FECollection fec(4, 2);
    FiniteElementSpace fes(&mesh, &fec);
    GridFunction temperature(&fes);
    FunctionCoefficient exact(exact_temperature);
    ParaViewDataCollection pv("case116_reference", &mesh);
    pv.SetDataFormat(VTKFormat::ASCII);
    pv.SetPrecision(17);
-   pv.SetLevelsOfDetail(2);
+   pv.SetLevelsOfDetail(4);
    pv.RegisterField("temperature", &temperature);
    int cycle = 0;
    for (double t : {1., 4., 10., 20., 40., 60.})

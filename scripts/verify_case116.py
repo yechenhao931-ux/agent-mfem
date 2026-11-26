@@ -142,7 +142,7 @@ def verify(work: Path) -> dict:
         "final_reference_comparison": comparison.max < FIELD_LIMIT_K and comparison.missed == 0,
     }
     return {"case": "case116", "llm_calls": 0, "kind": "offline_fixed_DSL_validation",
-            "reference": "ideal_step_analytic_series_interpolated_in_H1_P2",
+            "reference": "ideal_step_analytic_series_interpolated_in_H1_Q4",
             "samples": len(POINTS), "field_limit_K": FIELD_LIMIT_K,
             "reference_export_error": ref_error, "spatial_change_K": spatial_change,
             "final_comparison": asdict(comparison), "rounds": rows,

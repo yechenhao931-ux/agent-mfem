@@ -88,7 +88,7 @@ def verify(work: Path) -> dict:
     if not ok:
         raise RuntimeError(log)
     refs = {}
-    for label, n in (("reference", 80), ("reference_fine", 160)):
+    for label, n in (("reference", 160), ("reference_fine", 240)):
         folder = work / label
         folder.mkdir()
         print(f"Independent reference: {n} x {n}, Q2", flush=True)

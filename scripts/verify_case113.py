@@ -50,7 +50,7 @@ def verify(work: Path) -> dict:
     if not ok:
         raise RuntimeError(log)
     refs = {}
-    for label, nx, ny in (("reference", 48, 80), ("reference_refined", 96, 160)):
+    for label, nx, ny in (("reference", 96, 160), ("reference_refined", 144, 240)):
         folder = work / label
         folder.mkdir()
         print(f"{label}: {nx} x {ny}, P2", flush=True)

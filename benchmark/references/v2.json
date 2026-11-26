@@ -1,0 +1,1895 @@
+{
+  "schema_version": 1,
+  "release": "v2",
+  "date": "2026-11-23",
+  "mfem": "4.8",
+  "gmsh": "4.15.2-git",
+  "llm_calls": 0,
+  "comparison": "Sampled common physical points; deltas for numerical references are not true-error estimates.",
+  "cases": {
+    "case1": {
+      "case": 1,
+      "old": {
+        "dimension": 2,
+        "elements": 3728,
+        "dofs": 7617,
+        "order_min": 2,
+        "order_max": 2,
+        "volume": 0.009999999999999983,
+        "origin": [
+          0,
+          0
+        ],
+        "size": [
+          0.1,
+          0.1
+        ]
+      },
+      "new": {
+        "dimension": 2,
+        "elements": 3728,
+        "dofs": 7617,
+        "order_min": 2,
+        "order_max": 2,
+        "volume": 0.009999999999999983,
+        "origin": [
+          0,
+          0
+        ],
+        "size": [
+          0.1,
+          0.1
+        ]
+      },
+      "v1_sha256": {
+        "ref.mesh": "f6b6c02e305f97216111af6935da7d198921f5984ec58c03fd5bd3576a9e3add",
+        "ref.gf": "fc69d4ee57921e990fad1c14cd8e7645fb6e000a3c242fd8803f4a52fa777c77"
+      },
+      "sha256": {
+        "ref.mesh": "f6b6c02e305f97216111af6935da7d198921f5984ec58c03fd5bd3576a9e3add",
+        "ref.gf": "8714bce9e6cf52cf9c92559154db4738b35bd7930db6c50da00f492d0cfe1701"
+      },
+      "t_end_s": null,
+      "old_to_new": {
+        "points": 1681,
+        "solid": 1681,
+        "max_K": 6.090203896746971e-10,
+        "rms_K": 1.8713213471364677e-10
+      },
+      "analytic_old": {
+        "points": 1681,
+        "solid": 1681,
+        "max_K": 6.091624982218491e-10,
+        "rms_K": 1.8713155389655397e-10
+      },
+      "analytic_new": {
+        "points": 1681,
+        "solid": 1681,
+        "max_K": 2.5579538487363607e-13,
+        "rms_K": 6.546248133961578e-14
+      },
+      "status": "upgraded"
+    },
+    "case2": {
+      "case": 2,
+      "old": {
+        "dimension": 3,
+        "elements": 1345564,
+        "dofs": 1837841,
+        "order_min": 2,
+        "order_max": 2,
+        "volume": 0.0010000000000000106,
+        "origin": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.1,
+          0.1,
+          0.1
+        ]
+      },
+      "new": {
+        "dimension": 3,
+        "elements": 2081025,
+        "dofs": 2827394,
+        "order_min": 2,
+        "order_max": 2,
+        "volume": 0.0010000000000000367,
+        "origin": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.1,
+          0.1,
+          0.1
+        ]
+      },
+      "v1_sha256": {
+        "ref.mesh": "e9834ac9a771839c9f358d672a90bcdb528efc805a771b574cb4e351a1057e18",
+        "ref.gf": "672569741fc16252b6f9d8b026e9188bb2b1931ba8eff19a37063084618e1b7f"
+      },
+      "sha256": {
+        "ref.mesh": "a393f3b6938238506db01fa1677e8545c42e8f3f3c3961cfa5d54143b4ae913c",
+        "ref.gf": "c88cd1bfe1fb7df26f17dec4d3178325fc65a05f3e02a9700d66fc6d62f581bc"
+      },
+      "t_end_s": null,
+      "old_to_new": {
+        "points": 4913,
+        "solid": 4913,
+        "max_K": 0.19996984668792095,
+        "rms_K": 0.00737842008155192
+      },
+      "status": "upgraded"
+    },
+    "case3": {
+      "case": 3,
+      "old": {
+        "dimension": 2,
+        "elements": 20000,
+        "dofs": 80601,
+        "order_min": 2,
+        "order_max": 2,
+        "volume": 0.019999999999999345,
+        "origin": [
+          0,
+          0
+        ],
+        "size": [
+          0.2,
+          0.1
+        ]
+      },
+      "new": {
+        "dimension": 2,
+        "elements": 1600,
+        "dofs": 27217,
+        "order_min": 4,
+        "order_max": 4,
+        "volume": 0.01999999999999995,
+        "origin": [
+          0,
+          0
+        ],
+        "size": [
+          0.2,
+          0.1
+        ]
+      },
+      "v1_sha256": {
+        "ref.mesh": "a4d9278cb7e29e9c92e0d701d0a4b3f4d2964aef8ad1f9e4bc28ddc1be97d987",
+        "ref.gf": "161b07227db4a390306807dad320b070c116e30e3c0d5a75ab298be4512c16bc",
+        "ref.meta": "97c1219f4798100b2e12b1baf15945e4525f2b1c4314533131f423f804772db3"
+      },
+      "sha256": {
+        "ref.mesh": "1082166f26f9103c983382321a21c790bfe2dd73699037bc26330638a206ceb2",
+        "ref.gf": "02a48263d47b53c985b80b6b44e036119025bb3b2e146c2d5c65cafeeba0a8eb",
+        "ref.meta": "97c1219f4798100b2e12b1baf15945e4525f2b1c4314533131f423f804772db3"
+      },
+      "t_end_s": 300.0,
+      "old_to_new": {
+        "points": 1681,
+        "solid": 1681,
+        "max_K": 0.016817863083247175,
+        "rms_K": 0.009966342309548371
+      },
+      "analytic_old": {
+        "points": 1681,
+        "solid": 1681,
+        "max_K": 0.01681786308322586,
+        "rms_K": 0.009966342309544442
+      },
+      "analytic_new": {
+        "points": 1681,
+        "solid": 1681,
+        "max_K": 8.526512829121202e-14,
+        "rms_K": 2.0043411970602792e-14
+      },
+      "status": "upgraded"
+    },
+    "case4": {
+      "case": 4,
+      "old": {
+        "dimension": 2,
+        "elements": 1872,
+        "dofs": 997,
+        "order_min": 1,
+        "order_max": 1,
+        "volume": 0.020000000000000004,
+        "origin": [
+          0,
+          0
+        ],
+        "size": [
+          0.2,
+          0.1
+        ]
+      },
+      "new": {
+        "dimension": 2,
+        "elements": 1872,
+        "dofs": 997,
+        "order_min": 1,
+        "order_max": 1,
+        "volume": 0.020000000000000004,
+        "origin": [
+          0,
+          0
+        ],
+        "size": [
+          0.2,
+          0.1
+        ]
+      },
+      "v1_sha256": {
+        "ref.mesh": "b27c198da8e61e5744f8a6f71e4cb02a663845e5bb9110b8497fadbabf1cb69c",
+        "ref.gf": "c5e8e6d22e26470970901f9f7c20979bba1472a705e14840ba507fa660931b02"
+      },
+      "sha256": {
+        "ref.mesh": "b27c198da8e61e5744f8a6f71e4cb02a663845e5bb9110b8497fadbabf1cb69c",
+        "ref.gf": "d02ca2d1e9f35f4d05963947bd1f389dd574f40d5060afe1c4569dff434bc242"
+      },
+      "t_end_s": null,
+      "old_to_new": {
+        "points": 1681,
+        "solid": 1681,
+        "max_K": 7.432277016050648e-12,
+        "rms_K": 2.41455152221011e-12
+      },
+      "analytic_old": {
+        "points": 1681,
+        "solid": 1681,
+        "max_K": 7.432277016050648e-12,
+        "rms_K": 2.415374602286044e-12
+      },
+      "analytic_new": {
+        "points": 1681,
+        "solid": 1681,
+        "max_K": 4.263256414560601e-14,
+        "rms_K": 9.735871750333486e-15
+      },
+      "status": "upgraded"
+    },
+    "case5": {
+      "case": 5,
+      "old": {
+        "dimension": 2,
+        "elements": 2952,
+        "dofs": 1552,
+        "order_min": 1,
+        "order_max": 1,
+        "volume": 0.019999999999999987,
+        "origin": [
+          0,
+          0
+        ],
+        "size": [
+          0.2,
+          0.1
+        ]
+      },
+      "new": {
+        "dimension": 2,
+        "elements": 2952,
+        "dofs": 1552,
+        "order_min": 1,
+        "order_max": 1,
+        "volume": 0.019999999999999987,
+        "origin": [
+          0,
+          0
+        ],
+        "size": [
+          0.2,
+          0.1
+        ]
+      },
+      "v1_sha256": {
+        "ref.mesh": "bace94fb85d2ef4d8ad1228120026fc71ee835a22470ec40f36c9e03675fb5a9",
+        "ref.gf": "8abb70d7e4a569396485eebddf62d3c1f2a14a407de8b91263df8947fdc95ace"
+      },
+      "sha256": {
+        "ref.mesh": "bace94fb85d2ef4d8ad1228120026fc71ee835a22470ec40f36c9e03675fb5a9",
+        "ref.gf": "cdf375b18b226780a711d6c08579f008ff49b3259f1a4fe5b806f954671ede2d"
+      },
+      "t_end_s": null,
+      "old_to_new": {
+        "points": 1681,
+        "solid": 1681,
+        "max_K": 5.6132876125047915e-12,
+        "rms_K": 1.8163796341725864e-12
+      },
+      "analytic_old": {
+        "points": 1681,
+        "solid": 1681,
+        "max_K": 5.6061821851471905e-12,
+        "rms_K": 1.8161134000141331e-12
+      },
+      "analytic_new": {
+        "points": 1681,
+        "solid": 1681,
+        "max_K": 2.842170943040401e-14,
+        "rms_K": 9.878277058128221e-15
+      },
+      "status": "upgraded"
+    },
+    "case6": {
+      "case": 6,
+      "old": {
+        "dimension": 2,
+        "elements": 3728,
+        "dofs": 7617,
+        "order_min": 2,
+        "order_max": 2,
+        "volume": 0.009999999999999983,
+        "origin": [
+          0,
+          0
+        ],
+        "size": [
+          0.1,
+          0.1
+        ]
+      },
+      "new": {
+        "dimension": 2,
+        "elements": 7846,
+        "dofs": 15925,
+        "order_min": 2,
+        "order_max": 2,
+        "volume": 0.010000000000000009,
+        "origin": [
+          0,
+          0
+        ],
+        "size": [
+          0.1,
+          0.1
+        ]
+      },
+      "v1_sha256": {
+        "ref.mesh": "f6b6c02e305f97216111af6935da7d198921f5984ec58c03fd5bd3576a9e3add",
+        "ref.gf": "59f48fc0f12a68f54fc5e66653f6f59cf8fbfbec71dbf22e64f05daf9ef188a2",
+        "ref.meta": "f5735ea0d5fd28358cafa450c1384e530c4db8804d4bea9783ed572d128d7dc2"
+      },
+      "sha256": {
+        "ref.mesh": "204b8bb291d115d193cae25e06f9103499b5d31e3dda29bb79caff6cee39cfd6",
+        "ref.gf": "46019c4bb2341ef8bbbaf1c95edd49ea60a4283847c139876af1c78049b7737f",
+        "ref.meta": "f5735ea0d5fd28358cafa450c1384e530c4db8804d4bea9783ed572d128d7dc2"
+      },
+      "t_end_s": 1.0,
+      "old_to_new": {
+        "points": 1681,
+        "solid": 1681,
+        "max_K": 0.03686628416834381,
+        "rms_K": 0.007156121131035195
+      },
+      "status": "upgraded"
+    },
+    "case7": {
+      "case": 7,
+      "old": {
+        "dimension": 3,
+        "elements": 12000,
+        "dofs": 18483,
+        "order_min": 1,
+        "order_max": 1,
+        "volume": 1.2000000000000009e-05,
+        "origin": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.1,
+          0.06,
+          0.002
+        ]
+      },
+      "new": {
+        "dimension": 3,
+        "elements": 15360,
+        "dofs": 140553,
+        "order_min": 2,
+        "order_max": 2,
+        "volume": 1.2000000000000586e-05,
+        "origin": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.1,
+          0.06,
+          0.002
+        ]
+      },
+      "v1_sha256": {
+        "ref.mesh": "7156592c35c1946b872e293cdbb1a7cd204c6b8b83fede02b54fb791a92b25ef",
+        "ref.gf": "e05ec4c5863857b20c1bf1aa0be4b75407334f271a2d4c4449190ddab3594776",
+        "ref.meta": "f5735ea0d5fd28358cafa450c1384e530c4db8804d4bea9783ed572d128d7dc2"
+      },
+      "sha256": {
+        "ref.mesh": "2f90450e0e7f4f879d787ad3946e6230696be4ef8529e0e71340576e3deb9c3a",
+        "ref.gf": "7010534d9faf86ed0f554bd292d9951b09a1e6851de0e705fe1cf0bf3fea8e33",
+        "ref.meta": "f5735ea0d5fd28358cafa450c1384e530c4db8804d4bea9783ed572d128d7dc2"
+      },
+      "t_end_s": 1.0,
+      "old_to_new": {
+        "points": 4913,
+        "solid": 4913,
+        "max_K": 0.08473868372825066,
+        "rms_K": 0.012351149730446397
+      },
+      "status": "upgraded"
+    },
+    "case8": {
+      "case": 8,
+      "old": {
+        "dimension": 3,
+        "elements": 14642,
+        "dofs": 24679,
+        "order_min": 2,
+        "order_max": 2,
+        "volume": 0.0003679999999999999,
+        "origin": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.2,
+          0.1,
+          0.02
+        ]
+      },
+      "new": {
+        "dimension": 3,
+        "elements": 44280,
+        "dofs": 69409,
+        "order_min": 2,
+        "order_max": 2,
+        "volume": 0.0003680000000000033,
+        "origin": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.2,
+          0.1,
+          0.02
+        ]
+      },
+      "v1_sha256": {
+        "ref.mesh": "7eab195947b738ae92d384431e874079bc46ccd0b0863e6208d7e4432689e097",
+        "ref.gf": "9e05bef77e0ea15251cbd63bfb071a7274b6bd560988740b052e1c141b45bd4b",
+        "ref.meta": "815f56323b7c242b0837d099a77dc1a9f649d0eda63470a17e08054797fb8580"
+      },
+      "sha256": {
+        "ref.mesh": "5363df9b4ab290e2d76a33b4f2fe4a9e73651a63ccbfe1c6659f5c17902fdd54",
+        "ref.gf": "ac882370f56007725cbf68d61d22f41aaf1f7ecf0cb8e1c80556178df18f8177",
+        "ref.meta": "815f56323b7c242b0837d099a77dc1a9f649d0eda63470a17e08054797fb8580"
+      },
+      "t_end_s": null,
+      "old_to_new": {
+        "points": 4913,
+        "solid": 4556,
+        "max_K": 0.0788547369833239,
+        "rms_K": 0.006458280853032186
+      },
+      "status": "upgraded"
+    },
+    "case9": {
+      "case": 9,
+      "old": {
+        "dimension": 3,
+        "elements": 14881,
+        "dofs": 25370,
+        "order_min": 2,
+        "order_max": 2,
+        "volume": 0.0003640000000000002,
+        "origin": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.2,
+          0.1,
+          0.02
+        ]
+      },
+      "new": {
+        "dimension": 3,
+        "elements": 44887,
+        "dofs": 70967,
+        "order_min": 2,
+        "order_max": 2,
+        "volume": 0.0003639999999999997,
+        "origin": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.2,
+          0.1,
+          0.02
+        ]
+      },
+      "v1_sha256": {
+        "ref.mesh": "1ebded5ce15ed0ba75c57ba56866448a689ee2613b280b6f92bb83ba09103f7e",
+        "ref.gf": "ad3099dcb2239548596e1ea241db705893ca9b11fdec698827759ef36393d28e",
+        "ref.meta": "afb18d3e79dda7b3de74bf7c33a0a5e6069dc0fee574663542764aa25e02a54c"
+      },
+      "sha256": {
+        "ref.mesh": "50ee3ffbfa4980175b9c8f3d20321f6ce24cd2ccafae67527aaf16764b671957",
+        "ref.gf": "de16545de37429c51b38bc79c0f965b8ec54197ea2f76378feb5737a1397f7fd",
+        "ref.meta": "5cf80e2296d857fa34b44cfe401251ac1eb9e1ae84f57d9c58c915ec909e4fb3"
+      },
+      "t_end_s": 200.0,
+      "old_to_new": {
+        "points": 4913,
+        "solid": 4488,
+        "max_K": 0.21112952004189367,
+        "rms_K": 0.01572929066611555
+      },
+      "series_times_s": [
+        0.0,
+        10.0,
+        20.0,
+        30.0,
+        40.0,
+        50.0,
+        60.0,
+        70.0,
+        80.0,
+        90.0,
+        100.0,
+        110.0,
+        120.0,
+        130.0,
+        140.0,
+        150.0,
+        160.0,
+        170.0,
+        180.0,
+        190.0,
+        200.0
+      ],
+      "status": "upgraded"
+    },
+    "case100": {
+      "case": 100,
+      "old": {
+        "dimension": 3,
+        "elements": 14870,
+        "dofs": 25355,
+        "order_min": 2,
+        "order_max": 2,
+        "volume": 0.0003639999999999992,
+        "origin": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.2,
+          0.1,
+          0.02
+        ]
+      },
+      "new": {
+        "dimension": 3,
+        "elements": 44887,
+        "dofs": 70967,
+        "order_min": 2,
+        "order_max": 2,
+        "volume": 0.0003639999999999997,
+        "origin": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.2,
+          0.1,
+          0.02
+        ]
+      },
+      "v1_sha256": {
+        "ref.mesh": "2a5dc3b76fda4726b69327e492c3914c7fab3546523967680efb97cf5517cbc5",
+        "ref.gf": "2d62c3de774a270542c1c400748cd10db7d59fd70170ebdfd0d9ad465a34112e",
+        "ref.meta": "afb18d3e79dda7b3de74bf7c33a0a5e6069dc0fee574663542764aa25e02a54c"
+      },
+      "sha256": {
+        "ref.mesh": "50ee3ffbfa4980175b9c8f3d20321f6ce24cd2ccafae67527aaf16764b671957",
+        "ref.gf": "de16545de37429c51b38bc79c0f965b8ec54197ea2f76378feb5737a1397f7fd",
+        "ref.meta": "5cf80e2296d857fa34b44cfe401251ac1eb9e1ae84f57d9c58c915ec909e4fb3"
+      },
+      "t_end_s": 200.0,
+      "old_to_new": {
+        "points": 4913,
+        "solid": 4488,
+        "max_K": 0.21115396989594615,
+        "rms_K": 0.01610342442106533
+      },
+      "status": "upgraded"
+    },
+    "case101": {
+      "case": 101,
+      "old": {
+        "dimension": 3,
+        "elements": 14870,
+        "dofs": 25355,
+        "order_min": 2,
+        "order_max": 2,
+        "volume": 0.0003639999999999992,
+        "origin": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.2,
+          0.1,
+          0.02
+        ]
+      },
+      "new": {
+        "dimension": 3,
+        "elements": 44871,
+        "dofs": 70951,
+        "order_min": 2,
+        "order_max": 2,
+        "volume": 0.00036400000000000007,
+        "origin": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.2,
+          0.1,
+          0.02
+        ]
+      },
+      "v1_sha256": {
+        "ref.mesh": "2a5dc3b76fda4726b69327e492c3914c7fab3546523967680efb97cf5517cbc5",
+        "ref.gf": "958e0d4094da716f76172bbc20a6aee7b0d68b0a9cc9be2ee8b454e4e61563b2",
+        "ref.meta": "bd750bb90dd85abfe915a98ff9f456b61e689aebccf37c5124ec7003c95f688e"
+      },
+      "sha256": {
+        "ref.mesh": "d3bc60266614f9592e36a1df3480745b409e3ca063dd82717ad014c6341b7b81",
+        "ref.gf": "e515d38dca084cce0cc4c763d93e01f9752ed0fb6de7f72eed46d2d5987259f4",
+        "ref.meta": "ee2c196b8941401623740817d929db5a6208b723a9af0e8e270a00528ba62361"
+      },
+      "t_end_s": 10.0,
+      "old_to_new": {
+        "points": 4913,
+        "solid": 4488,
+        "max_K": 0.01605161037475966,
+        "rms_K": 0.0021993988595128693
+      },
+      "series_times_s": [
+        0.0,
+        0.5,
+        1.0,
+        1.5,
+        2.0,
+        2.5,
+        3.0,
+        3.5,
+        4.0,
+        4.5,
+        5.0,
+        5.5,
+        6.0,
+        6.5,
+        7.0,
+        7.5,
+        8.0,
+        8.5,
+        9.0,
+        9.5,
+        10.0
+      ],
+      "energy_balance": {
+        "max_power_error_over_120W": 8.591645913232545e-12,
+        "max_energy_error_vs_exact_BE": 1.0112031344890916e-12,
+        "absorbed_energy_J": 824.4433671336335,
+        "final_mean_temperature_C": 20.627237414929667,
+        "source_off_mean_drift_K": 3.907985046680551e-14,
+        "source_off_variance_decreases": true
+      },
+      "status": "upgraded"
+    },
+    "case102": {
+      "case": 102,
+      "old": {
+        "dimension": 3,
+        "elements": 14870,
+        "dofs": 25355,
+        "order_min": 2,
+        "order_max": 2,
+        "volume": 0.0003639999999999992,
+        "origin": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.2,
+          0.1,
+          0.02
+        ]
+      },
+      "new": {
+        "dimension": 3,
+        "elements": 44887,
+        "dofs": 70967,
+        "order_min": 2,
+        "order_max": 2,
+        "volume": 0.0003639999999999997,
+        "origin": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.2,
+          0.1,
+          0.02
+        ]
+      },
+      "v1_sha256": {
+        "ref.mesh": "2a5dc3b76fda4726b69327e492c3914c7fab3546523967680efb97cf5517cbc5",
+        "ref.gf": "2d62c3de774a270542c1c400748cd10db7d59fd70170ebdfd0d9ad465a34112e",
+        "ref.meta": "afb18d3e79dda7b3de74bf7c33a0a5e6069dc0fee574663542764aa25e02a54c"
+      },
+      "sha256": {
+        "ref.mesh": "50ee3ffbfa4980175b9c8f3d20321f6ce24cd2ccafae67527aaf16764b671957",
+        "ref.gf": "de16545de37429c51b38bc79c0f965b8ec54197ea2f76378feb5737a1397f7fd",
+        "ref.meta": "5cf80e2296d857fa34b44cfe401251ac1eb9e1ae84f57d9c58c915ec909e4fb3"
+      },
+      "t_end_s": 200.0,
+      "old_to_new": {
+        "points": 4913,
+        "solid": 4488,
+        "max_K": 0.21115396989594615,
+        "rms_K": 0.01610342442106533
+      },
+      "status": "upgraded"
+    },
+    "case103": {
+      "case": 103,
+      "old": {
+        "dimension": 2,
+        "elements": 2952,
+        "dofs": 6055,
+        "order_min": 2,
+        "order_max": 2,
+        "volume": 0.019999999999999987,
+        "origin": [
+          0,
+          0
+        ],
+        "size": [
+          0.2,
+          0.1
+        ]
+      },
+      "new": {
+        "dimension": 2,
+        "elements": 2952,
+        "dofs": 6055,
+        "order_min": 2,
+        "order_max": 2,
+        "volume": 0.019999999999999987,
+        "origin": [
+          0,
+          0
+        ],
+        "size": [
+          0.2,
+          0.1
+        ]
+      },
+      "v1_sha256": {
+        "ref.mesh": "bace94fb85d2ef4d8ad1228120026fc71ee835a22470ec40f36c9e03675fb5a9",
+        "ref.gf": "d763cdc34272e7adde1a5d82e7b440ecc0f5f29160808b1cbbdd586e6c556e1b",
+        "ref.meta": "815f56323b7c242b0837d099a77dc1a9f649d0eda63470a17e08054797fb8580"
+      },
+      "sha256": {
+        "ref.mesh": "bace94fb85d2ef4d8ad1228120026fc71ee835a22470ec40f36c9e03675fb5a9",
+        "ref.gf": "d763cdc34272e7adde1a5d82e7b440ecc0f5f29160808b1cbbdd586e6c556e1b",
+        "ref.meta": "815f56323b7c242b0837d099a77dc1a9f649d0eda63470a17e08054797fb8580"
+      },
+      "t_end_s": null,
+      "old_to_new": {
+        "points": 1681,
+        "solid": 1681,
+        "max_K": 0.0,
+        "rms_K": 0.0
+      },
+      "analytic_old": {
+        "points": 1681,
+        "solid": 1681,
+        "max_K": 1.7053025658242404e-13,
+        "rms_K": 4.738247645301433e-14
+      },
+      "analytic_new": {
+        "points": 1681,
+        "solid": 1681,
+        "max_K": 1.7053025658242404e-13,
+        "rms_K": 4.738247645301433e-14
+      },
+      "status": "precision_floor"
+    },
+    "case104": {
+      "case": 104,
+      "old": {
+        "dimension": 2,
+        "elements": 512,
+        "dofs": 8385,
+        "order_min": 4,
+        "order_max": 4,
+        "volume": 0.019999999999999827,
+        "origin": [
+          0,
+          0
+        ],
+        "size": [
+          0.2,
+          0.1
+        ]
+      },
+      "new": {
+        "dimension": 2,
+        "elements": 2048,
+        "dofs": 33153,
+        "order_min": 4,
+        "order_max": 4,
+        "volume": 0.02000000000000042,
+        "origin": [
+          0,
+          0
+        ],
+        "size": [
+          0.2,
+          0.1
+        ]
+      },
+      "v1_sha256": {
+        "ref.mesh": "a5deb3b3e66c8b6927045cf445c5d14a41375d6d59fe5bbcc48cebad6a35f552",
+        "ref.gf": "e5a85cc5f058651dd2ea00a5cdf480808ceb952a1cad768cb8c9ec0000a37ccb",
+        "ref.meta": "7ecad6942bac279c64d42c6d357f64bedf492213551490cc9692e3f30c0abc6c"
+      },
+      "sha256": {
+        "ref.mesh": "b3d5a70abf342e993410d5163f1548a99437b5ceb4a51dcf12830f33a854d654",
+        "ref.gf": "57e5dbfc4c1ae7bbef6f7710cd70a6c35d8debe6f10803292b1b0f655e98003d",
+        "ref.meta": "7ecad6942bac279c64d42c6d357f64bedf492213551490cc9692e3f30c0abc6c"
+      },
+      "t_end_s": 100.0,
+      "old_to_new": {
+        "points": 1681,
+        "solid": 1681,
+        "max_K": 1.5393515084838327e-07,
+        "rms_K": 5.618900950418322e-08
+      },
+      "analytic_old": {
+        "points": 1681,
+        "solid": 1681,
+        "max_K": 1.4977950613115354e-07,
+        "rms_K": 5.563879751109785e-08
+      },
+      "analytic_new": {
+        "points": 1681,
+        "solid": 1681,
+        "max_K": 4.358454930297739e-09,
+        "rms_K": 1.7597086119735637e-09
+      },
+      "status": "upgraded"
+    },
+    "case105": {
+      "case": 105,
+      "old": {
+        "dimension": 3,
+        "elements": 2880,
+        "dofs": 25625,
+        "order_min": 2,
+        "order_max": 2,
+        "volume": 2.400000000000024e-05,
+        "origin": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.06,
+          0.04,
+          0.01
+        ]
+      },
+      "new": {
+        "dimension": 3,
+        "elements": 23040,
+        "dofs": 194481,
+        "order_min": 2,
+        "order_max": 2,
+        "volume": 2.3999999999996263e-05,
+        "origin": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.06,
+          0.04,
+          0.01
+        ]
+      },
+      "v1_sha256": {
+        "ref.mesh": "0bcd3820078520b588c81281fbef804a1ef30681909b90dc446ec560fb8692f8",
+        "ref.gf": "68477fc6295cfb90570eb261d97fe2d1ae87128f23deb4c7665347270a877853",
+        "ref.meta": "815f56323b7c242b0837d099a77dc1a9f649d0eda63470a17e08054797fb8580"
+      },
+      "sha256": {
+        "ref.mesh": "5e61eab55595c47622721fce83a44f352f74d1825ccf047a5c2a66bc6a981a94",
+        "ref.gf": "03f2ded868693e93666ed69345ca202c020d68ecacc906bd42a884806638c87e",
+        "ref.meta": "815f56323b7c242b0837d099a77dc1a9f649d0eda63470a17e08054797fb8580"
+      },
+      "t_end_s": null,
+      "old_to_new": {
+        "points": 4913,
+        "solid": 4913,
+        "max_K": 0.040540977216775076,
+        "rms_K": 0.004263240719845685
+      },
+      "status": "upgraded",
+      "three_level_refinement": {
+        "subdivisions_per_segment": [
+          4,
+          6,
+          8
+        ],
+        "samples_per_axis": 25,
+        "differences": {
+          "n4_vs_n6": {
+            "relative_max": 0.009501623270395254,
+            "rms_K": 0.004754907495472299,
+            "max_K": 0.06210186881923008,
+            "span_K": 6.535922026368315,
+            "sampling_time": null
+          },
+          "n6_vs_n8": {
+            "relative_max": 0.0030948965603947286,
+            "rms_K": 0.0015877775679956222,
+            "max_K": 0.020241335324747922,
+            "span_K": 6.540229997918349,
+            "sampling_time": null
+          },
+          "n4_vs_n8": {
+            "relative_max": 0.012424769068196076,
+            "rms_K": 0.005994042627377324,
+            "max_K": 0.08126084737702399,
+            "span_K": 6.540229997918349,
+            "sampling_time": null
+          }
+        }
+      }
+    },
+    "case106": {
+      "case": 106,
+      "old": {
+        "dimension": 3,
+        "elements": 14870,
+        "dofs": 25355,
+        "order_min": 2,
+        "order_max": 2,
+        "volume": 0.00036399999999999914,
+        "origin": [
+          0.1,
+          -0.05,
+          0.02
+        ],
+        "size": [
+          0.20000000000000004,
+          0.1,
+          0.02
+        ]
+      },
+      "new": {
+        "dimension": 3,
+        "elements": 44887,
+        "dofs": 70967,
+        "order_min": 2,
+        "order_max": 2,
+        "volume": 0.00036400000000000023,
+        "origin": [
+          0.1,
+          -0.05,
+          0.02
+        ],
+        "size": [
+          0.20000000000000004,
+          0.1,
+          0.02
+        ]
+      },
+      "v1_sha256": {
+        "ref.mesh": "2fc6f0ff6ea63cc24e1ad7929358eb5941ac933aea3b0ad97a1dc6df16374107",
+        "ref.gf": "2d62c3de774a270542c1c400748cd10db7d59fd70170ebdfd0d9ad465a34112e",
+        "ref.meta": "afb18d3e79dda7b3de74bf7c33a0a5e6069dc0fee574663542764aa25e02a54c"
+      },
+      "sha256": {
+        "ref.mesh": "11e7578c35bfa1fb811768d53a36d5ab08d9cb4e9e27aa0221b5e9372f5a489d",
+        "ref.gf": "de16545de37429c51b38bc79c0f965b8ec54197ea2f76378feb5737a1397f7fd",
+        "ref.meta": "5cf80e2296d857fa34b44cfe401251ac1eb9e1ae84f57d9c58c915ec909e4fb3"
+      },
+      "t_end_s": 200.0,
+      "old_to_new": {
+        "points": 4913,
+        "solid": 4488,
+        "max_K": 0.21115396989596036,
+        "rms_K": 0.016103424421065826
+      },
+      "mapped_parent": {
+        "points": 4913,
+        "solid": 4488,
+        "max_K": 1.2789769243681803e-13,
+        "rms_K": 2.0295544718298686e-14
+      },
+      "status": "upgraded"
+    },
+    "case107": {
+      "case": 107,
+      "old": {
+        "dimension": 3,
+        "elements": 6480,
+        "dofs": 61831,
+        "order_min": 2,
+        "order_max": 2,
+        "volume": 1.1999999999998953e-05,
+        "origin": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.002,
+          0.1,
+          0.06
+        ]
+      },
+      "new": {
+        "dimension": 3,
+        "elements": 15360,
+        "dofs": 140553,
+        "order_min": 2,
+        "order_max": 2,
+        "volume": 1.2000000000000586e-05,
+        "origin": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.002,
+          0.1,
+          0.06
+        ]
+      },
+      "v1_sha256": {
+        "ref.mesh": "2b0f71ffcdc8a33d8dec1377892bd9f2ceab43eb7e1240aab3d6c29bc581512b",
+        "ref.gf": "ee3cb13f3d2d77e870267b1c2fc22cf4ad74d96153ea48d67f7d5546e99fe9b6",
+        "ref.meta": "f5735ea0d5fd28358cafa450c1384e530c4db8804d4bea9783ed572d128d7dc2"
+      },
+      "sha256": {
+        "ref.mesh": "00ab900a5280c32e5317f0cdd24ffaf4a2866866ddbfe542a9ae2a3326df17e6",
+        "ref.gf": "7010534d9faf86ed0f554bd292d9951b09a1e6851de0e705fe1cf0bf3fea8e33",
+        "ref.meta": "f5735ea0d5fd28358cafa450c1384e530c4db8804d4bea9783ed572d128d7dc2"
+      },
+      "t_end_s": 1.0,
+      "old_to_new": {
+        "points": 4913,
+        "solid": 4913,
+        "max_K": 0.010564891588234815,
+        "rms_K": 0.0010931756437432241
+      },
+      "mapped_parent": {
+        "points": 4913,
+        "solid": 4913,
+        "max_K": 1.0658141036401503e-14,
+        "rms_K": 1.2248791711832652e-15
+      },
+      "status": "upgraded"
+    },
+    "case108": {
+      "case": 108,
+      "old": {
+        "dimension": 3,
+        "elements": 11200,
+        "dofs": 98415,
+        "order_min": 2,
+        "order_max": 2,
+        "volume": 9.600000000000001e-06,
+        "origin": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.04,
+          0.04000000000000001,
+          0.006
+        ]
+      },
+      "new": {
+        "dimension": 3,
+        "elements": 22472,
+        "dofs": 194633,
+        "order_min": 2,
+        "order_max": 2,
+        "volume": 9.599999999999996e-06,
+        "origin": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.04,
+          0.04000000000000001,
+          0.006
+        ]
+      },
+      "v1_sha256": {
+        "ref.mesh": "9238ca2e7d86020545c3f29872be254921d38126f5264638b3abd38316f54459",
+        "ref.gf": "9200cd1ae802b69aec6a58b2ad2977ffd64fde95dec662e8c3853939c66e03df",
+        "ref.meta": "815f56323b7c242b0837d099a77dc1a9f649d0eda63470a17e08054797fb8580"
+      },
+      "sha256": {
+        "ref.mesh": "cd9a495c766599668493c81c2cede64a1256f5bf302c291925daa968e353d284",
+        "ref.gf": "dc5bd1e6b41699289058e1581000a192693b7a4d03e4fd14038594144d42a806",
+        "ref.meta": "815f56323b7c242b0837d099a77dc1a9f649d0eda63470a17e08054797fb8580"
+      },
+      "t_end_s": null,
+      "old_to_new": {
+        "points": 2209,
+        "solid": 2209,
+        "max_K": 0.1079745653251507,
+        "rms_K": 0.009477200042763255
+      },
+      "status": "upgraded"
+    },
+    "case109": {
+      "case": 109,
+      "old": {
+        "dimension": 3,
+        "elements": 13197,
+        "dofs": 23054,
+        "order_min": 2,
+        "order_max": 2,
+        "volume": 1.2032000000000016e-05,
+        "origin": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.05,
+          0.04,
+          0.008
+        ]
+      },
+      "new": {
+        "dimension": 3,
+        "elements": 31517,
+        "dofs": 51842,
+        "order_min": 2,
+        "order_max": 2,
+        "volume": 1.2031999999999965e-05,
+        "origin": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.05,
+          0.04,
+          0.008
+        ]
+      },
+      "v1_sha256": {
+        "ref.mesh": "2b10172dc51718a11d4e07b93ebee2f37c4b240095b95ae30e9eb79b007801b6",
+        "ref.gf": "a35d2ab46d685b317291600c99bfbf19da98555413a33bfb2032deab635f458c",
+        "ref.meta": "815f56323b7c242b0837d099a77dc1a9f649d0eda63470a17e08054797fb8580"
+      },
+      "sha256": {
+        "ref.mesh": "59827d137a94f40f2ca9994baa91333aeeb8b26f362b20c3a51fdbc12cf1acde",
+        "ref.gf": "36ff65bdf5b4adf786feb8338885eb380dfe1c557f088c431524a4b34a79ae21",
+        "ref.meta": "815f56323b7c242b0837d099a77dc1a9f649d0eda63470a17e08054797fb8580"
+      },
+      "t_end_s": null,
+      "old_to_new": {
+        "points": 2212,
+        "solid": 1723,
+        "max_K": 0.008833635503677328,
+        "rms_K": 0.0009913028170518367
+      },
+      "status": "upgraded"
+    },
+    "case110": {
+      "case": 110,
+      "old": {
+        "dimension": 3,
+        "elements": 18517,
+        "dofs": 34606,
+        "order_min": 2,
+        "order_max": 2,
+        "volume": 1.8080000000000023e-05,
+        "origin": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.05,
+          0.04,
+          0.018
+        ]
+      },
+      "new": {
+        "dimension": 3,
+        "elements": 126662,
+        "dofs": 203392,
+        "order_min": 2,
+        "order_max": 2,
+        "volume": 1.8079999999999945e-05,
+        "origin": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.05,
+          0.04,
+          0.018
+        ]
+      },
+      "v1_sha256": {
+        "ref.mesh": "e35cb4623c48716ae50f882b395e82cbc8abb0333a8e7b184318be4b0646b372",
+        "ref.gf": "9d6e38b08afa6e60642033ec1a36740e823b974bf0c3cc5c1fdb73f7e729d28f",
+        "ref.meta": "815f56323b7c242b0837d099a77dc1a9f649d0eda63470a17e08054797fb8580"
+      },
+      "sha256": {
+        "ref.mesh": "340e0205f790794ff5f75b158af721b00b34c00e0f5f81aeab490e5f1c4fbd0d",
+        "ref.gf": "6d98ad99e41292227ddb867c96ecfe9579ad258cdd652a32fc34a3871161470a",
+        "ref.meta": "815f56323b7c242b0837d099a77dc1a9f649d0eda63470a17e08054797fb8580"
+      },
+      "t_end_s": null,
+      "old_to_new": {
+        "points": 2241,
+        "solid": 926,
+        "max_K": 0.018952460416485906,
+        "rms_K": 0.005334312494318864
+      },
+      "status": "upgraded"
+    },
+    "case111": {
+      "case": 111,
+      "old": {
+        "dimension": 3,
+        "elements": 18517,
+        "dofs": 34606,
+        "order_min": 2,
+        "order_max": 2,
+        "volume": 1.8080000000000023e-05,
+        "origin": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.05,
+          0.04,
+          0.018
+        ]
+      },
+      "new": {
+        "dimension": 3,
+        "elements": 126662,
+        "dofs": 203392,
+        "order_min": 2,
+        "order_max": 2,
+        "volume": 1.8079999999999945e-05,
+        "origin": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.05,
+          0.04,
+          0.018
+        ]
+      },
+      "v1_sha256": {
+        "ref.mesh": "e35cb4623c48716ae50f882b395e82cbc8abb0333a8e7b184318be4b0646b372",
+        "ref.gf": "9d6e38b08afa6e60642033ec1a36740e823b974bf0c3cc5c1fdb73f7e729d28f",
+        "ref.meta": "815f56323b7c242b0837d099a77dc1a9f649d0eda63470a17e08054797fb8580"
+      },
+      "sha256": {
+        "ref.mesh": "340e0205f790794ff5f75b158af721b00b34c00e0f5f81aeab490e5f1c4fbd0d",
+        "ref.gf": "6d98ad99e41292227ddb867c96ecfe9579ad258cdd652a32fc34a3871161470a",
+        "ref.meta": "815f56323b7c242b0837d099a77dc1a9f649d0eda63470a17e08054797fb8580"
+      },
+      "t_end_s": null,
+      "old_to_new": {
+        "points": 2241,
+        "solid": 926,
+        "max_K": 0.018952460416485906,
+        "rms_K": 0.005334312494318864
+      },
+      "status": "upgraded",
+      "v1_reference_case": "case110"
+    },
+    "case112": {
+      "case": 112,
+      "old": {
+        "dimension": 3,
+        "elements": 1536,
+        "dofs": 2145,
+        "order_min": 1,
+        "order_max": 1,
+        "volume": 4.000000000000103e-05,
+        "origin": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.1,
+          0.04,
+          0.01
+        ]
+      },
+      "new": {
+        "dimension": 3,
+        "elements": 1536,
+        "dofs": 2145,
+        "order_min": 1,
+        "order_max": 1,
+        "volume": 4.000000000000103e-05,
+        "origin": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.1,
+          0.04,
+          0.01
+        ]
+      },
+      "v1_sha256": {
+        "ref.mesh": "0557aa73366b5347d7a026f737c0a6c142cdaf7e8a44d23dcc2a05f4017c1708",
+        "ref.gf": "b3af49e16e44038faa7c7f345d0e0e4bf2098cd478f7289878d9ac97ddd6afe7"
+      },
+      "sha256": {
+        "ref.mesh": "0557aa73366b5347d7a026f737c0a6c142cdaf7e8a44d23dcc2a05f4017c1708",
+        "ref.gf": "b3af49e16e44038faa7c7f345d0e0e4bf2098cd478f7289878d9ac97ddd6afe7"
+      },
+      "t_end_s": null,
+      "old_to_new": {
+        "points": 4913,
+        "solid": 4913,
+        "max_K": 0.0,
+        "rms_K": 0.0
+      },
+      "analytic_old": {
+        "points": 4913,
+        "solid": 4913,
+        "max_K": 4.263256414560601e-14,
+        "rms_K": 8.464951315729768e-15
+      },
+      "analytic_new": {
+        "points": 4913,
+        "solid": 4913,
+        "max_K": 4.263256414560601e-14,
+        "rms_K": 8.464951315729768e-15
+      },
+      "status": "precision_floor"
+    },
+    "case113": {
+      "case": 113,
+      "old": {
+        "dimension": 2,
+        "elements": 15360,
+        "dofs": 61953,
+        "order_min": 2,
+        "order_max": 2,
+        "volume": 0.6000000000000207,
+        "origin": [
+          0,
+          0
+        ],
+        "size": [
+          0.6,
+          1
+        ]
+      },
+      "new": {
+        "dimension": 2,
+        "elements": 34560,
+        "dofs": 139009,
+        "order_min": 2,
+        "order_max": 2,
+        "volume": 0.5999999999997682,
+        "origin": [
+          0,
+          0
+        ],
+        "size": [
+          0.6,
+          1
+        ]
+      },
+      "v1_sha256": {
+        "ref.mesh": "879161f53e7bae957d51714f6e90516296eb1e43f7aec2101e7dfc9f6b4e49aa",
+        "ref.gf": "d769e8016e4db356258f44cd72fbe04128787f2b0bde298eebad81aaf27fe66f"
+      },
+      "sha256": {
+        "ref.mesh": "ff3429ffd9604fe490bef2c86945a9d402d71ebdbb9fa1a8efc934759cacd398",
+        "ref.gf": "3a4915e31b374d1fb19947b2e93cb94063b3bf3a7804376151112c4d6507c70a"
+      },
+      "t_end_s": null,
+      "old_to_new": {
+        "points": 1681,
+        "solid": 1681,
+        "max_K": 0.00883926746703878,
+        "rms_K": 0.00021892131507978405
+      },
+      "published_point_E": {
+        "temperature_C": 18.253756618006395,
+        "target_C": 18.3,
+        "relative_error": 0.0025269607646778813,
+        "limit": 0.03,
+        "passed": true
+      },
+      "status": "upgraded"
+    },
+    "case114": {
+      "case": 114,
+      "old": {
+        "dimension": 2,
+        "elements": 25600,
+        "dofs": 103041,
+        "order_min": 2,
+        "order_max": 2,
+        "volume": 0.01000000000000382,
+        "origin": [
+          0,
+          0
+        ],
+        "size": [
+          0.1,
+          0.1
+        ]
+      },
+      "new": {
+        "dimension": 2,
+        "elements": 57600,
+        "dofs": 231361,
+        "order_min": 2,
+        "order_max": 2,
+        "volume": 0.009999999999997058,
+        "origin": [
+          0,
+          0
+        ],
+        "size": [
+          0.1,
+          0.1
+        ]
+      },
+      "v1_sha256": {
+        "ref.mesh": "00f90392fccae52d9433b76226c5cf75f21cab645b8e5bd4b2334e81328c10b9",
+        "ref.gf": "52ac14937345bbb7484a5d8e398c2562841ddc307cbc2421f549a289c8e00e3c"
+      },
+      "sha256": {
+        "ref.mesh": "7639f85138ff7a748843fcf4352690cb2ced1b37646a9bf72e0c624143459265",
+        "ref.gf": "8b5375fa4a7c6d3781eba82021da3009518fc670e65d358017ccdf7f842c418e"
+      },
+      "t_end_s": null,
+      "old_to_new": {
+        "points": 1681,
+        "solid": 1681,
+        "max_K": 0.018199147627768752,
+        "rms_K": 0.0010735119123301768
+      },
+      "status": "upgraded"
+    },
+    "case115": {
+      "case": 115,
+      "old": {
+        "dimension": 2,
+        "elements": 25600,
+        "dofs": 27217,
+        "order_min": 1,
+        "order_max": 1,
+        "volume": 9.999999999996328e-07,
+        "origin": [
+          0,
+          0
+        ],
+        "size": [
+          0.1,
+          1e-05
+        ]
+      },
+      "new": {
+        "dimension": 2,
+        "elements": 76800,
+        "dofs": 80025,
+        "order_min": 1,
+        "order_max": 1,
+        "volume": 1.000000000000379e-06,
+        "origin": [
+          0,
+          0
+        ],
+        "size": [
+          0.1,
+          1e-05
+        ]
+      },
+      "v1_sha256": {
+        "ref.mesh": "b70996cb7b9655e4638e61465fb8561f13e3b256638d973712523d214c9dedd9",
+        "ref.gf": "ca57886fe2721bf77f93d78673ca48cd48445e4600b9abdf52328d66269d0044"
+      },
+      "sha256": {
+        "ref.mesh": "de242b7370b88908416cce9572153ed9add32dc4a20b39e700fe3cabbdd7cef1",
+        "ref.gf": "9435575a924067a37aa1f64c3715c4905f6d54df9e92a5ef7bf007cbdbfcf47c"
+      },
+      "t_end_s": null,
+      "old_to_new": {
+        "points": 1681,
+        "solid": 1681,
+        "max_K": 0.00017196659923968127,
+        "rms_K": 4.136662580185841e-05
+      },
+      "analytic_old": {
+        "points": 1681,
+        "solid": 1681,
+        "max_K": 0.00017428550417264432,
+        "rms_K": 4.334832943361164e-05
+      },
+      "analytic_new": {
+        "points": 1681,
+        "solid": 1681,
+        "max_K": 6.974446279173208e-06,
+        "rms_K": 2.7120810189939138e-06
+      },
+      "status": "upgraded"
+    },
+    "case116": {
+      "case": 116,
+      "old": {
+        "dimension": 2,
+        "elements": 800,
+        "dofs": 4005,
+        "order_min": 2,
+        "order_max": 2,
+        "volume": 4.000000000000045e-05,
+        "origin": [
+          0,
+          0
+        ],
+        "size": [
+          0.02,
+          0.002
+        ]
+      },
+      "new": {
+        "dimension": 2,
+        "elements": 1600,
+        "dofs": 28809,
+        "order_min": 4,
+        "order_max": 4,
+        "volume": 4.0000000000001074e-05,
+        "origin": [
+          0,
+          0
+        ],
+        "size": [
+          0.02,
+          0.002
+        ]
+      },
+      "v1_sha256": {
+        "ref.mesh": "a3df827b9e5e7ce421c4912b1a0db326f6bda764b679f8d457688c05993ca64a",
+        "ref.gf": "2edabcd53170ea8345a3c53e3610b248021b822436b156aa700281c8566598c4",
+        "ref.meta": "db2bccd6ed84b847f95533c4daca28071b3150c95adf41723b56c2d9bafe22eb"
+      },
+      "sha256": {
+        "ref.mesh": "18d9c4fe6c0e2aabeed9adb4055f10b75a47cf675b28ca95ab7b80d146325fad",
+        "ref.gf": "dc7676f2e6cae4dd8facff2179d624df66d26456d8ec6f4733daceb675aed5ab",
+        "ref.meta": "db2bccd6ed84b847f95533c4daca28071b3150c95adf41723b56c2d9bafe22eb"
+      },
+      "t_end_s": 60.0,
+      "old_to_new": {
+        "points": 483,
+        "solid": 483,
+        "max_K": 8.992967792664786e-08,
+        "rms_K": 4.5657949805602724e-08
+      },
+      "analytic_old": {
+        "points": 483,
+        "solid": 483,
+        "max_K": 8.992967792664786e-08,
+        "rms_K": 4.5657949467972877e-08
+      },
+      "analytic_new": {
+        "points": 483,
+        "solid": 483,
+        "max_K": 3.552713678800501e-14,
+        "rms_K": 9.93745302456788e-15
+      },
+      "status": "upgraded"
+    },
+    "case117": {
+      "case": 117,
+      "old": {
+        "dimension": 3,
+        "elements": 4788,
+        "dofs": 41925,
+        "order_min": 2,
+        "order_max": 2,
+        "volume": 1.6000000000000016e-05,
+        "origin": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.01,
+          0.04,
+          0.04
+        ]
+      },
+      "new": {
+        "dimension": 3,
+        "elements": 38304,
+        "dofs": 320705,
+        "order_min": 2,
+        "order_max": 2,
+        "volume": 1.600000000000027e-05,
+        "origin": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.01,
+          0.04,
+          0.04
+        ]
+      },
+      "v1_sha256": {
+        "ref.mesh": "c6daec5ef0263dbdf143236031782cb86e642b8bd795fad7bcaca649b8ed2750",
+        "ref.gf": "67ce10103a81bc208dc34f7ce730892163b51d73891317faeecc05acb64b510c",
+        "ref.meta": "4d11d118e2fa70827c97605ebdf601fa5facf3e009925cc04c52f11ed53dca60"
+      },
+      "sha256": {
+        "ref.mesh": "399e93058870adb62803997149c64dc024fd47241e42f2307385637545131212",
+        "ref.gf": "c5b507fc2f233cb7be1da24786a1f3adc44f0974293421873f8eb9d04e182ef4",
+        "ref.meta": "4d11d118e2fa70827c97605ebdf601fa5facf3e009925cc04c52f11ed53dca60"
+      },
+      "t_end_s": 10.0,
+      "old_to_new": {
+        "points": 5480,
+        "solid": 5480,
+        "max_K": 0.05711347986904869,
+        "rms_K": 0.003610094888097209
+      },
+      "analytic_old": {
+        "points": 5480,
+        "solid": 5480,
+        "max_K": 0.07238781333835931,
+        "rms_K": 0.0038798219140768514
+      },
+      "analytic_new": {
+        "points": 5480,
+        "solid": 5480,
+        "max_K": 0.01527433346931062,
+        "rms_K": 0.0007133856297988681
+      },
+      "status": "upgraded"
+    },
+    "case118": {
+      "case": 118,
+      "old": {
+        "dimension": 3,
+        "elements": 3072,
+        "dofs": 27489,
+        "order_min": 2,
+        "order_max": 2,
+        "volume": 4.80000000000013e-05,
+        "origin": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.06,
+          0.04,
+          0.02
+        ]
+      },
+      "new": {
+        "dimension": 3,
+        "elements": 24576,
+        "dofs": 208065,
+        "order_min": 2,
+        "order_max": 2,
+        "volume": 4.8000000000007665e-05,
+        "origin": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.06,
+          0.04,
+          0.02
+        ]
+      },
+      "v1_sha256": {
+        "ref.mesh": "bc566b1bedd2062f1c1d545242bcb73db1ae70600e96079db044721240b1238e",
+        "ref.gf": "d3f5da3435fc6de7462dd198a60d46393a8fb046a53426fb5eaef3c1bb348d16",
+        "ref.meta": "15bc60ccf53cfaa99378e281d30f77d1fea9533329aa9cf471fb96ca9cd82fbb"
+      },
+      "sha256": {
+        "ref.mesh": "8fedf8d3a94e21f2666caf16e6e050604c97ec367b03c40f96530725ad5ab978",
+        "ref.gf": "f124f72c6538b712e3cfe3322afc647c74d41fe392df8f54233263c5a4b01f8e",
+        "ref.meta": "15bc60ccf53cfaa99378e281d30f77d1fea9533329aa9cf471fb96ca9cd82fbb"
+      },
+      "t_end_s": 120.0,
+      "old_to_new": {
+        "points": 5256,
+        "solid": 5256,
+        "max_K": 0.0003085391340391652,
+        "rms_K": 0.00015747072300722846
+      },
+      "analytic_old": {
+        "points": 5256,
+        "solid": 5256,
+        "max_K": 0.00031499887888486455,
+        "rms_K": 0.00015829293857837272
+      },
+      "analytic_new": {
+        "points": 5256,
+        "solid": 5256,
+        "max_K": 4.133126205374538e-05,
+        "rms_K": 1.4210929446647057e-05
+      },
+      "status": "upgraded"
+    },
+    "case119": {
+      "case": 119,
+      "old": {
+        "dimension": 3,
+        "elements": 160,
+        "dofs": 2889,
+        "order_min": 2,
+        "order_max": 2,
+        "volume": 9.999999999999982e-06,
+        "origin": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.1,
+          0.01,
+          0.01
+        ]
+      },
+      "new": {
+        "dimension": 3,
+        "elements": 320,
+        "dofs": 5769,
+        "order_min": 2,
+        "order_max": 2,
+        "volume": 9.999999999999972e-06,
+        "origin": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.1,
+          0.01,
+          0.01
+        ]
+      },
+      "v1_sha256": {
+        "ref.mesh": "ef3176910998984973568c3675d4c7896941bd037b8a74c317a7ba98f9837ba7",
+        "ref.gf": "7a3c5bb0b06b365d339cc37a5f9c404f3a733ca7c9f9e789b8aad0fc445ecbd3",
+        "ref.meta": "22c8d829df391f69f9a20733906b45cf23ebb60acf7630b0e892ad4973fc1989"
+      },
+      "sha256": {
+        "ref.mesh": "34c0f4d08a9157b66eca220e0516d727a74a16699fc4ae090562fcc185339aa1",
+        "ref.gf": "324e7dcd303e324962f6f834064fefd1a75b3469a067cb554d8e3dcac65be6f4",
+        "ref.meta": "22c8d829df391f69f9a20733906b45cf23ebb60acf7630b0e892ad4973fc1989"
+      },
+      "t_end_s": 32.0,
+      "old_to_new": {
+        "points": 774,
+        "solid": 774,
+        "max_K": 0.00010226186538631055,
+        "rms_K": 2.1123047865414866e-05
+      },
+      "analytic_old": {
+        "points": 774,
+        "solid": 774,
+        "max_K": 0.00010417231406734118,
+        "rms_K": 2.1204710451724678e-05
+      },
+      "analytic_new": {
+        "points": 774,
+        "solid": 774,
+        "max_K": 1.4933165203956378e-05,
+        "rms_K": 2.8055105748750927e-06
+      },
+      "status": "upgraded"
+    }
+  },
+  "case111_p3_rescoring": {
+    "v1": {
+      "baseline": {
+        "field_sha256": "d5211aaa134b36433078948915938b6ed3b9d8ad377b157c9c914f47b1200908",
+        "max_K": 0.015664958787766636,
+        "rms_K": 0.0031803649782803146,
+        "solid_samples": 926
+      },
+      "p": {
+        "field_sha256": "806049ced525ce23e33ca24862a880c289d79c4b0a051bc23f2f089b9666f246",
+        "max_K": 0.02071756770847344,
+        "rms_K": 0.005477943956219026,
+        "solid_samples": 926
+      },
+      "h": {
+        "field_sha256": "d6a67c07e594f00744f22a2db1ef5a74c07207dd7ef4d780d893b361dff7a6c8",
+        "max_K": 0.02098944262499458,
+        "rms_K": 0.005953177405706613,
+        "solid_samples": 926
+      }
+    },
+    "v2": {
+      "baseline": {
+        "field_sha256": "d5211aaa134b36433078948915938b6ed3b9d8ad377b157c9c914f47b1200908",
+        "max_K": 0.018022491081168823,
+        "rms_K": 0.003204136370989338,
+        "solid_samples": 926
+      },
+      "p": {
+        "field_sha256": "806049ced525ce23e33ca24862a880c289d79c4b0a051bc23f2f089b9666f246",
+        "max_K": 0.007508923685648483,
+        "rms_K": 0.0009164604418270659,
+        "solid_samples": 926
+      },
+      "h": {
+        "field_sha256": "d6a67c07e594f00744f22a2db1ef5a74c07207dd7ef4d780d893b361dff7a6c8",
+        "max_K": 0.00619874617987648,
+        "rms_K": 0.0009455436039067185,
+        "solid_samples": 926
+      }
+    }
+  }
+}

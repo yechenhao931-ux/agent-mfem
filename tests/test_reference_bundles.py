@@ -91,6 +91,7 @@ class ReferenceBundleTests(unittest.TestCase):
                     self.assertEqual(module.main(),0)
                 self.assertEqual(install.call_count,1)
                 self.assertEqual(install.call_args.args[0],number)
+            self.assertEqual(install.call_args.args[1].name,'reference_fine')
 
 
 if __name__=='__main__':

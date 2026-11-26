@@ -183,7 +183,7 @@ def main():
     if result['passed']:
         from scripts.prepare_references import install_reference
         base,fine = result['references']['reference'],result['references']['reference_fine']
-        install_reference(119,work/'reference',base['error']['max_K'],fine['error']['max_K'],
+        install_reference(119,work/'reference_fine',base['error']['max_K'],fine['error']['max_K'],
                           base['ascii_series'] and fine['ascii_series'])
     print(json.dumps(result['checks'],indent=2))
     print(f'Report: {work / "verification.json"}')

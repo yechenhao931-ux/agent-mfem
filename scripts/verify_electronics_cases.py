@@ -171,11 +171,11 @@ def verify(case, work):
             mesh = candidate/dsl.domain.mesh.msh_file
         elif case == 108:
             finer = copy.deepcopy(raw)
-            finer["domain"]["mesh"]["resolution"] = [30,30,6]
+            finer["domain"]["mesh"]["resolution"] = [36,36,8]
             mesh = build_mesh(HeatDSL.from_dict(finer),folder)
         else:
             mesh = folder/"mesh.msh"
-            run([gmsh_bin(),raw["domain"]["mesh"]["geo_file"],"-setnumber","lc","0.00175",
+            run([gmsh_bin(),raw["domain"]["mesh"]["geo_file"],"-setnumber","lc",str({109: .00125, 110: .0009}[case]),
                  "-3","-format","msh22","-o",mesh],folder,folder/"mesh.log")
         run([binary,"-m",mesh,"-o","2"],folder,folder/"run.log")
         exports[level] = check_reference_export(folder)

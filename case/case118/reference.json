@@ -18,15 +18,16 @@
   "source_url": "https://doi.org/10.1080/10407790190053761",
   "parameter_origin": "project_selected_adaptation_not_published_numeric_table",
   "field_format": "MFEM H1 order 2",
+  "export_level": "fine",
   "llm_calls": 0,
   "files": {
     "ref.mesh": {
-      "sha256": "bc566b1bedd2062f1c1d545242bcb73db1ae70600e96079db044721240b1238e",
-      "bytes": 364946
+      "sha256": "8fedf8d3a94e21f2666caf16e6e050604c97ec367b03c40f96530725ad5ab978",
+      "bytes": 2801528
     },
     "ref.gf": {
-      "sha256": "d3f5da3435fc6de7462dd198a60d46393a8fb046a53426fb5eaef3c1bb348d16",
-      "bytes": 519345
+      "sha256": "f124f72c6538b712e3cfe3322afc647c74d41fe392df8f54233263c5a4b01f8e",
+      "bytes": 3930759
     },
     "ref.meta": {
       "sha256": "15bc60ccf53cfaa99378e281d30f77d1fea9533329aa9cf471fb96ca9cd82fbb",
@@ -36,13 +37,13 @@
   "source_sha256": {
     "case/case118/reference.cpp": "ad61cc71117b098bc3b907e973254b5cd0ee4bbde5cabeaa3e0cb1e367c17d29",
     "scripts/case118_reference.py": "fa2527daa9b72c7d213dbe47641ef05dccb9baa9036b9c2dd705f7ef35c8de2a",
-    "scripts/verify_case118.py": "68fc617e6a5444fbb0db22671859ed035399596e4ba9e81d8ecaca0a08c0a547",
-    "scripts/prepare_references.py": "c3abbcea4bb8262af946adcd8c39f36048c9149ab582040001859e05f9db72b8"
+    "scripts/verify_case118.py": "c374df4c88573885347f8f0175446c400be2b88baadcc34b3a50a68e939ec501",
+    "scripts/prepare_references.py": "01e10bbb867d5f83640f04f8517d7a9aac9984e7fa6bcdc9f8dde3b7114a0091"
   },
   "validation": {
     "samples": 5256,
-    "max_K": 0.00031499887888486455,
-    "rms_K": 0.00015829293857837272,
+    "max_K": 4.133126205374538e-05,
+    "rms_K": 1.4210929446647057e-05,
     "limit_K": 0.001,
     "passed": true
   },

@@ -315,7 +315,7 @@ python display/paraview_to_html.py workspace/flow_out/solution \
 
 ### case9 独立参考解验证
 
-case9 另外保存了独立手写几何、P2 参考程序以及空间、时间和联合加密检查；候选 DSL 使用 P1、`dt=1 s`，默认参考使用 P2、`dt=0.5 s`，在 t=200 s 比较。
+case9 另外保存了独立手写几何、P2 参考程序以及空间、时间和联合加密检查；候选 DSL 使用 P1、`dt=1 s`，基准网格用 P2、`dt=0.5 s`，v2 参考用联合加密后的 `dt=0.25 s`，在 t=200 s 比较。
 
 ![case9 空间、时间和联合加密验证结果](docs/assets/case9-verification.png)
 
@@ -339,10 +339,13 @@ python scripts/verify_case101.py
 
 ### 复现实验
 
-先构建并检查 case9 的参考场，再运行 NL 重复测试：
+case1–9 与 case100–119 的本地评分使用 v2 参考场。历史表格保留各自原始参考版本。[v2 构建参数与验证记录](docs/REFERENCE_PRECISION_V2.md)
+
+如果本地缺少 case9 的参考场，可先生成并安装细网格结果，再运行 NL 重复测试。
 
 ```bash
 python scripts/verify_case9.py
+cp out/case9/space_time_refined/ref.{mesh,gf,meta} case/case9/
 python scripts/repeat_case.py case/case9 -k 5 \
   --tol 0.0834 --temperature 1.0 --probe 25
 ```

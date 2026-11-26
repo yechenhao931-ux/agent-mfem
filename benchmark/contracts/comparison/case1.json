@@ -44,7 +44,7 @@
   },
   "reference_files_sha256": {
     "scripts/case1_reference.py": "86d986fd1ce4dc8dc783b6e37c2d58edcdc307e3ea976f87dd0a48afd329a9d4",
-    "case/case1/reference.cpp": "4cb489a18b180477f8157e1a9b2e50d2916e9c7cb0d6ef99455be78055594102"
+    "case/case1/reference.cpp": "c9affba89f0c2c60ed64f8cdd86f73a3f43e571558845e605085771c4cf23c50"
   },
   "final_time_s": null,
   "probe_per_axis": 41,

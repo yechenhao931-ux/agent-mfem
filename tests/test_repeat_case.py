@@ -2,6 +2,7 @@
 import asyncio
 import copy
 from contextlib import redirect_stdout, redirect_stderr
+import hashlib
 import io
 import json
 from pathlib import Path
@@ -122,7 +123,10 @@ class RepeatReportTests(unittest.TestCase):
                 self.assertEqual(asyncio.run(repeat.main()), 0)
             self.assertEqual(one.call_args.kwargs["accuracy_policy"].mode, "report")
             metadata = next((root / "workspace").glob("**/experiment.json"))
-            self.assertEqual(json.loads(metadata.read_text())["accuracy_policy"]["mode"], "report")
+            experiment = json.loads(metadata.read_text())
+            self.assertEqual(experiment["accuracy_policy"]["mode"], "report")
+            self.assertEqual(experiment["reference_files_sha256"],
+                             {"ref.gf": hashlib.sha256(b"mock reference").hexdigest()})
 
 
 if __name__ == "__main__":

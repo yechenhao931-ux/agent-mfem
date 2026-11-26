@@ -126,7 +126,7 @@ def verify(work: Path) -> dict:
     if not ok:
         raise RuntimeError(log)
     refs, samples = {}, {}
-    for label, nx, ny in (("reference", 800, 8), ("reference_fine", 1600, 16)):
+    for label, nx, ny in (("reference", 1600, 16), ("reference_fine", 3200, 24)):
         print(f"Independent SciPy Q1 reference: {nx} x {ny}", flush=True)
         folder = work / label
         folder.mkdir()
