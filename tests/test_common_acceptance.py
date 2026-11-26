@@ -150,6 +150,35 @@ class CommonProtocolTests(unittest.TestCase):
         adapter.assert_not_called()
         self.assertEqual(result['overall'],'incomplete')
 
+    def test_case118_flexible_timestep_cadence_and_early_field_check(self):
+        contract = acceptance.load_contract('case118')
+        points = acceptance.sample_points(contract)
+        self.assertEqual(len(set(points)), 9**3 + 26)
+        self.assertIn((.06, .04, .02), points)
+        self.assertIn((0., .02, .01), points)
+        model = deepcopy(contract.expected_model)
+        model['time'].update(dt=.25, scheme='backward_euler')
+        meta = dict(self.metadata, problem_type='transient', model_spec=model, final_time=120.)
+        temps = {t: acceptance.analytic_values('case118', points, t) for t in contract.sampled_times_s}
+        def grade(stamps, early_shift=0.):
+            def sample(parts, *_):
+                t = parts[0]
+                return [x + (early_shift if t == 1 else 0.) for x in temps[t]]
+            info = dict(dimension=3, origin=model['origin'], size=model['size'], volume=.06*.04*.02)
+            with patch.object(acceptance, 'inspect_field', return_value=info), \
+                 patch.object(acceptance, 'probe_field', return_value=temps[120]), \
+                 patch.object(acceptance, 'sample_vtu', side_effect=sample), \
+                 patch.object(acceptance, 'read_series', return_value=[(s, [s]) for s in stamps]):
+                return acceptance.evaluate_submission('case118', self.root, meta, True,
+                                                      prompt_sha256=contract.prompt_sha256)
+        # Extra non-integer output times and a different solver step are legal.
+        stamps = [i/2 for i in range(241)]
+        self.assertEqual(grade(stamps)['overall'], 'pass')
+        # Missing a non-observation frame matters only when the gap exceeds one second.
+        result = grade([t for t in range(121) if t != 7], early_shift=1.)
+        self.assertEqual({c['name'] for c in result['checks'] if c['status'] != 'pass'},
+                         {'output.series', 'field.time_1s'})
+
     def test_inconsistent_contract_cannot_be_loaded(self):
         from pydantic import ValidationError
         raw=acceptance.load_contract('case119').model_dump()

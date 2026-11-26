@@ -1,0 +1,395 @@
+{
+  "scope": "Developmental single-state experiment. Five paired samples per arm, alternating first arm. Candidate solves run once each; baseline is a fresh solve. Frozen numerical P2 reference, not an analytic truth. Each API call used a separate message history and no offline field data.",
+  "raw_directory": "workspace/decision_replay/case111_6fuae3tc",
+  "protocol": {
+    "case": "case111",
+    "decision": "P3/unrefined",
+    "source": {
+      "archive": "case111_adaptive_ntczf7v1",
+      "request_line": 11,
+      "request_line_sha256": "a5189cc729372d35b76d7dc1e52b8b102a2266bd4419935913b2d239ab2d9b45"
+    },
+    "commit": "19b5102eec0988ce445bdc2e073e98b6a908a14b",
+    "source_sha256": {
+      "benchmark/replays/case111_p3.json": "1b2740c51601b3733b7e5004d01feef338de6da8a2c423fd4563812cd21253a2",
+      "scripts/replay_case111_decision.py": "21b720b8b09285e178c58b4894a73177ec7d1139dab4bd544cfcfc5cbb45fee9",
+      "agent_mfem/accuracy.py": "d5e51583d0702cf9b8db36ae8196704b92da29e9b7cea58e9060bad8846922ac",
+      "agent_mfem/agent/dsl_fixer.py": "537c5ddac4447eaf63f2032b145acbd02f7f6ac70dee9cd654c99ca8182f1427",
+      "agent_mfem/runner.py": "03676b0aeb8cd5d4c2bfaaaab769c4954d6225620d27fc9033df478cd10df9e1",
+      "scripts/verify_electronics_cases.py": "8077571130c80d48d0497069b0d58b45be2cc847a6c58b82d60f4f678eb7d4df"
+    },
+    "reference": {
+      "case": 110,
+      "scope": "Same physics, frozen numerical P2 reference; not analytic truth",
+      "sha256": {
+        "ref.gf": "9d6e38b08afa6e60642033ec1a36740e823b974bf0c3cc5c1fdb73f7e729d28f",
+        "ref.mesh": "e35cb4623c48716ae50f882b395e82cbc8abb0333a8e7b184318be4b0646b372"
+      }
+    },
+    "policy": {
+      "enabled": true,
+      "mode": "adaptive",
+      "strategy": null,
+      "relative_target": 0.02,
+      "max_attempts": 5,
+      "max_order": 4,
+      "max_dofs": 400000,
+      "allow_order_increase": true,
+      "allow_mesh_refinement": true,
+      "allow_time_step_change": true,
+      "allow_solver_tol_change": false,
+      "allow_max_iter_change": true,
+      "temporal_strategy": "halve",
+      "temporal_target_k": null,
+      "temporal_max_pairs": 3,
+      "initial_parameters": [],
+      "temporal_adapt": true
+    },
+    "candidates": [
+      {
+        "path": "numerics.fem.order",
+        "value": 4,
+        "estimated_dofs": 48664
+      },
+      {
+        "path": "domain.mesh.refine",
+        "value": 1,
+        "estimated_dofs": 164240
+      }
+    ],
+    "samples_per_arm": 5,
+    "pair_order": "alternate, current_only first in odd pairs",
+    "model": "ecnu-max",
+    "temperature": 1.0,
+    "thinking": "disabled",
+    "max_requests_per_sample": 1
+  },
+  "common_request_sha256_after_removing_prior_rows": "c7d99cba4daf5541499e86dda54c591e7b2dc6973f83ce51005f9b029e14dee1",
+  "request_hash_encoding": "SHA-256 of sorted-key ensure_ascii=False Python JSON encoded as UTF-8, over messages and tools",
+  "samples": [
+    {
+      "pair": 1,
+      "arm": "current_only",
+      "log": "pair01_current_only.jsonl",
+      "action": "p",
+      "changes": [
+        [
+          "numerics.fem.order",
+          4
+        ]
+      ],
+      "rationale": "解在翅片与底座连接处梯度较平滑，当前 order=3 的 ZZ 指标 6.43% 远高于 2%，选择升阶到 4（估计自由度 48664，远低于加密到 refine=1 的 164240，预算更省）以提升梯度恢复精度并重算验证。",
+      "error": null,
+      "seconds": 7.146504417061806,
+      "usage": {
+        "prompt_tokens": 3105,
+        "completion_tokens": 141,
+        "total_tokens": 3246,
+        "token_source": "api_usage",
+        "usage_reported_calls": 1,
+        "usage_missing_calls": 0,
+        "usage_complete": true
+      },
+      "request_sha256": "c7d99cba4daf5541499e86dda54c591e7b2dc6973f83ce51005f9b029e14dee1",
+      "response_sha256": "ff95f44a7e36c552fdea442c07bed234f46e56c2b8023b712551eb805d4bd240"
+    },
+    {
+      "pair": 1,
+      "arm": "with_history",
+      "log": "pair01_with_history.jsonl",
+      "action": "p",
+      "changes": [
+        [
+          "numerics.fem.order",
+          4
+        ]
+      ],
+      "rationale": "ZZ 指标 0.0643 仍高于 2%;历次升阶(1→2→3)使指标单调下降且求解已收敛,导热场在恒 k、均匀热流与对流下光滑,故从 candidates 中选升阶到 order=4(约 4.9 万 dof,远低于 refine=1 的 16.4 万 dof),重算验证指标继续下降;物理条件、求解器容差与目标阈值均不改动。",
+      "error": null,
+      "seconds": 4.133772916975431,
+      "usage": {
+        "prompt_tokens": 4911,
+        "completion_tokens": 400,
+        "total_tokens": 5311,
+        "token_source": "api_usage",
+        "usage_reported_calls": 1,
+        "usage_missing_calls": 0,
+        "usage_complete": true
+      },
+      "request_sha256": "a11778472cdf3e4d2561aa3e032ebb9a0d4cc344b58e8e4792a1ee716227da86",
+      "response_sha256": "46c4dd1babed8aab6065fdda6d515facd87fbac71eecfb451abb5139afc6984a"
+    },
+    {
+      "pair": 2,
+      "arm": "with_history",
+      "log": "pair02_with_history.jsonl",
+      "action": "p",
+      "changes": [
+        [
+          "numerics.fem.order",
+          4
+        ]
+      ],
+      "rationale": "ZZ 指标 0.0643 仍高于 2% 目标;历次升阶(1→2: 0.202→0.105,2→3: 0.105→0.064)稳定高效下降,故采用候选动作升阶至 order=4(约 48664 dof,低于 refine=1 的 164240 dof),重算验证指标继续下降。",
+      "error": null,
+      "seconds": 2.7227310410235077,
+      "usage": {
+        "prompt_tokens": 4911,
+        "completion_tokens": 158,
+        "total_tokens": 5069,
+        "token_source": "api_usage",
+        "usage_reported_calls": 1,
+        "usage_missing_calls": 0,
+        "usage_complete": true
+      },
+      "request_sha256": "a11778472cdf3e4d2561aa3e032ebb9a0d4cc344b58e8e4792a1ee716227da86",
+      "response_sha256": "a881d7ba99c8c08801d6feb902ed8831e06f34d4ddf1d6e663f52e230c5d4b6e"
+    },
+    {
+      "pair": 2,
+      "arm": "current_only",
+      "log": "pair02_current_only.jsonl",
+      "action": "p",
+      "changes": [
+        [
+          "numerics.fem.order",
+          4
+        ]
+      ],
+      "rationale": "当前 order=3 的 ZZ 相对指标 6.43% 远超 2% 目标；解在光滑导热区且升阶代价最小（约 4.9 万自由度 vs 加密到 16.4 万），按 candidates 选择全局升阶到 p=4，随后重算验证指标。",
+      "error": null,
+      "seconds": 2.691114000044763,
+      "usage": {
+        "prompt_tokens": 3105,
+        "completion_tokens": 140,
+        "total_tokens": 3245,
+        "token_source": "api_usage",
+        "usage_reported_calls": 1,
+        "usage_missing_calls": 0,
+        "usage_complete": true
+      },
+      "request_sha256": "c7d99cba4daf5541499e86dda54c591e7b2dc6973f83ce51005f9b029e14dee1",
+      "response_sha256": "bfc49390d7937ad09e15d2027c82f472482da53ef254d50930c50193f28a9dfe"
+    },
+    {
+      "pair": 3,
+      "arm": "current_only",
+      "log": "pair03_current_only.jsonl",
+      "action": "p",
+      "changes": [
+        [
+          "numerics.fem.order",
+          4
+        ]
+      ],
+      "rationale": "ZZ 指标 0.0643 未达 2%，解在光滑固体导热中较平滑，从候选动作中选升阶：3→4 阶（约 48.7k DOF，成本远低于 refine=1 的 164k DOF），可提高梯度恢复精度以降低 ZZ 指标，物理条件与容差不变。",
+      "error": null,
+      "seconds": 2.2178047080524266,
+      "usage": {
+        "prompt_tokens": 3105,
+        "completion_tokens": 147,
+        "total_tokens": 3252,
+        "token_source": "api_usage",
+        "usage_reported_calls": 1,
+        "usage_missing_calls": 0,
+        "usage_complete": true
+      },
+      "request_sha256": "c7d99cba4daf5541499e86dda54c591e7b2dc6973f83ce51005f9b029e14dee1",
+      "response_sha256": "e56ebe0a9b6cd9ee2a78826d9623f45353c2489d5138b61603f8e55550876983"
+    },
+    {
+      "pair": 3,
+      "arm": "with_history",
+      "log": "pair03_with_history.jsonl",
+      "action": "p",
+      "changes": [
+        [
+          "numerics.fem.order",
+          4
+        ]
+      ],
+      "rationale": "升阶序列 1→2→3 使 ZZ 指标单调减半(0.202→0.105→0.064)，说明该光滑导热场的误差由阶次主导；从候选动作中取 order=4(约 48664 dof，低于 refine=1 的 164240 dof)，重算以验证指标继续下降。",
+      "error": null,
+      "seconds": 8.935823707957752,
+      "usage": {
+        "prompt_tokens": 4911,
+        "completion_tokens": 147,
+        "total_tokens": 5058,
+        "token_source": "api_usage",
+        "usage_reported_calls": 1,
+        "usage_missing_calls": 0,
+        "usage_complete": true
+      },
+      "request_sha256": "a11778472cdf3e4d2561aa3e032ebb9a0d4cc344b58e8e4792a1ee716227da86",
+      "response_sha256": "000ab7715253c3abaec264ddf208aa86d0aff87a8525715ccd415dc4c6af8268"
+    },
+    {
+      "pair": 4,
+      "arm": "with_history",
+      "log": "pair04_with_history.jsonl",
+      "action": "p",
+      "changes": [
+        [
+          "numerics.fem.order",
+          4
+        ]
+      ],
+      "rationale": "ZZ 指标 0.0643 仍高于 2% 目标;历次升阶(1→2→3)指标从 0.202→0.105→0.064 稳定下降,而加密一次(refine=1)自由度将达 16 万,故从候选动作中选择继续升阶至 order=4(约 48664 dof,更省预算),重算验证指标进一步下降;物理条件、求解器容差与目标阈值均不变。",
+      "error": null,
+      "seconds": 4.527979374979623,
+      "usage": {
+        "prompt_tokens": 4911,
+        "completion_tokens": 175,
+        "total_tokens": 5086,
+        "token_source": "api_usage",
+        "usage_reported_calls": 1,
+        "usage_missing_calls": 0,
+        "usage_complete": true
+      },
+      "request_sha256": "a11778472cdf3e4d2561aa3e032ebb9a0d4cc344b58e8e4792a1ee716227da86",
+      "response_sha256": "2ab2b69b22736b6a91530cf590a063791fe854e7bc7cc2ca65f066b41fd8dc7e"
+    },
+    {
+      "pair": 4,
+      "arm": "current_only",
+      "log": "pair04_current_only.jsonl",
+      "action": "p",
+      "changes": [
+        [
+          "numerics.fem.order",
+          4
+        ]
+      ],
+      "rationale": "解在固体导热中光滑，ZZ 指标 6.4% 距 2% 目标有限，从候选动作中选提高全局阶次到 4（约 48.7k 自由度，代价低于 refine=1 的 164k），预期显著降低梯度恢复误差；不改任何物理条件、容差与目标。",
+      "error": null,
+      "seconds": 3.75796654203441,
+      "usage": {
+        "prompt_tokens": 3105,
+        "completion_tokens": 143,
+        "total_tokens": 3248,
+        "token_source": "api_usage",
+        "usage_reported_calls": 1,
+        "usage_missing_calls": 0,
+        "usage_complete": true
+      },
+      "request_sha256": "c7d99cba4daf5541499e86dda54c591e7b2dc6973f83ce51005f9b029e14dee1",
+      "response_sha256": "f42a88f6767e772070bffcd1592127e15da15acaf42efc9462c51bdf6304dc5f"
+    },
+    {
+      "pair": 5,
+      "arm": "current_only",
+      "log": "pair05_current_only.jsonl",
+      "action": "p",
+      "changes": [
+        [
+          "numerics.fem.order",
+          4
+        ]
+      ],
+      "rationale": "当前 p=3 的 ZZ 相对指标 6.43% 远超 2%，解在翅片与底座连接处属平滑导热场，升阶到 p=4（约 4.9 万自由度，预算内）比均匀加密（约 16.4 万自由度）更经济且能有效降低 ZZ 梯度恢复误差；不改动物理条件与验收阈值。",
+      "error": null,
+      "seconds": 3.3953474999871105,
+      "usage": {
+        "prompt_tokens": 3105,
+        "completion_tokens": 154,
+        "total_tokens": 3259,
+        "token_source": "api_usage",
+        "usage_reported_calls": 1,
+        "usage_missing_calls": 0,
+        "usage_complete": true
+      },
+      "request_sha256": "c7d99cba4daf5541499e86dda54c591e7b2dc6973f83ce51005f9b029e14dee1",
+      "response_sha256": "16afbb06343d2d33695d6ff2fbe25b514e968d36387afc19e341eac7796aa36b"
+    },
+    {
+      "pair": 5,
+      "arm": "with_history",
+      "log": "pair05_with_history.jsonl",
+      "action": "p",
+      "changes": [
+        [
+          "numerics.fem.order",
+          4
+        ]
+      ],
+      "rationale": "升阶序列 1→2→3 使 ZZ 指标 0.202→0.105→0.064 稳定下降，对光滑导热场收敛高效；从候选动作中选 order=4（约 48664 dof，远低于 refine=1 的 164240 dof），继续升阶以逼近 2% 目标，且不改动任何物理条件或阈值。",
+      "error": null,
+      "seconds": 3.8083604580024257,
+      "usage": {
+        "prompt_tokens": 4911,
+        "completion_tokens": 155,
+        "total_tokens": 5066,
+        "token_source": "api_usage",
+        "usage_reported_calls": 1,
+        "usage_missing_calls": 0,
+        "usage_complete": true
+      },
+      "request_sha256": "a11778472cdf3e4d2561aa3e032ebb9a0d4cc344b58e8e4792a1ee716227da86",
+      "response_sha256": "d3eb25bad9606ca53b54aa4ee2c5d3654025fdb30780f6786318840130f88c06"
+    }
+  ],
+  "counts": {
+    "current_only": {
+      "p": 5
+    },
+    "with_history": {
+      "p": 5
+    }
+  },
+  "branches": {
+    "baseline": {
+      "runner_seconds": 3.9450306249782443,
+      "solver_ok": true,
+      "order": 3,
+      "refine": 0,
+      "ndofs": 20530,
+      "zz": 0.06431170077650494,
+      "zz_status": "needs_refinement",
+      "field_sha256": "d5211aaa134b36433078948915938b6ed3b9d8ad377b157c9c914f47b1200908",
+      "reference_error": {
+        "max_error_K": 0.015664958787766636,
+        "rms_error_K": 0.0031803649782803146,
+        "reference_max_rise_K": 61.97758095515887,
+        "max_rise_fraction": 0.0002527520201070823,
+        "solid_samples": 926,
+        "void_samples": 1315
+      }
+    },
+    "p": {
+      "runner_seconds": 6.137586415978149,
+      "solver_ok": true,
+      "order": 4,
+      "refine": 0,
+      "ndofs": 45385,
+      "zz": 0.050145005758977464,
+      "zz_status": "needs_refinement",
+      "field_sha256": "806049ced525ce23e33ca24862a880c289d79c4b0a051bc23f2f089b9666f246",
+      "reference_error": {
+        "max_error_K": 0.02071756770847344,
+        "rms_error_K": 0.005477943956219026,
+        "reference_max_rise_K": 61.97758095515887,
+        "max_rise_fraction": 0.00033427519095110723,
+        "solid_samples": 926,
+        "void_samples": 1315
+      }
+    },
+    "h": {
+      "runner_seconds": 13.37968437501695,
+      "solver_ok": true,
+      "order": 3,
+      "refine": 1,
+      "ndofs": 142219,
+      "zz": 0.04041570135672299,
+      "zz_status": "needs_refinement",
+      "field_sha256": "d6a67c07e594f00744f22a2db1ef5a74c07207dd7ef4d780d893b361dff7a6c8",
+      "reference_error": {
+        "max_error_K": 0.02098944262499458,
+        "rms_error_K": 0.005953177405706613,
+        "reference_max_rise_K": 61.97758095515887,
+        "max_rise_fraction": 0.0003386618564571044,
+        "solid_samples": 926,
+        "void_samples": 1315
+      }
+    }
+  }
+}

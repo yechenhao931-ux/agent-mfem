@@ -35,6 +35,7 @@ class BenchmarkContract(BaseModel):
     probe_per_axis: int = Field(41, ge=3)
     final_max_relative_error: float = Field(.02, gt=0, lt=1)
     required_output_times_s: list[float]
+    max_output_interval_s: float | None = Field(None, gt=0)
     sampled_times_s: list[float]
     series_max_error_K: float | None = Field(None, gt=0)
     threshold_status: str = 'engineering_demo_not_calibrated'
@@ -201,6 +202,13 @@ def physical_comparison_value(model, key):
 
 def sample_points(contract):
     model = contract.expected_model
+    if contract.case_id == 'case118':
+        from itertools import product
+        lengths = model['size']
+        # Include all face centres, edge midpoints and corners of the cooling cuboid.
+        surface = [p for p in product(*[(0., x/2, x) for x in lengths])
+                   if any(v == 0 or v == x for v, x in zip(p, lengths))]
+        return sample_grid(lengths, contract.probe_per_axis, origin=model['origin']) + surface
     if contract.case_id == 'case119':
         # Same 774 off-node axial probes for both arms, including boundaries.
         return [(x, y, z) for y, z in ((.001, .002), (.005, .005), (.009, .008))
@@ -209,6 +217,9 @@ def sample_points(contract):
 
 
 def analytic_values(case, points, time):
+    if case == 'case118':
+        from scripts.case118_reference import temperatures
+        return temperatures(points, t=time).tolist()
     if case == 'case1':
         from scripts.case1_reference import temperatures
         return temperatures(points)
@@ -342,6 +353,9 @@ def evaluate_submission(case, root, metadata, execution=None, *, prompt_sha256=N
         frame_map.update(frames)
         required = contract.required_output_times_s
         ok = all(any(equal(t, s) for s in times) for t in required)
+        if contract.max_output_interval_s is not None:
+            limit = contract.max_output_interval_s
+            ok = ok and all(b-a <= limit or equal(b-a, limit) for a, b in zip(times, times[1:]))
         if contract.final_time_s is not None:
             ok = ok and equal(times[-1], contract.final_time_s) and equal(times[0], 0)
         return ok, {'times_s': times, 'required_times_s': required}

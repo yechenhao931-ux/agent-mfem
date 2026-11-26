@@ -1,0 +1,161 @@
+{
+  "scope": "Development case, deterministic fixed DSL, three arms with one run each. Max one spatial action. All use dt=1 s. Five time samples score delivered VTK exports against an independent Robin series.",
+  "raw_batch": "workspace/case_suites/20261123T072214Z_3e83ab93",
+  "commit": "19b5102eec0988ce445bdc2e073e98b6a908a14b",
+  "protocol_sha256": "81c3391e006835fc6fc032fbab8627d9b4d6d2106981c619643e9f94f2499ef6",
+  "contract_sha256": "7590d1352f00e5fdcbbfe90be78e807f3b4bfc022c99bd41c7ca0a5ab07b92a0",
+  "raw_summary_sha256": "f394ad0e71a05b99791fc7485e3bf4890b6e73563d904fe198fba60b680e9c9c",
+  "input_dsl_sha256": "e0b24cbab1d1c68be438020d465095a69b1e5a96f758e34e48291715b999c13a",
+  "sampled_points": 755,
+  "rows": [
+    {
+      "arm": "accuracy_report",
+      "flow": "done",
+      "halt_reason": null,
+      "accuracy_actions": [],
+      "zz_relative": 0.4589974596218478,
+      "final_ndofs": 585,
+      "seconds": 2.269014541991055,
+      "numerical_run_seconds": 2.1172632080269977,
+      "numerical_run_count": 1,
+      "total_tokens": 0,
+      "acceptance_status": "FAIL",
+      "final_GF_metrics": {
+        "rms_K": 0.07974361783013596,
+        "max_K": 0.21959302744267006,
+        "reference_span_K": 10.197916254400972,
+        "relative_max": 0.021533127157021256,
+        "samples": 755,
+        "sampling": "fixed_physical_points_not_mesh_nodes",
+        "limit_relative_max": 0.02
+      },
+      "vtk_max_K": {
+        "field.time_1s": 3.157733593395861,
+        "field.time_10s": 0.8650006942108774,
+        "field.time_30s": 0.6039656687009511,
+        "field.time_60s": 0.4204233775814856,
+        "field.time_120s": 0.21958263108392373
+      },
+      "failed": [
+        "field.final",
+        "field.time_1s",
+        "field.time_10s",
+        "field.time_30s"
+      ]
+    },
+    {
+      "arm": "accuracy_p_first",
+      "flow": "halt",
+      "halt_reason": "accuracy_attempt_budget_exhausted",
+      "accuracy_actions": [
+        [
+          [
+            "numerics.fem.order",
+            2
+          ]
+        ]
+      ],
+      "zz_relative": 0.11035647065645358,
+      "final_ndofs": 3825,
+      "seconds": 5.2209545420482755,
+      "numerical_run_seconds": 5.033357209060341,
+      "numerical_run_count": 2,
+      "total_tokens": 0,
+      "acceptance_status": "FAIL",
+      "final_GF_metrics": {
+        "rms_K": 0.1566594532384125,
+        "max_K": 0.17915787284270834,
+        "reference_span_K": 10.197916254400972,
+        "relative_max": 0.0175680863005118,
+        "samples": 755,
+        "sampling": "fixed_physical_points_not_mesh_nodes",
+        "limit_relative_max": 0.02
+      },
+      "vtk_max_K": {
+        "field.time_1s": 1.385133593395878,
+        "field.time_10s": 0.3112803782083944,
+        "field.time_30s": 0.18417072501378584,
+        "field.time_60s": 0.18004326410146376,
+        "field.time_120s": 0.17918263108392551
+      },
+      "failed": [
+        "execution.completed",
+        "field.time_1s"
+      ]
+    },
+    {
+      "arm": "accuracy_h_first",
+      "flow": "halt",
+      "halt_reason": "accuracy_attempt_budget_exhausted",
+      "accuracy_actions": [
+        [
+          [
+            "domain.mesh.refine",
+            1
+          ]
+        ]
+      ],
+      "zz_relative": 0.32766817855834324,
+      "final_ndofs": 3825,
+      "seconds": 7.052301667048596,
+      "numerical_run_seconds": 6.863925083074719,
+      "numerical_run_count": 2,
+      "total_tokens": 0,
+      "acceptance_status": "FAIL",
+      "final_GF_metrics": {
+        "rms_K": 0.12096047312363029,
+        "max_K": 0.1893432945623772,
+        "reference_span_K": 10.197916254400972,
+        "relative_max": 0.018566861095830726,
+        "samples": 755,
+        "sampling": "fixed_physical_points_not_mesh_nodes",
+        "limit_relative_max": 0.02
+      },
+      "vtk_max_K": {
+        "field.time_1s": 1.824133593395871,
+        "field.time_10s": 0.42558037820839445,
+        "field.time_30s": 0.27137072501378157,
+        "field.time_60s": 0.2381432641014669,
+        "field.time_120s": 0.18938263108393016
+      },
+      "failed": [
+        "execution.completed",
+        "field.time_1s"
+      ]
+    }
+  ],
+  "case118_oracle_control": {
+    "source": "out/case118_3glvv_u6/reference",
+    "usage": "archived output checked after experiment; excluded from three strategy arms",
+    "numerical_status": "pass",
+    "vtk_max_K": {
+      "field.time_1s": 0.1332894567473204,
+      "field.time_10s": 0.07777520230509083,
+      "field.time_30s": 0.05147706148207476,
+      "field.time_60s": 0.03748861626409905,
+      "field.time_120s": 0.01971634384779719
+    },
+    "failed_or_missing": [
+      "execution.completed",
+      "input.prompt",
+      "artifacts.cpp",
+      "output.series"
+    ]
+  },
+  "case118_archived_control": {
+    "source": "out/case118_3glvv_u6/time_fine",
+    "usage": "archived output checked after experiment; excluded from three strategy arms",
+    "numerical_status": "fail",
+    "vtk_max_K": {
+      "field.time_1s": 0.7860475876856867,
+      "field.time_10s": 0.2914791438287523,
+      "field.time_30s": 0.17429480419453114,
+      "field.time_60s": 0.11981426191664468,
+      "field.time_120s": 0.05449694410418715
+    },
+    "failed_or_missing": [
+      "input.prompt",
+      "field.time_1s"
+    ]
+  }
+}

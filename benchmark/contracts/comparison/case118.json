@@ -1,0 +1,100 @@
+{
+  "schema_version": 1,
+  "case_id": "case118",
+  "prompt_sha256": "4e1098fe9a2ec83a225babaea10203dc9416984d4178cfaf3adaec3597586ba5",
+  "expected_model": {
+    "problem_type": "transient",
+    "dimension": 3,
+    "origin": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "size": [
+      0.06,
+      0.04,
+      0.02
+    ],
+    "voids": [],
+    "material": {
+      "conductivity": 5.0,
+      "density": 2500.0,
+      "specific_heat": 800.0
+    },
+    "source": {
+      "type": "constant",
+      "value": 0.0
+    },
+    "surface_sources": [],
+    "regions": [],
+    "initial_temperature": 100.0,
+    "boundary": {
+      "left": {
+        "type": "convection",
+        "h": 100.0,
+        "t_inf": 20.0
+      },
+      "right": {
+        "type": "convection",
+        "h": 100.0,
+        "t_inf": 20.0
+      },
+      "front": {
+        "type": "convection",
+        "h": 50.0,
+        "t_inf": 20.0
+      },
+      "back": {
+        "type": "convection",
+        "h": 50.0,
+        "t_inf": 20.0
+      },
+      "bottom": {
+        "type": "convection",
+        "h": 200.0,
+        "t_inf": 20.0
+      },
+      "top": {
+        "type": "convection",
+        "h": 200.0,
+        "t_inf": 20.0
+      }
+    },
+    "time": {
+      "t_end": 120.0
+    }
+  },
+  "reference_files_sha256": {
+    "case/case118/ref.mesh": "8fedf8d3a94e21f2666caf16e6e050604c97ec367b03c40f96530725ad5ab978",
+    "case/case118/ref.gf": "f124f72c6538b712e3cfe3322afc647c74d41fe392df8f54233263c5a4b01f8e",
+    "case/case118/ref.meta": "15bc60ccf53cfaa99378e281d30f77d1fea9533329aa9cf471fb96ca9cd82fbb",
+    "case/case118/reference.json": "8a06487981adc3e4c9fc27df5c153a868dcb42b1fb541d4d96bb5f23eaa423e2",
+    "scripts/case118_reference.py": "fa2527daa9b72c7d213dbe47641ef05dccb9baa9036b9c2dd705f7ef35c8de2a"
+  },
+  "final_time_s": 120.0,
+  "probe_per_axis": 9,
+  "final_max_relative_error": 0.02,
+  "required_output_times_s": [
+    0.0,
+    1.0,
+    10.0,
+    30.0,
+    60.0,
+    120.0
+  ],
+  "max_output_interval_s": 1.0,
+  "sampled_times_s": [
+    1.0,
+    10.0,
+    30.0,
+    60.0,
+    120.0
+  ],
+  "series_max_error_K": 0.5,
+  "threshold_status": "engineering_demo_not_calibrated",
+  "limitations": [
+    "Time step, discretization and solver may change. The delivered series must include the requested observations with at most one second between frames.",
+    "729 interior probes and 26 face, edge and corner probes. Time checks compare exported temperatures to the independent Robin series. Final native temperatures are compared with the frozen reference GF.",
+    "Uses the published project case118 benchmark's existing 0.5 K engineering threshold for time samples, and the comparison suite's 2% final sampled range criterion."
+  ]
+}

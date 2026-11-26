@@ -1,0 +1,494 @@
+{
+  "case": "case111",
+  "source": {
+    "archive": "case111_adaptive_ntczf7v1",
+    "request_line": 11,
+    "request_line_sha256": "a5189cc729372d35b76d7dc1e52b8b102a2266bd4419935913b2d239ab2d9b45"
+  },
+  "input_sha256": {
+    "case/case111/prompt.txt": "1d645ca742799daa9ff911e9b72ddec56c78a95eadf0b154be319b941a4d81ee",
+    "case/case111/geometry.geo": "105cbebe0795d2c3fb37536a4d55cc387496a6e6e4d4ef0aea6829bc2fdb9841"
+  },
+  "base_mesh_sha256": "5b957642fe8d55c41cb00b63502bcfbe53df423674294a5eeae4e89d8a406a84",
+  "policy": {
+    "enabled": true,
+    "mode": "adaptive",
+    "relative_target": 0.02,
+    "max_attempts": 5,
+    "max_order": 4,
+    "max_dofs": 400000,
+    "allow_order_increase": true,
+    "allow_mesh_refinement": true
+  },
+  "candidates": [
+    {
+      "path": "numerics.fem.order",
+      "value": 4,
+      "estimated_dofs": 48664
+    },
+    {
+      "path": "domain.mesh.refine",
+      "value": 1,
+      "estimated_dofs": 164240
+    }
+  ],
+  "history": [
+    {
+      "dsl_signature": "b759594866ddfcb2ea8ba7ff9abb187c952eac69",
+      "dsl": {
+        "problem": {
+          "type": "steady_heat"
+        },
+        "domain": {
+          "dim": 3,
+          "shape": "box",
+          "size": [
+            0.05,
+            0.04,
+            0.018
+          ],
+          "origin": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "mesh": {
+            "element": "tet",
+            "resolution": [
+              13,
+              10,
+              5
+            ],
+            "refine": 0,
+            "backend": "gmsh",
+            "geometry": "file",
+            "geo_file": "case/case111/geometry.geo",
+            "msh_file": "mesh.msh"
+          },
+          "voids": []
+        },
+        "physics": {
+          "material": null,
+          "source": {
+            "type": "constant",
+            "value": 0.0
+          },
+          "surface_sources": [],
+          "regions": [
+            {
+              "name": "solid",
+              "box": null,
+              "conductivity": 180.0,
+              "source": 0.0,
+              "density": null,
+              "specific_heat": null
+            }
+          ],
+          "initial_temperature": null,
+          "boundary": {
+            "left": {
+              "type": "convection",
+              "h": 50.0,
+              "t_inf": 25.0
+            },
+            "right": {
+              "type": "convection",
+              "h": 50.0,
+              "t_inf": 25.0
+            },
+            "front": {
+              "type": "convection",
+              "h": 50.0,
+              "t_inf": 25.0
+            },
+            "back": {
+              "type": "convection",
+              "h": 50.0,
+              "t_inf": 25.0
+            },
+            "bottom": {
+              "type": "neumann",
+              "flux": -15000.0
+            },
+            "top": {
+              "type": "convection",
+              "h": 50.0,
+              "t_inf": 25.0
+            }
+          }
+        },
+        "numerics": {
+          "fem": {
+            "order": 1
+          },
+          "solver": {
+            "type": "cg",
+            "preconditioner": "jacobi",
+            "tol": 1e-11,
+            "max_iter": 10000
+          },
+          "time": null
+        },
+        "output": {
+          "name": "case111",
+          "save_every": null
+        }
+      },
+      "accuracy": {
+        "status": "needs_refinement",
+        "reason": "relative ZZ recovery indicator versus configured target",
+        "target": 0.02,
+        "relative_indicator": 0.20211230221048865,
+        "estimator": "ZZ_gradient_energy",
+        "scope": "spatial_indicator_only_not_true_RMS_or_physics_acceptance",
+        "temporal_status": "not_applicable",
+        "sample_count": 1,
+        "worst_time": null
+      },
+      "ndofs": 1189,
+      "num_elements": 3351,
+      "run_seconds": 2.9419056669576094,
+      "zz": {
+        "status": "ok",
+        "estimator": "ZZ_gradient_energy",
+        "interface_averaging": "within_material_attribute",
+        "error_estimate": 1.1609552733772153,
+        "energy_norm": 5.744109886829874,
+        "hotspots": [
+          {
+            "element": 981,
+            "indicator": 0.06041187697815132
+          },
+          {
+            "element": 1620,
+            "indicator": 0.059032084997659266
+          },
+          {
+            "element": 988,
+            "indicator": 0.058578639137709644
+          },
+          {
+            "element": 1651,
+            "indicator": 0.05849436394240626
+          },
+          {
+            "element": 1075,
+            "indicator": 0.05839889331263209
+          }
+        ]
+      },
+      "proposal": {
+        "changes": [
+          [
+            "numerics.fem.order",
+            2
+          ]
+        ],
+        "rationale": "ZZ 指标 0.202 远超 2% 目标而求解已收敛；底层导热场在恒定导热系数、均匀热流与对流下是光滑的，故选用候选动作升阶到二阶 H1，在相近自由度预算下对光滑解收敛更快，重算以验证指标下降。",
+        "error": null,
+        "accepted": true
+      }
+    },
+    {
+      "dsl_signature": "4493996ac51ccebdba82f5d602aac9bafff72c84",
+      "dsl": {
+        "problem": {
+          "type": "steady_heat"
+        },
+        "domain": {
+          "dim": 3,
+          "shape": "box",
+          "size": [
+            0.05,
+            0.04,
+            0.018
+          ],
+          "origin": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "mesh": {
+            "element": "tet",
+            "resolution": [
+              13,
+              10,
+              5
+            ],
+            "refine": 0,
+            "backend": "gmsh",
+            "geometry": "file",
+            "geo_file": "case/case111/geometry.geo",
+            "msh_file": "mesh.msh"
+          },
+          "voids": []
+        },
+        "physics": {
+          "material": null,
+          "source": {
+            "type": "constant",
+            "value": 0.0
+          },
+          "surface_sources": [],
+          "regions": [
+            {
+              "name": "solid",
+              "box": null,
+              "conductivity": 180.0,
+              "source": 0.0,
+              "density": null,
+              "specific_heat": null
+            }
+          ],
+          "initial_temperature": null,
+          "boundary": {
+            "left": {
+              "type": "convection",
+              "h": 50.0,
+              "t_inf": 25.0
+            },
+            "right": {
+              "type": "convection",
+              "h": 50.0,
+              "t_inf": 25.0
+            },
+            "front": {
+              "type": "convection",
+              "h": 50.0,
+              "t_inf": 25.0
+            },
+            "back": {
+              "type": "convection",
+              "h": 50.0,
+              "t_inf": 25.0
+            },
+            "bottom": {
+              "type": "neumann",
+              "flux": -15000.0
+            },
+            "top": {
+              "type": "convection",
+              "h": 50.0,
+              "t_inf": 25.0
+            }
+          }
+        },
+        "numerics": {
+          "fem": {
+            "order": 2
+          },
+          "solver": {
+            "type": "cg",
+            "preconditioner": "jacobi",
+            "tol": 1e-11,
+            "max_iter": 10000
+          },
+          "time": null
+        },
+        "output": {
+          "name": "case111",
+          "save_every": null
+        }
+      },
+      "accuracy": {
+        "status": "needs_refinement",
+        "reason": "relative ZZ recovery indicator versus configured target",
+        "target": 0.02,
+        "relative_indicator": 0.1047873769605787,
+        "estimator": "ZZ_gradient_energy",
+        "scope": "spatial_indicator_only_not_true_RMS_or_physics_acceptance",
+        "temporal_status": "not_applicable",
+        "sample_count": 1,
+        "worst_time": null
+      },
+      "ndofs": 6915,
+      "num_elements": 3351,
+      "run_seconds": 1.6512871659360826,
+      "zz": {
+        "status": "ok",
+        "estimator": "ZZ_gradient_energy",
+        "interface_averaging": "within_material_attribute",
+        "error_estimate": 0.6152809599977023,
+        "energy_norm": 5.871708767260895,
+        "hotspots": [
+          {
+            "element": 1987,
+            "indicator": 0.043148931175044904
+          },
+          {
+            "element": 1929,
+            "indicator": 0.04312716555167547
+          },
+          {
+            "element": 2636,
+            "indicator": 0.03650029225732143
+          },
+          {
+            "element": 2553,
+            "indicator": 0.03602357165892452
+          },
+          {
+            "element": 1774,
+            "indicator": 0.03513853179274905
+          }
+        ]
+      },
+      "proposal": {
+        "changes": [
+          [
+            "numerics.fem.order",
+            3
+          ]
+        ],
+        "rationale": "ZZ 指标 0.105 仍高于 2% 目标;上一步升阶(1→2)使指标近似减半,证明升阶对光滑导热场高效。从候选动作中选择继续升阶至 order=3(约 23339 dof,远低于 refine=1 的 55320 dof),重算以验证指标进一步下降。",
+        "error": null,
+        "accepted": true
+      }
+    },
+    {
+      "dsl_signature": "adf8241ab9f4518bc83accb5a328f0106fbd3ea9",
+      "dsl": {
+        "problem": {
+          "type": "steady_heat"
+        },
+        "domain": {
+          "dim": 3,
+          "shape": "box",
+          "size": [
+            0.05,
+            0.04,
+            0.018
+          ],
+          "origin": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "mesh": {
+            "element": "tet",
+            "resolution": [
+              13,
+              10,
+              5
+            ],
+            "refine": 0,
+            "backend": "gmsh",
+            "geometry": "file",
+            "geo_file": "case/case111/geometry.geo",
+            "msh_file": "mesh.msh"
+          },
+          "voids": []
+        },
+        "physics": {
+          "material": null,
+          "source": {
+            "type": "constant",
+            "value": 0.0
+          },
+          "surface_sources": [],
+          "regions": [
+            {
+              "name": "solid",
+              "box": null,
+              "conductivity": 180.0,
+              "source": 0.0,
+              "density": null,
+              "specific_heat": null
+            }
+          ],
+          "initial_temperature": null,
+          "boundary": {
+            "left": {
+              "type": "convection",
+              "h": 50.0,
+              "t_inf": 25.0
+            },
+            "right": {
+              "type": "convection",
+              "h": 50.0,
+              "t_inf": 25.0
+            },
+            "front": {
+              "type": "convection",
+              "h": 50.0,
+              "t_inf": 25.0
+            },
+            "back": {
+              "type": "convection",
+              "h": 50.0,
+              "t_inf": 25.0
+            },
+            "bottom": {
+              "type": "neumann",
+              "flux": -15000.0
+            },
+            "top": {
+              "type": "convection",
+              "h": 50.0,
+              "t_inf": 25.0
+            }
+          }
+        },
+        "numerics": {
+          "fem": {
+            "order": 3
+          },
+          "solver": {
+            "type": "cg",
+            "preconditioner": "jacobi",
+            "tol": 1e-11,
+            "max_iter": 10000
+          },
+          "time": null
+        },
+        "output": {
+          "name": "case111",
+          "save_every": null
+        }
+      },
+      "accuracy": {
+        "status": "needs_refinement",
+        "reason": "relative ZZ recovery indicator versus configured target",
+        "target": 0.02,
+        "relative_indicator": 0.06431170077650494,
+        "estimator": "ZZ_gradient_energy",
+        "scope": "spatial_indicator_only_not_true_RMS_or_physics_acceptance",
+        "temporal_status": "not_applicable",
+        "sample_count": 1,
+        "worst_time": null
+      },
+      "ndofs": 20530,
+      "num_elements": 3351,
+      "run_seconds": 2.4062711249571294,
+      "zz": {
+        "status": "ok",
+        "estimator": "ZZ_gradient_energy",
+        "interface_averaging": "within_material_attribute",
+        "error_estimate": 0.3797171150781387,
+        "energy_norm": 5.904323948727868,
+        "hotspots": [
+          {
+            "element": 1929,
+            "indicator": 0.028245955874846598
+          },
+          {
+            "element": 2553,
+            "indicator": 0.02515756089838937
+          },
+          {
+            "element": 2636,
+            "indicator": 0.024889265339869893
+          },
+          {
+            "element": 2459,
+            "indicator": 0.024621642484788875
+          },
+          {
+            "element": 2146,
+            "indicator": 0.0244340844119017
+          }
+        ]
+      }
+    }
+  ]
+}
