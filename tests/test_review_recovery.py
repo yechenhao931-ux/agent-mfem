@@ -114,7 +114,7 @@ class RecoveryTests(unittest.IsolatedAsyncioTestCase):
                 return decision({"max_iter": 5000})
             if count == 3:
                 self.assertIn("repeated", evidence["E_proposal_rejected"]["error"])
-                self.assertEqual(evidence["E_budget"]["repairs_remaining"], 1)
+                self.assertEqual(evidence["E_budget"]["repairs_remaining"], policy.max_repairs - 1)
                 return decision({"tol": 1e-10})
             return decision()
         with tempfile.TemporaryDirectory() as tmp, patch("agent_mfem.result_review.probe_dsl",

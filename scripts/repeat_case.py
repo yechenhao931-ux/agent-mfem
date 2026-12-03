@@ -229,7 +229,7 @@ async def _one(intent: str, workdir: Path, temperature: float | None,
                timeout: float, accuracy_policy: AccuracyPolicy | None = None,
                result_review_policy: ReviewPolicy | None = None, *,
                initial_dsl: HeatDSL | None = None, repair_policy: str = "full",
-               max_attempts: int = 5, max_sanity_attempts: int = 3,
+               max_attempts: int = 8, max_sanity_attempts: int = 5,
                enable_sanity: bool = True, include_state_snapshot: bool = True) -> dict[str, Any]:
     """One independent NL → … → solution run. Never blocks on the console.
 
@@ -580,7 +580,7 @@ async def main() -> int:
                    help="独立精度策略；固定策略每轮优先升阶/加密，不可用时换另一动作。省略保持旧行为")
     p.add_argument("--no-accuracy-check", action="store_true", help="关闭 ZZ（消融），不记作 ZZ 达标")
     p.add_argument("--accuracy-target", type=float, default=.02, help="ZZ 目标，与 --tol 独立")
-    p.add_argument("--max-accuracy-attempts", type=int, default=2, help="精度改进预算，与普通修复次数独立")
+    p.add_argument("--max-accuracy-attempts", type=int, default=4, help="精度改进预算，与普通修复次数独立")
     p.add_argument("--accuracy-max-order", type=int, default=4)
     p.add_argument("--accuracy-max-dofs", type=int, default=200000)
     p.add_argument("--temporal-target-k", type=float, help="瞬态时间步减半检查容差（K），默认关闭")
@@ -591,13 +591,13 @@ async def main() -> int:
     p.add_argument("--accuracy-lock-dt", action="store_true", help="锁住正式解的时间步长，适用于所有修复阶段")
     p.add_argument("--temporal-strategy", choices=("halve", "llm"),
                    help="超差且允许改步长时，由规则或 LLM 提议采用已复算的半步解")
-    p.add_argument("--temporal-max-pairs", type=int, default=3, help="半步复算总次数上限（1 至 5）")
+    p.add_argument("--temporal-max-pairs", type=int, default=5, help="半步复算总次数上限（1 至 5）")
     p.add_argument("--accuracy-lock-order", action="store_true")
     p.add_argument("--accuracy-lock-mesh", action="store_true")
     p.add_argument("--llm-result-review", action="store_true",
                    help="每次求解后调用 LLM 审阅真实残差（稳态单步/瞬态最坏步），允许受约束的求解器修复")
-    p.add_argument("--review-max-repairs", type=int, default=2, help="每次测评的结果审阅修复预算（默认 2）")
-    p.add_argument("--review-max-calls", type=int, default=8, help="每次测评的审阅调用预算，含重复/无效提案（默认 8）")
+    p.add_argument("--review-max-repairs", type=int, default=4, help="每次测评的结果审阅修复预算（默认 4）")
+    p.add_argument("--review-max-calls", type=int, default=12, help="每次测评的审阅调用预算，含重复/无效提案（默认 12）")
     p.add_argument("--review-timeout", type=float, default=60, help="单次模型审阅超时秒数（默认 60）")
     p.add_argument("--review-allow-mesh", action="store_true", help="允许内置quad/hex网格数量调整，并强制双网格场验证")
     p.add_argument("--review-max-iterations", type=int, default=10000, help="审阅候选及验证求解的迭代上限")
@@ -614,8 +614,8 @@ async def main() -> int:
     p.add_argument("--output-dir", type=Path, help="指定本次实验新目录；已存在时拒绝覆盖")
     p.add_argument("--initial-dsl", type=Path, help="固定初始DSL，跳过NL解析，用于隔离修复能力")
     p.add_argument("--repair-policy", choices=("full", "deterministic_only", "llm_only"), default="full")
-    p.add_argument("--max-attempts", type=int, default=5, help="运行失败修复预算；0关闭该分支")
-    p.add_argument("--max-sanity-attempts", type=int, default=3, help="前置检查修复预算；0保留检查但不修复")
+    p.add_argument("--max-attempts", type=int, default=8, help="运行失败修复预算；0关闭该分支")
+    p.add_argument("--max-sanity-attempts", type=int, default=5, help="前置检查修复预算；0保留检查但不修复")
     p.add_argument("--no-sanity", action="store_true", help="绕过前置检查，限固定DSL隔离实验")
     p.add_argument("--no-state-snapshot", action="store_true", help="NL解析不发送已填写快照（消融）")
     # Variance measured at near-greedy decoding says little: any pipeline looks

@@ -158,7 +158,7 @@ def _describe(dsl: HeatDSL, diag: Diagnosis, intent: str | None = None) -> str:
 
 
 async def repair(
-    llm: LLMClient, dsl: HeatDSL, diag: Diagnosis, *, max_rounds: int = 4,
+    llm: LLMClient, dsl: HeatDSL, diag: Diagnosis, *, max_rounds: int = 6,
     candidate_validator: Callable[[HeatDSL], list[str]] | None = None,
     intent: str | None = None,
 ) -> RepairResult:

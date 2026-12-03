@@ -28,7 +28,7 @@ class AccuracyPolicy(BaseModel):
     # controls accuracy decisions independently of ordinary failure repair.
     strategy: Literal["llm", "p_first", "h_first"] | None = None
     relative_target: float = Field(0.02, gt=0, lt=1)
-    max_attempts: int = Field(2, ge=0, le=5)
+    max_attempts: int = Field(4, ge=0, le=5)
     max_order: int = Field(4, ge=1, le=8)
     max_dofs: int = Field(200_000, ge=1)
     allow_order_increase: bool = True
@@ -38,7 +38,7 @@ class AccuracyPolicy(BaseModel):
     allow_max_iter_change: bool = True
     temporal_strategy: Literal["halve", "llm"] = "halve"
     temporal_target_k: float | None = Field(None, gt=0)
-    temporal_max_pairs: int = Field(3, ge=1, le=5)
+    temporal_max_pairs: int = Field(5, ge=1, le=5)
     initial_parameters: tuple[Literal["mesh", "order", "dt", "solver_tol", "max_iter"], ...] = ()
     temporal_adapt: bool = True
 

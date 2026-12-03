@@ -782,7 +782,7 @@ def _halt_reason(state: dict[str, Any]) -> str:
         return "capability_gap"
     if dg.category == "C":
         return "framework_bug (render)"
-    if state.get("attempts", 0) >= state.get("max_attempts", 5):
+    if state.get("attempts", 0) >= state.get("max_attempts", 8):
         return "budget_exhausted"
     return "halted"
 
@@ -809,7 +809,7 @@ def _needs_sanity_review(s: dict) -> bool:
     """
     if not _sanity_actionable_issues(s) or s.get("sanity_oscillating"):
         return False
-    if s.get("sanity_attempts", 0) >= s.get("max_sanity_attempts", 3):
+    if s.get("sanity_attempts", 0) >= s.get("max_sanity_attempts", 5):
         return False
     policy = s.get("repair_policy", "full")
     if policy != "llm_only" and propose_sanity_patch(s.get("sanity_actionable", s["sanity"])) is not None:
@@ -840,7 +840,7 @@ def _phys_ok(s: dict) -> bool:
 
 def _can_repair(s: dict) -> bool:
     dg = s.get("diagnosis")
-    return dg is not None and dg.category == "A" and s.get("attempts", 0) < s.get("max_attempts", 5)
+    return dg is not None and dg.category == "A" and s.get("attempts", 0) < s.get("max_attempts", 8)
 
 
 def _repaired(s: dict) -> bool:
@@ -963,12 +963,12 @@ async def run_repair_loop(
     *,
     ask_confirm: Any = None,
     ask_sanity_confirm: Any = None,
-    max_attempts: int = 5,
+    max_attempts: int = 8,
     name: str = "probe",
     timeout: float = 1200,
     llm_diagnose: bool = False,
     enable_sanity: bool = True,
-    max_sanity_attempts: int = 3,
+    max_sanity_attempts: int = 5,
     repair_policy: str = "full",
     dump_solution: bool = False,
     accuracy_policy: AccuracyPolicy | None = None,
@@ -1007,12 +1007,12 @@ async def run_from_intent(
     ask_user: Any = None,
     ask_confirm: Any = None,
     ask_sanity_confirm: Any = None,
-    max_attempts: int = 5,
+    max_attempts: int = 8,
     name: str = "probe",
     timeout: float = 1200,
     llm_diagnose: bool = False,
     enable_sanity: bool = True,
-    max_sanity_attempts: int = 3,
+    max_sanity_attempts: int = 5,
     repair_policy: str = "full",
     dump_solution: bool = False,
     include_state_snapshot: bool = True,

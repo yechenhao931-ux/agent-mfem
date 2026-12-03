@@ -109,7 +109,7 @@ async def refine_diagnosis(
     rule: Diagnosis,
     *,
     geo_text: str | None = None,
-    max_rounds: int = 3,
+    max_rounds: int = 5,
 ) -> Diagnosis:
     """LLM 据完整上下文细化规则诊断;失败则回退到规则基线(只增强不阻断)。"""
     tool = _schema_tool("refine_diagnosis", "综合 DSL/几何/日志,输出结构化诊断(类别+受疑字段+根因)。", RefineArgs)

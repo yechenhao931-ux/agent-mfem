@@ -34,10 +34,10 @@ class ReviewPolicy(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
     relative_residual: float = Field(1e-8, gt=0)
     absolute_residual: float = Field(1e-10, gt=0)
-    max_repairs: int = Field(2, ge=0, le=5)
+    max_repairs: int = Field(4, ge=0, le=5)
     max_iterations: int = Field(10000, ge=1)
     solve_timeout: float = Field(120, gt=0)
-    max_review_calls: int = Field(8, ge=0, le=32)
+    max_review_calls: int = Field(12, ge=0, le=32)
     review_timeout: float = Field(60, gt=0)
     allow_mesh_changes: bool = False
     allow_solver_tol_change: bool = True

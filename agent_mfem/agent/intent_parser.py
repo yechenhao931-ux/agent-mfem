@@ -716,7 +716,7 @@ async def parse_intent(
     llm: LLMClient,
     intent: str,
     ask_user: AskUser = console_ask,
-    max_rounds: int = 36,
+    max_rounds: int = 48,
     *,
     include_state_snapshot: bool = True,
     max_dofs: int | None = None,
