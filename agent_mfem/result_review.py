@@ -45,6 +45,7 @@ class ReviewPolicy(BaseModel):
     max_dofs: int = Field(200000, ge=1)
     max_spatial_checks: int = Field(3, ge=0, le=6)
     spatial_max_delta_K: float = Field(0.1, gt=0)
+    skip_unsupported: bool = False
 
 
 class SolverChange(BaseModel):
@@ -139,18 +140,27 @@ def evidence_for(report, dsl: HeatDSL, policy: ReviewPolicy) -> dict:
                     and all(isinstance(diag.get(k), (int, float))
                             and math.isfinite(diag[k]) for k in ("T_min", "T_max", "T_mean")))
     context = numerical_context(report, dsl)
+    solver_evidence = {"config": dsl.numerics.solver.model_dump(),
+                       "reported_converged": diag.get("converged"),
+                       "iterations": diag.get("iterations", diag.get("last_iterations")),
+                       "iteration_scope": context["solver"]["iteration_scope"],
+                       "iteration_limit_reached": context["solver"]["iteration_limit_reached"],
+                       "initial_internal_norm": diag.get("initial_residual"),
+                       "final_internal_norm": diag.get("final_residual", diag.get("last_residual"))}
+    if dsl.problem.type == "transient_heat":
+        solver_evidence.update(steps=diag.get("steps"), unconverged_steps=diag.get("unconverged_steps"))
+    residual_evidence = {"available": bool(measured), "l2": residual, "rhs_l2": rhs,
+                         "relative": relative, "passed": residual_ok,
+                         "norm": diag.get("residual_norm"),
+                         "scope": diag.get("residual_scope", "solve"),
+                         "relative_limit": policy.relative_residual,
+                         "zero_rhs_absolute_limit": policy.absolute_residual}
+    if dsl.problem.type == "transient_heat":
+        residual_evidence.update(worst_step=diag.get("worst_residual_step"),
+                                 worst_time=diag.get("worst_residual_time"))
     return json_safe({
-        "E_solver": {"config": dsl.numerics.solver.model_dump(),
-                     "reported_converged": diag.get("converged"),
-                     "iterations": diag.get("iterations"),
-                     "iteration_limit_reached": context["solver"]["iteration_limit_reached"],
-                     "initial_internal_norm": diag.get("initial_residual"),
-                     "final_internal_norm": diag.get("final_residual")},
-        "E_residual": {"available": bool(measured), "l2": residual, "rhs_l2": rhs,
-                       "relative": relative, "passed": residual_ok,
-                       "norm": diag.get("residual_norm"),
-                       "relative_limit": policy.relative_residual,
-                       "zero_rhs_absolute_limit": policy.absolute_residual},
+        "E_solver": solver_evidence,
+        "E_residual": residual_evidence,
         "E_field": {"finite": finite_field, "basic_physical_check": asdict(physical),
                     "T_min": diag.get("T_min"), "T_max": diag.get("T_max"),
                     "T_mean": diag.get("T_mean")},
@@ -250,6 +260,8 @@ def validate_review_protocol(decision: ReviewDecision, evidence: dict) -> None:
 
 
 def check_mesh_scope(dsl: HeatDSL, policy: ReviewPolicy) -> None:
+    if dsl.problem.type != "steady_heat":
+        raise ValueError("mesh review supports steady heat only")
     if (dsl.domain.mesh.backend != "builtin" or dsl.domain.mesh.element not in ("quad", "hex")
             or dsl.physics.regions or dsl.domain.voids):
         raise ValueError("mesh review supports builtin single-material quad/hex boxes only")
@@ -293,8 +305,6 @@ async def run_result_review(dsl: HeatDSL, work: Path, *, llm=None,
     The main flow can supply its first solve to avoid executing it twice.
     """
     policy = policy or ReviewPolicy()
-    if dsl.problem.type != "steady_heat":
-        raise ValueError("result review currently supports steady heat only")
     errors = [i.as_dict() for i in sanity_check(dsl).issues if i.level == "error"]
     if errors:
         raise ValueError(f"invalid input: {errors}")

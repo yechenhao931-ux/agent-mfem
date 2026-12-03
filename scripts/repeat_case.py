@@ -128,8 +128,8 @@ def _score_run(case: Path, workdir: Path, run: dict, probe: int | None = None):
             or str(run.get('halt_reason', '')).startswith(('worker_', 'run_cleanup_'))):
         raise ValueError('本轮已超时或中断，不使用残留温度场评分')
     if run.get("halt_reason") == "result_review_unsupported_transient":
-        raise ValueError("--llm-result-review 当前仅支持稳态；瞬态任务在求解前停止，未生成温度场。"
-                         "请移除此参数；不是缺少 --dump-solution")
+        raise ValueError("--review-allow-mesh 当前仅支持稳态；瞬态任务在求解前停止，未生成温度场。"
+                         "请移除此参数（瞬态可单独使用 --llm-result-review 审阅最坏步真实残差）；不是缺少 --dump-solution")
     if run.get("halt_reason") == "accuracy_dof_budget_exhausted":
         ndofs = (run.get("solver_diag") or {}).get("ndofs", "未知")
         raise ValueError(f"求解前自由度预算超限（ndofs={ndofs}），未生成本轮温度场；不是缺少 --dump-solution")
@@ -595,7 +595,7 @@ async def main() -> int:
     p.add_argument("--accuracy-lock-order", action="store_true")
     p.add_argument("--accuracy-lock-mesh", action="store_true")
     p.add_argument("--llm-result-review", action="store_true",
-                   help="每次稳态求解后调用 LLM 审阅真实残差，允许受约束的求解器修复")
+                   help="每次求解后调用 LLM 审阅真实残差（稳态单步/瞬态最坏步），允许受约束的求解器修复")
     p.add_argument("--review-max-repairs", type=int, default=2, help="每次测评的结果审阅修复预算（默认 2）")
     p.add_argument("--review-max-calls", type=int, default=8, help="每次测评的审阅调用预算，含重复/无效提案（默认 8）")
     p.add_argument("--review-timeout", type=float, default=60, help="单次模型审阅超时秒数（默认 60）")
@@ -696,12 +696,12 @@ async def main() -> int:
         raise SystemExit(f"找不到 {prompt}")
     if not (args.case / "ref.gf").is_file():
         raise SystemExit(f"{args.case} 缺少参考解 ref.gf —— 先跑 reference.cpp")
-    if review_policy is not None:
+    if review_policy is not None and review_policy.allow_mesh_changes:
         reference_meta = _read_meta(args.case / "ref.gf") or {}
         if reference_meta.get("problem") == "transient_heat" or initial_dsl is not None and initial_dsl.problem.type == "transient_heat":
-            p.error("--llm-result-review 当前仅支持稳态，但 ref.meta 声明该用例为瞬态。"
-                    "请移除此参数；可用 --accuracy-mode report 记录空间ZZ，"
-                    "或 adaptive 尝试网格加密/升阶（不包含时间误差审阅）。尚未调用模型或求解器。")
+            p.error("--review-allow-mesh 当前仅支持稳态，但 ref.meta 声明该用例为瞬态。"
+                    "请移除此参数（瞬态可单独使用 --llm-result-review 审阅最坏步真实残差，"
+                    "或结合 --accuracy-mode adaptive / --temporal-target-k）。尚未调用模型或求解器。")
     if not is_built(mfem_dir()):
         raise SystemExit(f"MFEM 未编译: {mfem_dir()}")
 
@@ -745,7 +745,7 @@ async def main() -> int:
     print(f"ZZ       : {'关闭' if not policy.enabled else policy.mode}；目标 {policy.relative_target:.2%}，与参考误差判据独立")
     print(f"精度策略 : {policy.strategy or 'llm（兼容旧修复开关）'}；改进预算 {policy.max_attempts} 次")
     print(f'总限时   : 每轮 {args.run_timeout:g}s；单次求解 {args.timeout:g}s')
-    print(f"结果审阅 : {'LLM（稳态，真实残差检查 + 求解器修复）' if review_policy else '关闭'}")
+    print(f"结果审阅 : {'LLM（真实残差检查 + 求解器修复）' if review_policy else '关闭'}")
     if review_policy and review_policy.allow_mesh_changes:
         print(f"网格审阅 : 结构化网格调整 + 双网格验证；最大温差 ≤ {review_policy.spatial_max_delta_K:g} K")
 

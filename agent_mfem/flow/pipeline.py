@@ -284,14 +284,19 @@ async def _run(state: dict[str, Any]) -> dict[str, Any]:
     state.pop("accuracy", None)
     state.pop("accuracy_warning", None)
     state.pop("temporal_assessment", None)
-    if state.get("result_review_policy") is not None:
-        state["result_review_status"] = "not_run"
-    if state.get("result_review_policy") is not None and state["dsl"].problem.type != "steady_heat":
-        state["result_review_status"] = "unsupported"
-        state["result_review_stop_reason"] = "result_review_unsupported_transient"
-        state["trace"].append("RESULT_REVIEW → 当前仅支持稳态；未执行求解")
-        return state
     review_policy = state.get("result_review_policy")
+    if review_policy is not None:
+        state["result_review_status"] = "not_run"
+    if review_policy is not None and state["dsl"].problem.type != "steady_heat" and review_policy.allow_mesh_changes:
+        if review_policy.skip_unsupported:
+            state["result_review_status"] = "skipped_transient"
+            state["trace"].append("RESULT_REVIEW → 双网格审阅仅支持稳态，已按策略跳过结果审阅")
+            review_policy = None
+        else:
+            state["result_review_status"] = "unsupported"
+            state["result_review_stop_reason"] = "result_review_unsupported_transient"
+            state["trace"].append("RESULT_REVIEW → 双网格审阅当前仅支持稳态；未执行求解")
+            return state
     if review_policy is not None:
         try:
             if state["dsl"].numerics.solver.max_iter > review_policy.max_iterations:
@@ -307,8 +312,8 @@ async def _run(state: dict[str, Any]) -> dict[str, Any]:
     trace_time = policy.temporal_target_k is not None and state["dsl"].problem.type == "transient_heat"
     started = time.monotonic()
     timeout = state.get("timeout", 1200)
-    if state.get("result_review_policy") is not None:
-        timeout = min(timeout, state["result_review_policy"].solve_timeout)
+    if review_policy is not None:
+        timeout = min(timeout, review_policy.solve_timeout)
     rep = runner.probe_dsl(
         state["dsl"], state["workdir"],
         name=state.get("name", "probe"), timeout=timeout,
@@ -917,7 +922,9 @@ def build_flow(with_parse: bool = False, *, enable_sanity: bool = True) -> Flow:
         f.add_edge("sanity_confirm", "halt", _sanity_has_errors)
         f.add_edge("sanity_confirm", "run")
     f.add_edge("run", "halt", lambda s: bool(s.get("accuracy_stop_reason") or s.get("result_review_stop_reason")))
-    f.add_edge("run", "result_review", lambda s: s.get("result_review_policy") is not None and _ran_ok(s))
+    f.add_edge("run", "result_review", lambda s: (s.get("result_review_policy") is not None
+                                                  and s.get("result_review_status") != "skipped_transient"
+                                                  and _ran_ok(s)))
     f.add_edge("run", "phys_check", _ran_ok)
     f.add_edge("run", "diagnose")  # compile/run failure
     f.add_edge("result_review", "halt", lambda s: bool(s.get("result_review_stop_reason")))

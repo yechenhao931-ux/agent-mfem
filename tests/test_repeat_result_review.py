@@ -81,7 +81,7 @@ class ReviewWiringTests(unittest.TestCase):
         state["result_review_policy"] = ReviewPolicy()
         self.assertEqual(graph._next("run", state), "result_review")
 
-    def test_transient_review_stops_explicitly_before_solve(self):
+    def test_transient_mesh_review_stops_explicitly_before_solve(self):
         raw = initial_dsl().normalized()
         raw["problem"]["type"] = "transient_heat"
         raw["numerics"]["time"] = {"t_end": 1, "dt": .1}
@@ -90,10 +90,34 @@ class ReviewWiringTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, patch.object(pipeline.runner, "probe_dsl") as run:
             state = asyncio.run(pipeline.run_repair_loop(
                 HeatDSL.from_dict(raw), None, Path(tmp), enable_sanity=False,
-                result_review_policy=ReviewPolicy()))
+                result_review_policy=ReviewPolicy(allow_mesh_changes=True)))
         run.assert_not_called()
         self.assertEqual(state["halt_reason"], "result_review_unsupported_transient")
         self.assertEqual(state["result_review_status"], "unsupported")
+
+    def test_transient_mesh_review_skips_when_policy_allows(self):
+        raw = initial_dsl().normalized()
+        raw["problem"]["type"] = "transient_heat"
+        raw["numerics"]["time"] = {"t_end": 1, "dt": .1}
+        raw["physics"]["initial_temperature"] = 0
+        raw["physics"]["material"].update(density=7800, specific_heat=500)
+        fake_report = pipeline.runner.RunReport(
+            True, "done", False, "", 0, False, "", "",
+            {"converged": True, "T_min": 0.0, "T_max": 100.0, "T_mean": 50.0,
+             "nonfinite_nodes": 0, "ndofs": 100, "num_elements": 64, "steps": 10},
+        )
+        with tempfile.TemporaryDirectory() as tmp, \
+                patch.object(pipeline.runner, "probe_dsl", return_value=fake_report) as run, \
+                patch.object(pipeline.review_mod, "run_result_review") as review:
+            state = asyncio.run(pipeline.run_repair_loop(
+                HeatDSL.from_dict(raw), None, Path(tmp), enable_sanity=False,
+                accuracy_policy=AccuracyPolicy(enabled=False),
+                result_review_policy=ReviewPolicy(allow_mesh_changes=True, skip_unsupported=True)))
+        run.assert_called_once()
+        review.assert_not_called()
+        self.assertEqual(state["status"], "done")
+        self.assertEqual(state["result_review_status"], "skipped_transient")
+        self.assertIsNone(state.get("result_review_stop_reason"))
 
     def test_failed_review_request_keeps_earlier_token_usage(self):
         async def fail_review(intent, llm, workdir, **kwargs):
@@ -171,6 +195,50 @@ class RepeatReviewIntegrationTests(unittest.TestCase):
                     self.assertNotIn("oracle", payload)
                     self.assertNotIn("reference", payload)
             self.assertIn("代数结果审阅通过 : 2/2", output.getvalue())
+
+    def test_transient_case116_review_repairs_loose_tol_and_passes_reference(self):
+        dsl_raw = json.loads((repeat.ROOT / "examples/transient_heat_slab_quench_2d.json").read_text())
+        dsl_raw["numerics"]["solver"]["tol"] = 1e-2
+        loose_dsl = HeatDSL.from_dict(dsl_raw)
+
+        async def parse_double(*args, **kwargs):
+            return SimpleNamespace(dsl=loose_dsl.model_copy(deep=True), rounds=1, assumptions=[])
+
+        ReviewClientDouble.instances = []
+        def local_model_double_worker(intent, workdir, temperature, timeout, *, run_timeout, **options):
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                return pool.submit(lambda: asyncio.run(repeat._one(
+                    intent, workdir, temperature, timeout, **options))).result()
+
+        with tempfile.TemporaryDirectory(prefix="test_transient_review_case116_") as tmp:
+            root = Path(tmp)
+            case_src = repeat.ROOT / "case/case116"
+            case = root / "case116"
+            case.mkdir()
+            for fname in ("prompt.txt", "ref.gf", "ref.mesh", "ref.meta"):
+                (case / fname).write_bytes((case_src / fname).read_bytes())
+            argv = ["repeat_case.py", str(case), "-k", "1", "--tol", "0.02",
+                    "--llm-result-review", "--probe", "9"]
+            with patch("sys.argv", argv), patch.object(repeat, "ROOT", root), \
+                    patch.object(repeat, "_load_env"), patch.object(repeat, "LLMClient", ReviewClientDouble), \
+                    patch.object(repeat, "_one_bounded", side_effect=local_model_double_worker), \
+                    patch.object(pipeline, "parse_intent", side_effect=parse_double):
+                self.assertEqual(asyncio.run(repeat.main()), 0)
+            experiment = next((root / "workspace").glob("**/experiment.json"))
+            summary = json.loads((experiment.parent / "summary.json").read_text())
+            self.assertEqual(len(summary), 1)
+            row = summary[0]
+            self.assertEqual(row["status"], "done")
+            self.assertEqual(row["reference_status"], "PASS")
+            self.assertEqual(row["result_review_status"], "accepted")
+            self.assertEqual(row["result_review_repairs"], 1)
+            self.assertEqual(row["result_review_calls"], 2)
+            self.assertEqual(row["solver_diag"]["residual_scope"], "worst_step")
+            self.assertLess(row["solver_diag"]["true_residual_l2"] / row["solver_diag"]["rhs_l2"], 1e-8)
+            first_payload = ReviewClientDouble.instances[-1].payloads[0]
+            self.assertEqual(first_payload["evidence"]["E_residual"]["scope"], "worst_step")
+            self.assertFalse(first_payload["evidence"]["E_residual"]["passed"])
+            self.assertGreater(first_payload["evidence"]["E_residual"]["worst_step"], 0)
 
 
 if __name__ == "__main__":

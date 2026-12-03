@@ -137,11 +137,13 @@ def numerical_context(report: RunReport, dsl: HeatDSL) -> dict:
     return {
         "solver": {"config": dsl.numerics.solver.model_dump(),
                    "reported_converged": diag.get("converged"), "iterations": iterations,
-                   "iteration_scope": "last_step" if dsl.problem.type == "transient_heat" else "solve",
+                   "iteration_scope": ("worst_step" if dsl.problem.type == "transient_heat" and "iterations" in diag
+                                       else "last_step" if dsl.problem.type == "transient_heat" else "solve"),
                    "iteration_limit_reached": isinstance(iterations, int) and iterations >= dsl.numerics.solver.max_iter,
                    "internal_initial_norm": diag.get("initial_residual"),
                    "internal_final_norm": diag.get("final_residual", diag.get("last_residual")),
                    "true_residual_available": valid,
+                   "residual_scope": diag.get("residual_scope", "solve"),
                    "true_relative_residual": residual/rhs if valid and rhs > 0 else None},
         "mesh": {"backend": mesh.backend, "element": mesh.element,
                  "domain_size_m": list(dsl.domain.size), "resolution": list(mesh.resolution),

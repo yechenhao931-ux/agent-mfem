@@ -20,7 +20,7 @@ class TransientReviewGuardTests(unittest.TestCase):
             (case/'ref.gf').write_text('reference placeholder')
             (case/'ref.meta').write_text('problem=transient_heat\nt_end=10\n')
             stderr = io.StringIO()
-            with patch('sys.argv',['repeat_case.py',str(case),'--llm-result-review']), \
+            with patch('sys.argv',['repeat_case.py',str(case),'--llm-result-review','--review-allow-mesh']), \
                     patch.object(repeat,'_load_env') as env, \
                     patch.object(repeat,'_one',new_callable=AsyncMock) as run, \
                     patch.object(repeat,'mfem_dir') as mfem, redirect_stderr(stderr):
