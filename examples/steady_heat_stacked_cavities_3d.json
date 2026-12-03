@@ -1,0 +1,143 @@
+{
+  "problem": {
+    "type": "steady_heat"
+  },
+  "domain": {
+    "dim": 3,
+    "shape": "box",
+    "origin": [
+      -0.03,
+      0.012,
+      -0.006
+    ],
+    "size": [
+      0.12,
+      0.08,
+      0.024
+    ],
+    "voids": [
+      {
+        "name": "A",
+        "min": [
+          -0.014,
+          0.028,
+          -0.006
+        ],
+        "max": [
+          -0.002,
+          0.036,
+          0.018
+        ]
+      },
+      {
+        "name": "B",
+        "min": [
+          0.062,
+          0.068,
+          -0.006
+        ],
+        "max": [
+          0.074,
+          0.076,
+          0.018
+        ]
+      },
+      {
+        "name": "L_lower",
+        "min": [
+          0.002,
+          0.052,
+          -0.003
+        ],
+        "max": [
+          0.022,
+          0.064,
+          0.003
+        ]
+      },
+      {
+        "name": "L_upper",
+        "min": [
+          0.008,
+          0.055,
+          0.005
+        ],
+        "max": [
+          0.028,
+          0.067,
+          0.013
+        ]
+      },
+      {
+        "name": "R_upper",
+        "min": [
+          0.038,
+          0.04,
+          0.009
+        ],
+        "max": [
+          0.058,
+          0.052,
+          0.015
+        ]
+      },
+      {
+        "name": "R_lower",
+        "min": [
+          0.032,
+          0.037,
+          -0.001
+        ],
+        "max": [
+          0.052,
+          0.049,
+          0.007
+        ]
+      }
+    ],
+    "mesh": {
+      "backend": "gmsh",
+      "geometry": "generate",
+      "element": "tet",
+      "resolution": [
+        30,
+        20,
+        6
+      ]
+    }
+  },
+  "physics": {
+    "material": {
+      "conductivity": 40
+    },
+    "boundary": {
+      "right": {
+        "type": "dirichlet",
+        "temperature": 90
+      },
+      "left": {
+        "type": "dirichlet",
+        "temperature": 10
+      },
+      "top": {
+        "type": "convection",
+        "h": 160,
+        "t_inf": 30
+      }
+    }
+  },
+  "numerics": {
+    "fem": {
+      "order": 1
+    },
+    "solver": {
+      "type": "cg",
+      "preconditioner": "jacobi",
+      "tol": 1e-10,
+      "max_iter": 3000
+    }
+  },
+  "output": {
+    "name": "case121"
+  }
+}

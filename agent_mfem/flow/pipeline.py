@@ -128,6 +128,14 @@ async def _parse(state: dict[str, Any]) -> dict[str, Any]:
         state["parsed"] = False
         state["parse_error"] = str(e)
         state["trace"].append(f"PARSE → 失败: {e}")
+    if state["parsed"] and state.get("save_parsed_dsl"):
+        # Freeze the validated parse before SANITY or any solver/repair step.
+        path = Path(state["workdir"]) / "parsed_dsl.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = path.with_suffix(".json.tmp")
+        temporary.write_text(json.dumps(state["dsl"].normalized(), indent=2, ensure_ascii=False)
+                             + "\n", encoding="utf-8")
+        temporary.replace(path)
     return state
 
 
@@ -1001,6 +1009,7 @@ async def run_from_intent(
     repair_policy: str = "full",
     dump_solution: bool = False,
     include_state_snapshot: bool = True,
+    save_parsed_dsl: bool = False,
     accuracy_policy: AccuracyPolicy | None = None,
     result_review_policy: ReviewPolicy | None = None,
     result_review_llm: Any = None,
@@ -1009,7 +1018,7 @@ async def run_from_intent(
     effective = accuracy_mod.constrain_policy(accuracy_policy or AccuracyPolicy(), intent)
     state = {
         "intent": intent, "llm": llm, "workdir": workdir,
-        "include_state_snapshot": include_state_snapshot,
+        "include_state_snapshot": include_state_snapshot, "save_parsed_dsl": save_parsed_dsl,
         "ask_user": ask_user, "ask_confirm": ask_confirm,
         "ask_sanity_confirm": ask_sanity_confirm,
         "max_attempts": max_attempts, "name": name, "timeout": timeout,

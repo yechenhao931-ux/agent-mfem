@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -25,6 +26,27 @@ def saved_run(status="halt", rel=.0083):
 
 
 class RepeatReportTests(unittest.TestCase):
+    def test_first_validated_parse_survives_solver_failure(self):
+        dsl = repeat.HeatDSL.model_validate_json(
+            (repeat.ROOT / "examples/steady_heat_box_void_3d.json").read_text())
+        parsed = SimpleNamespace(dsl=dsl, assumptions=[], rounds=2)
+        with tempfile.TemporaryDirectory() as tmp, patch.object(repeat, "LLMClient"):
+            work = Path(tmp)
+            snapshot = work / "parsed_dsl.json"
+            with patch("agent_mfem.flow.pipeline.parse_intent", return_value=parsed), \
+                    patch("agent_mfem.flow.pipeline.runner.probe_dsl",
+                          side_effect=RuntimeError("solver stopped")):
+                result = asyncio.run(repeat._one("NL", work, None, 30, enable_sanity=False))
+            self.assertIn("solver stopped", result["halt_reason"])
+            self.assertEqual(json.loads(snapshot.read_bytes()), dsl.normalized())
+            self.assertFalse((work / "healed.json").exists())
+            failed = work / "parse_failure"
+            failed.mkdir()
+            with patch("agent_mfem.flow.pipeline.parse_intent", side_effect=ValueError("invalid")):
+                result = asyncio.run(repeat._one("NL", failed, None, 30, enable_sanity=False))
+            self.assertEqual(result["status"], "halt")
+            self.assertFalse((failed / "parsed_dsl.json").exists())
+
     def test_reference_pass_is_independent_of_halt_and_zz(self):
         runs = [saved_run() for _ in range(5)]
         with redirect_stdout(io.StringIO()) as output:
@@ -112,7 +134,8 @@ class RepeatReportTests(unittest.TestCase):
             root = Path(tmp)
             case = root / "case100"
             case.mkdir()
-            (case / "prompt.txt").write_text("一阶，不允许加密")
+            prompt = "一阶，\r\n不允许加密。\r\n".encode("utf-8")
+            (case / "prompt.txt").write_bytes(prompt)
             (case / "ref.gf").write_text("mock reference")
             score = Score(.1, .2, (0,), 10, 1, 1, 0, [0], [1])
             with patch.object(sys, "argv", ["repeat_case.py", str(case), "-k", "1"]), \
@@ -124,6 +147,9 @@ class RepeatReportTests(unittest.TestCase):
             self.assertEqual(one.call_args.kwargs["accuracy_policy"].mode, "report")
             metadata = next((root / "workspace").glob("**/experiment.json"))
             experiment = json.loads(metadata.read_text())
+            self.assertEqual((metadata.parent / "prompt.txt").read_bytes(), prompt)
+            self.assertEqual(experiment["prompt_sha256"], hashlib.sha256(prompt).hexdigest())
+            self.assertEqual(one.call_args.args[0], "一阶，\n不允许加密。")
             self.assertEqual(experiment["accuracy_policy"]["mode"], "report")
             self.assertEqual(experiment["reference_files_sha256"],
                              {"ref.gf": hashlib.sha256(b"mock reference").hexdigest()})

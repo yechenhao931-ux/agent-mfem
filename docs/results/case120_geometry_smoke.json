@@ -1,0 +1,228 @@
+{
+  "case": "case120",
+  "purpose": "development geometry benchmark",
+  "prompt_sha256": "c57e55ecdb2efe57184ebc3784021ac7d3664b2163852f557f2373cf4668f336",
+  "offline": {
+    "reference_method": "independent hand-built surface loops, H1 P2 at h=4 and 2.8 mm",
+    "reference_files_sha256": {
+      "ref.mesh": "b964b3eff330b529dec8abaa28fba710d35d00b3e77ca0aa1b8b9414ba5794ae",
+      "ref.gf": "8d675b0d76b5ab01c6ee7cc89951e542ceafb60dab291d0cf9bb0d162c4704e6",
+      "ref.meta": "815f56323b7c242b0837d099a77dc1a9f649d0eda63470a17e08054797fb8580"
+    },
+    "sample_grid_per_axis": 17,
+    "reference_refinement": {
+      "rms": 0.012350368661217642,
+      "max": 0.22016630353067512,
+      "at": [
+        0.01764705882352941,
+        0.03058823529411765,
+        0.011176470588235295
+      ],
+      "span": 75.94065930788284,
+      "located": 4745,
+      "probed": 4913,
+      "missed": 0,
+      "origin": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "size": [
+        0.12,
+        0.08,
+        0.02
+      ],
+      "sampling_time": null,
+      "notes": [],
+      "rel_max": 0.002899188728900347,
+      "relative_limit": 0.01
+    },
+    "fixed_dsl_geometry_pass": true,
+    "fixed_dsl_relative_max": 0.009863620627090279,
+    "negative_controls": {
+      "swapped": {
+        "pass": false,
+        "solid_volume_m3": 0.000185856,
+        "errors": [
+          "area_cavity_B_x_max",
+          "area_cavity_B_x_min",
+          "area_cavity_B_y_max",
+          "area_cavity_B_y_min",
+          "area_cavity_B_z_max",
+          "area_cavity_B_z_min",
+          "area_through_A_x_max",
+          "area_through_A_x_min",
+          "area_through_A_y_max",
+          "area_through_A_y_min",
+          "occupancy_A_high",
+          "occupancy_A_low",
+          "occupancy_B_high",
+          "occupancy_B_low",
+          "unexpected_boundary_surface"
+        ]
+      },
+      "both_through": {
+        "pass": false,
+        "solid_volume_m3": 0.00018432,
+        "errors": [
+          "area_cavity_B_x_max",
+          "area_cavity_B_x_min",
+          "area_cavity_B_y_max",
+          "area_cavity_B_y_min",
+          "area_cavity_B_z_max",
+          "area_cavity_B_z_min",
+          "area_outer_z_max",
+          "area_outer_z_min",
+          "occupancy_B_high",
+          "occupancy_B_low",
+          "solid_volume",
+          "unexpected_boundary_surface"
+        ]
+      },
+      "missing_cavity": {
+        "pass": false,
+        "solid_volume_m3": 0.00018816,
+        "errors": [
+          "area_cavity_B_x_max",
+          "area_cavity_B_x_min",
+          "area_cavity_B_y_max",
+          "area_cavity_B_y_min",
+          "area_cavity_B_z_max",
+          "area_cavity_B_z_min",
+          "occupancy_B_mid",
+          "solid_volume"
+        ]
+      }
+    },
+    "swapped_preserves_volume": true,
+    "report_path": "out/case120_yirckpjy/verification.json"
+  },
+  "natural_language": {
+    "trials": 1,
+    "model_alias": "ecnu-max",
+    "temperature": 1.0,
+    "entry": "natural_language",
+    "reference_files_sha256": {
+      "ref.gf": "8d675b0d76b5ab01c6ee7cc89951e542ceafb60dab291d0cf9bb0d162c4704e6",
+      "ref.mesh": "b964b3eff330b529dec8abaa28fba710d35d00b3e77ca0aa1b8b9414ba5794ae",
+      "ref.meta": "815f56323b7c242b0837d099a77dc1a9f649d0eda63470a17e08054797fb8580"
+    },
+    "accuracy_mode": "report",
+    "flow_status": "done",
+    "parse_rounds": 3,
+    "repairs": 0,
+    "field_score": {
+      "rms": 0.15352057335948002,
+      "max": 1.2141656356909323,
+      "at": [
+        0.01764705882352941,
+        0.03058823529411765,
+        0.006470588235294118
+      ],
+      "span": 75.94065930788284,
+      "located": 4745,
+      "probed": 4913,
+      "missed": 0,
+      "origin": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "size": [
+        0.12,
+        0.08,
+        0.02
+      ],
+      "sampling_time": null,
+      "notes": [],
+      "rel_max": 0.015988347306393463
+    },
+    "field_relative_max_limit": 0.02,
+    "zz_status": "needs_refinement",
+    "zz_relative": 0.06495169508292112,
+    "usage_complete": true,
+    "total_tokens": 25791,
+    "seconds": 8.922283999971114,
+    "topology": {
+      "parsed_dsl": {
+        "status": "pass",
+        "void_boxes_m": [
+          [
+            0.018,
+            0.02,
+            0.0,
+            0.034,
+            0.032,
+            0.02
+          ],
+          [
+            0.078,
+            0.044,
+            0.004,
+            0.094,
+            0.056,
+            0.016
+          ]
+        ],
+        "sha256": "868cb1678577dccfaaa6630384c653a442790f30dc4d0afe88a431ee8c368387"
+      },
+      "final_dsl": {
+        "status": "pass",
+        "void_boxes_m": [
+          [
+            0.018,
+            0.02,
+            0.0,
+            0.034,
+            0.032,
+            0.02
+          ],
+          [
+            0.078,
+            0.044,
+            0.004,
+            0.094,
+            0.056,
+            0.016
+          ]
+        ],
+        "sha256": "2feb9584dee8ca3cd84abec470398b5476c26f564b20e34843638f30d49195c5"
+      },
+      "mesh": {
+        "solid_volume_m3": 0.000185856,
+        "boundary_areas_m2": {
+          "outer_x_min": 0.0016,
+          "outer_x_max": 0.0016,
+          "outer_y_min": 0.0024,
+          "outer_y_max": 0.0024,
+          "outer_z_min": 0.009408,
+          "outer_z_max": 0.009408,
+          "through_A_x_min": 0.00024,
+          "through_A_x_max": 0.00024,
+          "through_A_y_min": 0.00032,
+          "through_A_y_max": 0.00032,
+          "cavity_B_x_min": 0.000144,
+          "cavity_B_x_max": 0.000144,
+          "cavity_B_y_min": 0.000192,
+          "cavity_B_y_max": 0.000192,
+          "cavity_B_z_min": 0.000192,
+          "cavity_B_z_max": 0.000192
+        },
+        "solid_probes": {
+          "A_low": false,
+          "A_mid": false,
+          "A_high": false,
+          "B_low": true,
+          "B_mid": false,
+          "B_high": true
+        },
+        "pass": true,
+        "errors": [],
+        "file": "solution.mesh",
+        "sha256": "c988c9b772ffe5cbc027a1a3d8d4de367d47443bcf150f1e7aa9cc33b6a3d2ef"
+      },
+      "geometry_status": "pass"
+    },
+    "run_directory": "workspace/repeat_case120/case120_yirckpjy/run01"
+  }
+}

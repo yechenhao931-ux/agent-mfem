@@ -1,0 +1,206 @@
+{
+  "passed": true,
+  "llm_calls": 0,
+  "base_and_fine_power_W": {
+    "base": {
+      "ndofs": 28489,
+      "hot_W": 69.284005627271,
+      "cold_W": -44.810022397928,
+      "top_convection_W": 24.47398322935
+    },
+    "fine": {
+      "ndofs": 86817,
+      "hot_W": 69.243189510382,
+      "cold_W": -44.772790367738,
+      "top_convection_W": 24.470399142647
+    }
+  },
+  "reference_refinement_max_K": 0.15285132377151456,
+  "reference_refinement_rms_K": 0.011806721175622417,
+  "reference_refinement_relative_max": 0.0020214964764599316,
+  "reference_relative_limit": 0.01,
+  "reference_geometry": {
+    "pass": true,
+    "solid_volume_m3": 0.00021907200000000003,
+    "elements": 56702,
+    "boundary_shell_euler": [
+      -2,
+      2,
+      2,
+      2,
+      2
+    ],
+    "failed_checks": []
+  },
+  "reference_probes": {
+    "occupancy_pass": true,
+    "in_solid": [
+      true,
+      false,
+      true,
+      false,
+      true,
+      true,
+      false,
+      true,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true
+    ],
+    "end_temperatures_C": [
+      10.000000000000002,
+      89.99999999999999
+    ],
+    "end_temperatures_pass": true
+  },
+  "fixed_dsl_geometry": {
+    "pass": true,
+    "solid_volume_m3": 0.00021907199999999998,
+    "elements": 17487,
+    "boundary_shell_euler": [
+      -2,
+      2,
+      2,
+      2,
+      2
+    ],
+    "failed_checks": []
+  },
+  "fixed_dsl_probes": {
+    "occupancy_pass": true,
+    "in_solid": [
+      true,
+      false,
+      true,
+      false,
+      true,
+      true,
+      false,
+      true,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true
+    ],
+    "end_temperatures_C": [
+      10,
+      90
+    ],
+    "end_temperatures_pass": true
+  },
+  "fixed_dsl_relative_max": 0.009528734058615216,
+  "field_relative_limit": 0.02,
+  "negative_controls": {
+    "omit_z_reflection": {
+      "pass": false,
+      "solid_volume_m3": 0.00021907199999999998,
+      "elements": 17409,
+      "boundary_shell_euler": [
+        -2,
+        2,
+        2,
+        2,
+        2
+      ],
+      "failed_checks": [
+        "right_upper_x_min",
+        "right_upper_x_max",
+        "right_upper_y_min",
+        "right_upper_y_max",
+        "right_upper_z_min",
+        "right_upper_z_max",
+        "right_lower_x_min",
+        "right_lower_x_max",
+        "right_lower_y_min",
+        "right_lower_y_max",
+        "right_lower_z_min",
+        "right_lower_z_max",
+        "all_faces_classified_once"
+      ]
+    },
+    "thin_left_septum": {
+      "pass": false,
+      "solid_volume_m3": 0.00021907199999999998,
+      "elements": 17477,
+      "boundary_shell_euler": [
+        -2,
+        2,
+        2,
+        2,
+        2
+      ],
+      "failed_checks": [
+        "left_upper_x_min",
+        "left_upper_x_max",
+        "left_upper_y_min",
+        "left_upper_y_max",
+        "left_upper_z_min",
+        "left_upper_z_max",
+        "all_faces_classified_once"
+      ]
+    },
+    "omit_rear_hole": {
+      "pass": false,
+      "solid_volume_m3": 0.000221376,
+      "elements": 17565,
+      "boundary_shell_euler": [
+        0,
+        2,
+        2,
+        2,
+        2
+      ],
+      "failed_checks": [
+        "solid_volume",
+        "closed_shells",
+        "plate_z_min",
+        "plate_z_max",
+        "rear_hole_x_min",
+        "rear_hole_x_max",
+        "rear_hole_y_min",
+        "rear_hole_y_max"
+      ]
+    }
+  },
+  "two_controls_preserve_volume": true,
+  "wrong_convection_face": {
+    "dsl": {
+      "geometry": true,
+      "boundary": false
+    },
+    "mesh": {
+      "pass": true,
+      "solid_volume_m3": 0.00021907199999999998,
+      "elements": 17487,
+      "boundary_shell_euler": [
+        -2,
+        2,
+        2,
+        2,
+        2
+      ],
+      "failed_checks": []
+    },
+    "relative_max": 0.029734118553499472
+  },
+  "case": "case121",
+  "reference_sha256": {
+    "ref.mesh": "8305c884894488141c442bc0423229e6fee5404d3bf4f07415086b170b8f6677",
+    "ref.gf": "c35b9749443b5a2707739e4c48ef9971bb305a1fb9d508c116792071655c9224",
+    "ref.meta": "815f56323b7c242b0837d099a77dc1a9f649d0eda63470a17e08054797fb8580"
+  },
+  "prompt_sha256": "6688552be736a96bceee3463409b76b365d47e0dcc522f40a39ab66d335e2ecd"
+}

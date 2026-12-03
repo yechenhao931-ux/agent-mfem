@@ -1,0 +1,29 @@
+{
+  "case": "case121",
+  "problem": "steady_heat",
+  "method": "Independent built-in Gmsh surface loops and MFEM P2",
+  "mesh_size_m": {
+    "base": 0.004,
+    "exported": 0.0028
+  },
+  "probe_per_axis": 17,
+  "files_sha256": {
+    "ref.mesh": "8305c884894488141c442bc0423229e6fee5404d3bf4f07415086b170b8f6677",
+    "ref.gf": "c35b9749443b5a2707739e4c48ef9971bb305a1fb9d508c116792071655c9224",
+    "ref.meta": "815f56323b7c242b0837d099a77dc1a9f649d0eda63470a17e08054797fb8580"
+  },
+  "source_sha256": {
+    "prompt.txt": "6688552be736a96bceee3463409b76b365d47e0dcc522f40a39ab66d335e2ecd",
+    "reference.geo": "c24d9c5dfcee10899bec29cb5e2eece59b352b4b67c1c88904418a291aea9ba6",
+    "reference.cpp": "d78e4f0862b005fd5363507a80c8ced3aff3e4fcfd82e5b31ea89922e0ea6d68"
+  },
+  "reference_refinement_relative_max": 0.0020214964764599316,
+  "reference_refinement_max_K": 0.15285132377151456,
+  "balance": {
+    "ndofs": 86817,
+    "hot_W": 69.243189510382,
+    "cold_W": -44.772790367738,
+    "top_convection_W": 24.470399142647
+  },
+  "rebuild_command": "venv/bin/python scripts/verify_case121.py"
+}

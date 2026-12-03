@@ -1,0 +1,352 @@
+{
+  "prompt_sha256": "6688552be736a96bceee3463409b76b365d47e0dcc522f40a39ab66d335e2ecd",
+  "reference_sha256": {
+    "ref.gf": "c35b9749443b5a2707739e4c48ef9971bb305a1fb9d508c116792071655c9224",
+    "ref.mesh": "8305c884894488141c442bc0423229e6fee5404d3bf4f07415086b170b8f6677",
+    "ref.meta": "815f56323b7c242b0837d099a77dc1a9f649d0eda63470a17e08054797fb8580"
+  },
+  "model_alias": "ecnu-max",
+  "temperature": 1.0,
+  "accuracy_mode": "report",
+  "requested_runs": 5,
+  "runs": [
+    {
+      "run": 1,
+      "flow": "timeout",
+      "halt_reason": "run_wall_timeout",
+      "reference_status": "N/A",
+      "field_relative_max": null,
+      "zz_status": null,
+      "repairs": 0,
+      "parse_rounds": null,
+      "parse_evidence": {
+        "api_requests_logged": 1,
+        "api_responses_logged": 0,
+        "unreadable_log_rows": 0,
+        "origin_updates": [],
+        "observed_finalize_rejections": [],
+        "log_sha256": "1576f35eb6fd05a533c81f7aa1d4d4467c3c0f89f9c159023b86173d4b815e52"
+      },
+      "usage_complete": false,
+      "seconds": 300.04630316700786,
+      "tokens": null,
+      "parsed": null,
+      "final": null,
+      "geometry_status": "incomplete",
+      "passed": false
+    },
+    {
+      "run": 2,
+      "flow": "done",
+      "halt_reason": null,
+      "reference_status": "PASS",
+      "field_relative_max": 0.01410053518322789,
+      "zz_status": "needs_refinement",
+      "repairs": 0,
+      "parse_rounds": 5,
+      "parse_evidence": {
+        "api_requests_logged": 5,
+        "api_responses_logged": 5,
+        "unreadable_log_rows": 0,
+        "origin_updates": [
+          {
+            "log_line": 2,
+            "origin_argument_m": [
+              -30,
+              12,
+              -6
+            ]
+          },
+          {
+            "log_line": 6,
+            "origin_argument_m": [
+              -0.03,
+              0.012,
+              -0.006
+            ]
+          }
+        ],
+        "observed_finalize_rejections": [],
+        "log_sha256": "c7bbd4503169ec11a6c623ee299340d8eeae16db8b8bacacf7447ed97a57a208"
+      },
+      "usage_complete": true,
+      "seconds": 273.44103733391967,
+      "tokens": 51273,
+      "parsed": {
+        "geometry": true,
+        "boundary": true
+      },
+      "final": {
+        "geometry": true,
+        "boundary": true
+      },
+      "geometry_status": "pass",
+      "mesh": {
+        "pass": true,
+        "solid_volume_m3": 0.00021907199999999998,
+        "elements": 7591,
+        "boundary_shell_euler": [
+          -2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "failed_checks": []
+      },
+      "probes": {
+        "occupancy_pass": true,
+        "in_solid": [
+          true,
+          false,
+          true,
+          false,
+          true,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          true,
+          true
+        ],
+        "end_temperatures_C": [
+          10,
+          90
+        ],
+        "end_temperatures_pass": true
+      },
+      "passed": true
+    },
+    {
+      "run": 3,
+      "flow": "timeout",
+      "halt_reason": "run_wall_timeout",
+      "reference_status": "N/A",
+      "field_relative_max": null,
+      "zz_status": null,
+      "repairs": 0,
+      "parse_rounds": null,
+      "parse_evidence": {
+        "api_requests_logged": 10,
+        "api_responses_logged": 9,
+        "unreadable_log_rows": 0,
+        "origin_updates": [
+          {
+            "log_line": 2,
+            "origin_argument_m": [
+              -30,
+              12,
+              -6
+            ]
+          }
+        ],
+        "observed_finalize_rejections": [
+          {
+            "log_line": 7,
+            "reason": "finalize 失败,请修正后重试: domain: Value error, void 'hole1' must be strictly inside the domain with >2e-6 m wall thickness, or span exactly bottom to top in z with >2e-6 m x/y wall thickness; one-sided openings and x/y-through holes are not supported | 必填已齐,请调用 finalize 收尾"
+          },
+          {
+            "log_line": 11,
+            "reason": "finalize 失败,请修正后重试: domain: Value error, void 'hole1' must be strictly inside the domain with >2e-6 m wall thickness, or span exactly bottom to top in z with >2e-6 m x/y wall thickness; one-sided openings and x/y-through holes are not supported | 必填已齐,请调用 finalize 收尾"
+          },
+          {
+            "log_line": 15,
+            "reason": "finalize 失败,请修正后重试: domain: Value error, void 'hole1' must be strictly inside the domain with >2e-6 m wall thickness, or span exactly bottom to top in z with >2e-6 m x/y wall thickness; one-sided openings and x/y-through holes are not supported | 必填已齐,请调用 finalize 收尾"
+          },
+          {
+            "log_line": 19,
+            "reason": "finalize 失败,请修正后重试: domain: Value error, void 'hole1' must be strictly inside the domain with >2e-6 m wall thickness, or span exactly bottom to top in z with >2e-6 m x/y wall thickness; one-sided openings and x/y-through holes are not supported | 必填已齐,请调用 finalize 收尾"
+          }
+        ],
+        "log_sha256": "1c4832cd9739a431a92fd33965360334b6508d4f13e911853b5feb6904d555a3"
+      },
+      "usage_complete": false,
+      "seconds": 300.04732470796444,
+      "tokens": 97817,
+      "parsed": null,
+      "final": null,
+      "geometry_status": "incomplete",
+      "passed": false
+    },
+    {
+      "run": 4,
+      "flow": "done",
+      "halt_reason": null,
+      "reference_status": "PASS",
+      "field_relative_max": 0.01410053518322789,
+      "zz_status": "needs_refinement",
+      "repairs": 0,
+      "parse_rounds": 3,
+      "parse_evidence": {
+        "api_requests_logged": 3,
+        "api_responses_logged": 3,
+        "unreadable_log_rows": 0,
+        "origin_updates": [
+          {
+            "log_line": 2,
+            "origin_argument_m": [
+              -0.03,
+              0.012,
+              -0.006
+            ]
+          }
+        ],
+        "observed_finalize_rejections": [],
+        "log_sha256": "bd361c7f7f43e78eb893fac7bc5953282d8cfb485a9e6054c614d39b1405d6a6"
+      },
+      "usage_complete": true,
+      "seconds": 77.81260120903607,
+      "tokens": 30219,
+      "parsed": {
+        "geometry": true,
+        "boundary": true
+      },
+      "final": {
+        "geometry": true,
+        "boundary": true
+      },
+      "geometry_status": "pass",
+      "mesh": {
+        "pass": true,
+        "solid_volume_m3": 0.00021907199999999998,
+        "elements": 7591,
+        "boundary_shell_euler": [
+          -2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "failed_checks": []
+      },
+      "probes": {
+        "occupancy_pass": true,
+        "in_solid": [
+          true,
+          false,
+          true,
+          false,
+          true,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          true,
+          true
+        ],
+        "end_temperatures_C": [
+          10,
+          90
+        ],
+        "end_temperatures_pass": true
+      },
+      "passed": true
+    },
+    {
+      "run": 5,
+      "flow": "done",
+      "halt_reason": null,
+      "reference_status": "PASS",
+      "field_relative_max": 0.01410053518322789,
+      "zz_status": "needs_refinement",
+      "repairs": 0,
+      "parse_rounds": 4,
+      "parse_evidence": {
+        "api_requests_logged": 4,
+        "api_responses_logged": 4,
+        "unreadable_log_rows": 0,
+        "origin_updates": [
+          {
+            "log_line": 2,
+            "origin_argument_m": [
+              -0.03,
+              0.012,
+              -0.006
+            ]
+          }
+        ],
+        "observed_finalize_rejections": [],
+        "log_sha256": "79d38c07b6ddef0ab19c85e68817da9ec35e1832e986d9267eefac11fc8ed441"
+      },
+      "usage_complete": true,
+      "seconds": 93.4992036659969,
+      "tokens": 37637,
+      "parsed": {
+        "geometry": true,
+        "boundary": true
+      },
+      "final": {
+        "geometry": true,
+        "boundary": true
+      },
+      "geometry_status": "pass",
+      "mesh": {
+        "pass": true,
+        "solid_volume_m3": 0.00021907199999999998,
+        "elements": 7591,
+        "boundary_shell_euler": [
+          -2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "failed_checks": []
+      },
+      "probes": {
+        "occupancy_pass": true,
+        "in_solid": [
+          true,
+          false,
+          true,
+          false,
+          true,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          true,
+          true
+        ],
+        "end_temperatures_C": [
+          10,
+          90
+        ],
+        "end_temperatures_pass": true
+      },
+      "passed": true
+    }
+  ],
+  "batch_directory": "workspace/repeat_case121/20261130_172025_557a3314",
+  "run_wall_timeout_s": 300.0,
+  "report_sha256": "ca8b2398deb97372e25bf95d25749142078b2d3d0e9f59a5c2bd037605acead0",
+  "offline_verification": "docs/results/case121_offline_verification.json",
+  "counts": {
+    "requested": 5,
+    "end_to_end_pass": 3,
+    "mesh_pass": 3,
+    "no_delivered_mesh": 2,
+    "field_pass": 3
+  }
+}

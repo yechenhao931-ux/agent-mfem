@@ -19,6 +19,8 @@ things:
     python scripts/repeat_case.py --report-only workspace/repeat_case100/RUN --tol 0.0834
 
 The case directory needs `prompt.txt` plus the frozen `ref.mesh` / `ref.gf`.
+New runs archive the input `prompt.txt`. Each successful NL parse writes
+`runNN/parsed_dsl.json` before checking or solving; `healed.json` is the final DSL.
 """
 
 from __future__ import annotations
@@ -263,7 +265,7 @@ async def _one(intent: str, workdir: Path, temperature: float | None,
                 max_sanity_attempts=max_sanity_attempts, enable_sanity=enable_sanity)
             if initial_dsl is None:
                 state = await run_from_intent(intent, llm, workdir, ask_user=ask_user,
-                    include_state_snapshot=include_state_snapshot, **common)
+                    include_state_snapshot=include_state_snapshot, save_parsed_dsl=True, **common)
             else:
                 # Each repetition starts with an independent copy of the same DSL.
                 state = await run_repair_loop(initial_dsl.model_copy(deep=True), llm, workdir, **common)
@@ -707,16 +709,20 @@ async def main() -> int:
     reference_hashes = {name: hashlib.sha256((args.case / name).read_bytes()).hexdigest()
                         for name in reference_files if (args.case / name).is_file()}
     _load_env()
-    intent = prompt.read_text().strip()
     # One directory per session, so a second k-run never overwrites the first's
     # artifacts and the runNN numbering stays unambiguous.
     out = args.output_dir or ROOT / "workspace" / f"repeat_{args.case.name}" / (time.strftime("%Y%m%d_%H%M%S") + "_" + uuid4().hex[:8])
     out = out.resolve()
     out.mkdir(parents=True, exist_ok=False)
+    prompt_bytes = prompt.read_bytes()
+    archived_prompt = out / "prompt.txt"
+    archived_prompt.write_bytes(prompt_bytes)
+    intent = archived_prompt.read_text(encoding="utf-8").strip()
     if initial_dsl is not None:
         (out / "initial_dsl.json").write_text(json.dumps(initial_dsl.normalized(), indent=2))
     (out / "experiment.json").write_text(json.dumps({
         "case": str(args.case.resolve()), "reference_tolerance": args.tol,
+        "prompt_sha256": hashlib.sha256(prompt_bytes).hexdigest(),
         "reference_files_sha256": reference_hashes,
         "accuracy_policy": policy.model_dump(), "repeats": args.repeats,
         "result_review_policy": review_policy.model_dump() if review_policy else None,

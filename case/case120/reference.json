@@ -1,0 +1,29 @@
+{
+  "case": "case120",
+  "problem": "steady_heat",
+  "method": "Independent MFEM H1 P2 solve on hand-built Gmsh geometry",
+  "mesh_size_m": {
+    "base": 0.004,
+    "exported": 0.0028
+  },
+  "prompt_sha256": "c57e55ecdb2efe57184ebc3784021ac7d3664b2163852f557f2373cf4668f336",
+  "source_sha256": {
+    "reference.geo": "a5dd18dd3137f2cfeadaed290740aaa88d0d38c0aaaaa0f63e1a2d3a5937fe1e",
+    "reference.cpp": "cf0bb233007fbd6467fd260d565657fe55ee1b0a23385fd93374f56a3bbb7edc",
+    "mesh_audit.hpp": "c722ad2a2e7a42a93667d6cac875f8ffcdb69c329d115c376f6e72049d65091f"
+  },
+  "files_sha256": {
+    "ref.mesh": "b964b3eff330b529dec8abaa28fba710d35d00b3e77ca0aa1b8b9414ba5794ae",
+    "ref.gf": "8d675b0d76b5ab01c6ee7cc89951e542ceafb60dab291d0cf9bb0d162c4704e6",
+    "ref.meta": "815f56323b7c242b0837d099a77dc1a9f649d0eda63470a17e08054797fb8580"
+  },
+  "refinement_check": {
+    "probe_per_axis": 17,
+    "located": 4745,
+    "rms_K": 0.012350368661217642,
+    "max_K": 0.22016630353067512,
+    "relative_max": 0.002899188728900347,
+    "relative_limit": 0.01
+  },
+  "rebuild_command": "venv/bin/python scripts/verify_case120.py"
+}

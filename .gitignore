@@ -66,3 +66,16 @@ solution/
 !/case/case119/ref.mesh
 !/case/case119/ref.meta
 !/case/case119/reference.json
+
+# Case120: mesh audit source and the verified steady temperature reference.
+!/case/case120/mesh_audit.hpp
+!/case/case120/ref.gf
+!/case/case120/ref.mesh
+!/case/case120/ref.meta
+!/case/case120/reference.json
+
+# Case121: verified reference for the staggered cooling-plate cavities.
+!/case/case121/ref.gf
+!/case/case121/ref.mesh
+!/case/case121/ref.meta
+!/case/case121/reference.json
