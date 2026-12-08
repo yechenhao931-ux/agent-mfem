@@ -1,0 +1,2267 @@
+{
+  "batches": [
+    {
+      "batch": "20261208_193956_136703",
+      "report_sha256": "acd7c82ce0a6edb34a74a0242000706b28e1621f2c9909f1147fb6a7838e6f18",
+      "report": {
+        "status": "pass",
+        "limits": {
+          "relative_residual": 0.001,
+          "rms_K": 0.01,
+          "max_K": 0.05,
+          "top_mean_error_K": 0.1,
+          "bottom_max_error_K": 0.001
+        },
+        "exact_top_mean_K": 49.08718940944993,
+        "sizes": [
+          8,
+          16,
+          32
+        ],
+        "repeats": 3,
+        "parse": {
+          "mode": "live_nl",
+          "model": "ecnu-max",
+          "temperature": 0.1,
+          "rounds": 2,
+          "assumptions": [],
+          "parse_s": 4.113939250120893,
+          "usage": {
+            "prompt_tokens": 16444,
+            "completion_tokens": 484,
+            "total_tokens": 16928,
+            "token_source": "api_usage",
+            "usage_reported_calls": 2,
+            "usage_missing_calls": 0,
+            "usage_complete": true
+          }
+        },
+        "pairs": [
+          {
+            "side": 8,
+            "repeat": 1,
+            "order": [
+              "cpu",
+              "metal_uma"
+            ],
+            "arms": {
+              "cpu": {
+                "passed": true,
+                "render_s": 0.0006464170292019844,
+                "cpp_sha256": "0f0c54366042ed89149897e745542624c8ec35236d05e0c4dd5cab1ae5e64264",
+                "compile_s": 1.431362833129242,
+                "binary_s": 1.062789041781798,
+                "dsl_to_output_s": 2.4949592500925064,
+                "diag": {
+                  "converged": true,
+                  "iterations": 54,
+                  "backend": "cpu",
+                  "real_bytes": 4,
+                  "solve_ms": 5.085333,
+                  "final_residual": 0.0009775834623724222,
+                  "initial_residual": 119.31398010253906,
+                  "true_residual_l2": 0.0017455274937674403,
+                  "rhs_l2": 119.31387329101562,
+                  "residual_norm": "l2_unpreconditioned_eliminated_system",
+                  "essential_tdofs": 289,
+                  "ndofs": 2601,
+                  "num_elements": 256,
+                  "num_materials": 1,
+                  "num_bdr_attr": 6,
+                  "nonfinite_nodes": 0,
+                  "T_min": 0,
+                  "T_max": 82.84420776367188,
+                  "T_mean": 29.678369522094727
+                },
+                "relative_residual": 1.4629711077352805e-05,
+                "top_mean_K": 49.096892995756676,
+                "top_mean_error_K": 0.009703586306748946,
+                "bottom_max_error_K": 0
+              },
+              "metal_uma": {
+                "passed": true,
+                "render_s": 0.00032537500374019146,
+                "cpp_sha256": "396f2f639fcd968b1055cc0f402222abd1adf250fb76566de18ed03f21d284be",
+                "compile_s": 0.8860804999712855,
+                "binary_s": 0.7302546249702573,
+                "dsl_to_output_s": 1.616797334048897,
+                "diag": {
+                  "converged": true,
+                  "backend": "metal_uma",
+                  "real_bytes": 4,
+                  "operator": "UMAFusedDiffusion34Operator",
+                  "effective_geometry_mode": "parallelepiped",
+                  "geom_bytes": 6144,
+                  "assemble_ms": 241.3575,
+                  "solve_ms": 26.040083,
+                  "gpu_ms": 3.7874989211559296,
+                  "total_ms": 276.466209,
+                  "nocopy_cache_hits": 107,
+                  "nocopy_cache_misses": 3,
+                  "iterations": 54,
+                  "final_residual": 0.0011075034271925688,
+                  "initial_residual": 119.31398010253906,
+                  "true_residual_l2": 0.0017982901772484183,
+                  "rhs_l2": 119.31387329101562,
+                  "residual_norm": "l2_unpreconditioned_eliminated_system",
+                  "essential_tdofs": 289,
+                  "ndofs": 2601,
+                  "num_elements": 256,
+                  "num_materials": 1,
+                  "num_bdr_attr": 6,
+                  "nonfinite_nodes": 0,
+                  "T_min": 0,
+                  "T_max": 82.84344482421875,
+                  "T_mean": 29.677879333496094
+                },
+                "relative_residual": 1.507192858337816e-05,
+                "top_mean_K": 49.0961792399014,
+                "top_mean_error_K": 0.008989830451476166,
+                "bottom_max_error_K": 0
+              }
+            },
+            "passed": true,
+            "field": {
+              "rms": 0.0005188640081711793,
+              "max": 0.0008467768471263071,
+              "at": [
+                0.038235294687397336,
+                0.038235294687397336,
+                0.04558823597343529
+              ],
+              "span": 81.3313837350973,
+              "located": 4913,
+              "probed": 4913,
+              "missed": 0,
+              "origin": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "size": [
+                0.10000000149011612,
+                0.10000000149011612,
+                0.05000000074505806
+              ],
+              "sampling_time": null,
+              "notes": []
+            }
+          },
+          {
+            "side": 8,
+            "repeat": 2,
+            "order": [
+              "metal_uma",
+              "cpu"
+            ],
+            "arms": {
+              "metal_uma": {
+                "passed": true,
+                "render_s": 0.0013837909791618586,
+                "cpp_sha256": "396f2f639fcd968b1055cc0f402222abd1adf250fb76566de18ed03f21d284be",
+                "compile_s": 0.8192679591011256,
+                "binary_s": 0.4345817919820547,
+                "dsl_to_output_s": 1.2553644580766559,
+                "diag": {
+                  "converged": true,
+                  "backend": "metal_uma",
+                  "real_bytes": 4,
+                  "operator": "UMAFusedDiffusion34Operator",
+                  "effective_geometry_mode": "parallelepiped",
+                  "geom_bytes": 6144,
+                  "assemble_ms": 31.408667,
+                  "solve_ms": 23.249708,
+                  "gpu_ms": 2.332958159968257,
+                  "total_ms": 60.280666,
+                  "nocopy_cache_hits": 107,
+                  "nocopy_cache_misses": 3,
+                  "iterations": 54,
+                  "final_residual": 0.0011075034271925688,
+                  "initial_residual": 119.31398010253906,
+                  "true_residual_l2": 0.0017982901772484183,
+                  "rhs_l2": 119.31387329101562,
+                  "residual_norm": "l2_unpreconditioned_eliminated_system",
+                  "essential_tdofs": 289,
+                  "ndofs": 2601,
+                  "num_elements": 256,
+                  "num_materials": 1,
+                  "num_bdr_attr": 6,
+                  "nonfinite_nodes": 0,
+                  "T_min": 0,
+                  "T_max": 82.84344482421875,
+                  "T_mean": 29.677879333496094
+                },
+                "relative_residual": 1.507192858337816e-05,
+                "top_mean_K": 49.0961792399014,
+                "top_mean_error_K": 0.008989830451476166,
+                "bottom_max_error_K": 0
+              },
+              "cpu": {
+                "passed": true,
+                "render_s": 0.0004895839374512434,
+                "cpp_sha256": "0f0c54366042ed89149897e745542624c8ec35236d05e0c4dd5cab1ae5e64264",
+                "compile_s": 0.8273458750918508,
+                "binary_s": 0.4354435419663787,
+                "dsl_to_output_s": 1.2634102089796215,
+                "diag": {
+                  "converged": true,
+                  "iterations": 54,
+                  "backend": "cpu",
+                  "real_bytes": 4,
+                  "solve_ms": 5.14375,
+                  "final_residual": 0.0009775834623724222,
+                  "initial_residual": 119.31398010253906,
+                  "true_residual_l2": 0.0017455274937674403,
+                  "rhs_l2": 119.31387329101562,
+                  "residual_norm": "l2_unpreconditioned_eliminated_system",
+                  "essential_tdofs": 289,
+                  "ndofs": 2601,
+                  "num_elements": 256,
+                  "num_materials": 1,
+                  "num_bdr_attr": 6,
+                  "nonfinite_nodes": 0,
+                  "T_min": 0,
+                  "T_max": 82.84420776367188,
+                  "T_mean": 29.678369522094727
+                },
+                "relative_residual": 1.4629711077352805e-05,
+                "top_mean_K": 49.096892995756676,
+                "top_mean_error_K": 0.009703586306748946,
+                "bottom_max_error_K": 0
+              }
+            },
+            "passed": true,
+            "field": {
+              "rms": 0.0005188640081711793,
+              "max": 0.0008467768471263071,
+              "at": [
+                0.038235294687397336,
+                0.038235294687397336,
+                0.04558823597343529
+              ],
+              "span": 81.3313837350973,
+              "located": 4913,
+              "probed": 4913,
+              "missed": 0,
+              "origin": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "size": [
+                0.10000000149011612,
+                0.10000000149011612,
+                0.05000000074505806
+              ],
+              "sampling_time": null,
+              "notes": []
+            }
+          },
+          {
+            "side": 8,
+            "repeat": 3,
+            "order": [
+              "cpu",
+              "metal_uma"
+            ],
+            "arms": {
+              "cpu": {
+                "passed": true,
+                "render_s": 0.001376250060275197,
+                "cpp_sha256": "0f0c54366042ed89149897e745542624c8ec35236d05e0c4dd5cab1ae5e64264",
+                "compile_s": 0.8062013329472393,
+                "binary_s": 0.40840554097667336,
+                "dsl_to_output_s": 1.216119582997635,
+                "diag": {
+                  "converged": true,
+                  "iterations": 54,
+                  "backend": "cpu",
+                  "real_bytes": 4,
+                  "solve_ms": 4.951291,
+                  "final_residual": 0.0009775834623724222,
+                  "initial_residual": 119.31398010253906,
+                  "true_residual_l2": 0.0017455274937674403,
+                  "rhs_l2": 119.31387329101562,
+                  "residual_norm": "l2_unpreconditioned_eliminated_system",
+                  "essential_tdofs": 289,
+                  "ndofs": 2601,
+                  "num_elements": 256,
+                  "num_materials": 1,
+                  "num_bdr_attr": 6,
+                  "nonfinite_nodes": 0,
+                  "T_min": 0,
+                  "T_max": 82.84420776367188,
+                  "T_mean": 29.678369522094727
+                },
+                "relative_residual": 1.4629711077352805e-05,
+                "top_mean_K": 49.096892995756676,
+                "top_mean_error_K": 0.009703586306748946,
+                "bottom_max_error_K": 0
+              },
+              "metal_uma": {
+                "passed": true,
+                "render_s": 0.0005476251244544983,
+                "cpp_sha256": "396f2f639fcd968b1055cc0f402222abd1adf250fb76566de18ed03f21d284be",
+                "compile_s": 0.8179273749701679,
+                "binary_s": 0.4557978748343885,
+                "dsl_to_output_s": 1.2744024170096964,
+                "diag": {
+                  "converged": true,
+                  "backend": "metal_uma",
+                  "real_bytes": 4,
+                  "operator": "UMAFusedDiffusion34Operator",
+                  "effective_geometry_mode": "parallelepiped",
+                  "geom_bytes": 6144,
+                  "assemble_ms": 41.550583,
+                  "solve_ms": 26.728083,
+                  "gpu_ms": 2.799293491989374,
+                  "total_ms": 76.166125,
+                  "nocopy_cache_hits": 107,
+                  "nocopy_cache_misses": 3,
+                  "iterations": 54,
+                  "final_residual": 0.0011075034271925688,
+                  "initial_residual": 119.31398010253906,
+                  "true_residual_l2": 0.0017982901772484183,
+                  "rhs_l2": 119.31387329101562,
+                  "residual_norm": "l2_unpreconditioned_eliminated_system",
+                  "essential_tdofs": 289,
+                  "ndofs": 2601,
+                  "num_elements": 256,
+                  "num_materials": 1,
+                  "num_bdr_attr": 6,
+                  "nonfinite_nodes": 0,
+                  "T_min": 0,
+                  "T_max": 82.84344482421875,
+                  "T_mean": 29.677879333496094
+                },
+                "relative_residual": 1.507192858337816e-05,
+                "top_mean_K": 49.0961792399014,
+                "top_mean_error_K": 0.008989830451476166,
+                "bottom_max_error_K": 0
+              }
+            },
+            "passed": true,
+            "field": {
+              "rms": 0.0005188640081711793,
+              "max": 0.0008467768471263071,
+              "at": [
+                0.038235294687397336,
+                0.038235294687397336,
+                0.04558823597343529
+              ],
+              "span": 81.3313837350973,
+              "located": 4913,
+              "probed": 4913,
+              "missed": 0,
+              "origin": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "size": [
+                0.10000000149011612,
+                0.10000000149011612,
+                0.05000000074505806
+              ],
+              "sampling_time": null,
+              "notes": []
+            }
+          },
+          {
+            "side": 16,
+            "repeat": 1,
+            "order": [
+              "metal_uma",
+              "cpu"
+            ],
+            "arms": {
+              "metal_uma": {
+                "passed": true,
+                "render_s": 0.001923625124618411,
+                "cpp_sha256": "c87795d49bac6f9df98b9bf4cf16b8ac38a61de9af099585e3046dc0a7689199",
+                "compile_s": 0.8077265410684049,
+                "binary_s": 0.6745148750487715,
+                "dsl_to_output_s": 1.484301791060716,
+                "diag": {
+                  "converged": true,
+                  "backend": "metal_uma",
+                  "real_bytes": 4,
+                  "operator": "UMAFusedDiffusion34Operator",
+                  "effective_geometry_mode": "parallelepiped",
+                  "geom_bytes": 49152,
+                  "assemble_ms": 75.527291,
+                  "solve_ms": 52.864166,
+                  "gpu_ms": 8.613001322373748,
+                  "total_ms": 152.847792,
+                  "nocopy_cache_hits": 215,
+                  "nocopy_cache_misses": 3,
+                  "iterations": 108,
+                  "final_residual": 0.00038559691165573895,
+                  "initial_residual": 42.630985260009766,
+                  "true_residual_l2": 0.0027881558053195477,
+                  "rhs_l2": 42.631126403808594,
+                  "residual_norm": "l2_unpreconditioned_eliminated_system",
+                  "essential_tdofs": 1089,
+                  "ndofs": 18513,
+                  "num_elements": 2048,
+                  "num_materials": 1,
+                  "num_bdr_attr": 6,
+                  "nonfinite_nodes": 0,
+                  "T_min": 0,
+                  "T_max": 82.84908294677734,
+                  "T_mean": 30.46821403503418
+                },
+                "relative_residual": 6.540187981217542e-05,
+                "top_mean_K": 49.09310985670795,
+                "top_mean_error_K": 0.005920447258020545,
+                "bottom_max_error_K": 1.0585716339369597e-15
+              },
+              "cpu": {
+                "passed": true,
+                "render_s": 0.0002842079848051071,
+                "cpp_sha256": "f523e2559214b3a9fa8913e2b52805e24c950a548b06cab515b21ba5416d3127",
+                "compile_s": 0.8191319999750704,
+                "binary_s": 0.721027750056237,
+                "dsl_to_output_s": 1.5405827080830932,
+                "diag": {
+                  "converged": true,
+                  "iterations": 108,
+                  "backend": "cpu",
+                  "real_bytes": 4,
+                  "solve_ms": 51.191334,
+                  "final_residual": 0.0003819588164333254,
+                  "initial_residual": 42.630985260009766,
+                  "true_residual_l2": 0.002973813796415925,
+                  "rhs_l2": 42.631126403808594,
+                  "residual_norm": "l2_unpreconditioned_eliminated_system",
+                  "essential_tdofs": 1089,
+                  "ndofs": 18513,
+                  "num_elements": 2048,
+                  "num_materials": 1,
+                  "num_bdr_attr": 6,
+                  "nonfinite_nodes": 0,
+                  "T_min": 0,
+                  "T_max": 82.85175323486328,
+                  "T_mean": 30.469676971435547
+                },
+                "relative_residual": 6.975686657320528e-05,
+                "top_mean_K": 49.09553645184877,
+                "top_mean_error_K": 0.008347042398845872,
+                "bottom_max_error_K": 1.058628007790418e-15
+              }
+            },
+            "passed": true,
+            "field": {
+              "rms": 0.0017471217519240529,
+              "max": 0.002710126728288742,
+              "at": [
+                0.0441176477162277,
+                0.05000000074505806,
+                0.04852941248785047
+              ],
+              "span": 81.2372214171049,
+              "located": 4913,
+              "probed": 4913,
+              "missed": 0,
+              "origin": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "size": [
+                0.10000000149011612,
+                0.10000000149011612,
+                0.05000000074505806
+              ],
+              "sampling_time": null,
+              "notes": []
+            }
+          },
+          {
+            "side": 16,
+            "repeat": 2,
+            "order": [
+              "cpu",
+              "metal_uma"
+            ],
+            "arms": {
+              "cpu": {
+                "passed": true,
+                "render_s": 0.0002907079178839922,
+                "cpp_sha256": "f523e2559214b3a9fa8913e2b52805e24c950a548b06cab515b21ba5416d3127",
+                "compile_s": 0.8326769580598921,
+                "binary_s": 0.6801242087967694,
+                "dsl_to_output_s": 1.513241166016087,
+                "diag": {
+                  "converged": true,
+                  "iterations": 108,
+                  "backend": "cpu",
+                  "real_bytes": 4,
+                  "solve_ms": 49.609542,
+                  "final_residual": 0.0003819588164333254,
+                  "initial_residual": 42.630985260009766,
+                  "true_residual_l2": 0.002973813796415925,
+                  "rhs_l2": 42.631126403808594,
+                  "residual_norm": "l2_unpreconditioned_eliminated_system",
+                  "essential_tdofs": 1089,
+                  "ndofs": 18513,
+                  "num_elements": 2048,
+                  "num_materials": 1,
+                  "num_bdr_attr": 6,
+                  "nonfinite_nodes": 0,
+                  "T_min": 0,
+                  "T_max": 82.85175323486328,
+                  "T_mean": 30.469676971435547
+                },
+                "relative_residual": 6.975686657320528e-05,
+                "top_mean_K": 49.09553645184877,
+                "top_mean_error_K": 0.008347042398845872,
+                "bottom_max_error_K": 1.058628007790418e-15
+              },
+              "metal_uma": {
+                "passed": true,
+                "render_s": 0.0003070840612053871,
+                "cpp_sha256": "c87795d49bac6f9df98b9bf4cf16b8ac38a61de9af099585e3046dc0a7689199",
+                "compile_s": 0.8147939159534872,
+                "binary_s": 0.6459666669834405,
+                "dsl_to_output_s": 1.4611968342214823,
+                "diag": {
+                  "converged": true,
+                  "backend": "metal_uma",
+                  "real_bytes": 4,
+                  "operator": "UMAFusedDiffusion34Operator",
+                  "effective_geometry_mode": "parallelepiped",
+                  "geom_bytes": 49152,
+                  "assemble_ms": 31.310458,
+                  "solve_ms": 55.003375,
+                  "gpu_ms": 8.8583342730999,
+                  "total_ms": 110.974542,
+                  "nocopy_cache_hits": 215,
+                  "nocopy_cache_misses": 3,
+                  "iterations": 108,
+                  "final_residual": 0.00038559691165573895,
+                  "initial_residual": 42.630985260009766,
+                  "true_residual_l2": 0.0027881558053195477,
+                  "rhs_l2": 42.631126403808594,
+                  "residual_norm": "l2_unpreconditioned_eliminated_system",
+                  "essential_tdofs": 1089,
+                  "ndofs": 18513,
+                  "num_elements": 2048,
+                  "num_materials": 1,
+                  "num_bdr_attr": 6,
+                  "nonfinite_nodes": 0,
+                  "T_min": 0,
+                  "T_max": 82.84908294677734,
+                  "T_mean": 30.46821403503418
+                },
+                "relative_residual": 6.540187981217542e-05,
+                "top_mean_K": 49.09310985670795,
+                "top_mean_error_K": 0.005920447258020545,
+                "bottom_max_error_K": 1.0585716339369597e-15
+              }
+            },
+            "passed": true,
+            "field": {
+              "rms": 0.0017471217519240529,
+              "max": 0.002710126728288742,
+              "at": [
+                0.0441176477162277,
+                0.05000000074505806,
+                0.04852941248785047
+              ],
+              "span": 81.2372214171049,
+              "located": 4913,
+              "probed": 4913,
+              "missed": 0,
+              "origin": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "size": [
+                0.10000000149011612,
+                0.10000000149011612,
+                0.05000000074505806
+              ],
+              "sampling_time": null,
+              "notes": []
+            }
+          },
+          {
+            "side": 16,
+            "repeat": 3,
+            "order": [
+              "metal_uma",
+              "cpu"
+            ],
+            "arms": {
+              "metal_uma": {
+                "passed": true,
+                "render_s": 0.0003111250698566437,
+                "cpp_sha256": "c87795d49bac6f9df98b9bf4cf16b8ac38a61de9af099585e3046dc0a7689199",
+                "compile_s": 0.7999579580500722,
+                "binary_s": 0.528831624891609,
+                "dsl_to_output_s": 1.329230000032112,
+                "diag": {
+                  "converged": true,
+                  "backend": "metal_uma",
+                  "real_bytes": 4,
+                  "operator": "UMAFusedDiffusion34Operator",
+                  "effective_geometry_mode": "parallelepiped",
+                  "geom_bytes": 49152,
+                  "assemble_ms": 28.530792,
+                  "solve_ms": 56.427,
+                  "gpu_ms": 8.60858173109591,
+                  "total_ms": 100.740292,
+                  "nocopy_cache_hits": 215,
+                  "nocopy_cache_misses": 3,
+                  "iterations": 108,
+                  "final_residual": 0.00038559691165573895,
+                  "initial_residual": 42.630985260009766,
+                  "true_residual_l2": 0.0027881558053195477,
+                  "rhs_l2": 42.631126403808594,
+                  "residual_norm": "l2_unpreconditioned_eliminated_system",
+                  "essential_tdofs": 1089,
+                  "ndofs": 18513,
+                  "num_elements": 2048,
+                  "num_materials": 1,
+                  "num_bdr_attr": 6,
+                  "nonfinite_nodes": 0,
+                  "T_min": 0,
+                  "T_max": 82.84908294677734,
+                  "T_mean": 30.46821403503418
+                },
+                "relative_residual": 6.540187981217542e-05,
+                "top_mean_K": 49.09310985670795,
+                "top_mean_error_K": 0.005920447258020545,
+                "bottom_max_error_K": 1.0585716339369597e-15
+              },
+              "cpu": {
+                "passed": true,
+                "render_s": 0.00046900007873773575,
+                "cpp_sha256": "f523e2559214b3a9fa8913e2b52805e24c950a548b06cab515b21ba5416d3127",
+                "compile_s": 0.8375453748740256,
+                "binary_s": 0.5734570000786334,
+                "dsl_to_output_s": 1.4116120000835508,
+                "diag": {
+                  "converged": true,
+                  "iterations": 108,
+                  "backend": "cpu",
+                  "real_bytes": 4,
+                  "solve_ms": 49.910959,
+                  "final_residual": 0.0003819588164333254,
+                  "initial_residual": 42.630985260009766,
+                  "true_residual_l2": 0.002973813796415925,
+                  "rhs_l2": 42.631126403808594,
+                  "residual_norm": "l2_unpreconditioned_eliminated_system",
+                  "essential_tdofs": 1089,
+                  "ndofs": 18513,
+                  "num_elements": 2048,
+                  "num_materials": 1,
+                  "num_bdr_attr": 6,
+                  "nonfinite_nodes": 0,
+                  "T_min": 0,
+                  "T_max": 82.85175323486328,
+                  "T_mean": 30.469676971435547
+                },
+                "relative_residual": 6.975686657320528e-05,
+                "top_mean_K": 49.09553645184877,
+                "top_mean_error_K": 0.008347042398845872,
+                "bottom_max_error_K": 1.058628007790418e-15
+              }
+            },
+            "passed": true,
+            "field": {
+              "rms": 0.0017471217519240529,
+              "max": 0.002710126728288742,
+              "at": [
+                0.0441176477162277,
+                0.05000000074505806,
+                0.04852941248785047
+              ],
+              "span": 81.2372214171049,
+              "located": 4913,
+              "probed": 4913,
+              "missed": 0,
+              "origin": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "size": [
+                0.10000000149011612,
+                0.10000000149011612,
+                0.05000000074505806
+              ],
+              "sampling_time": null,
+              "notes": []
+            }
+          },
+          {
+            "side": 32,
+            "repeat": 1,
+            "order": [
+              "cpu",
+              "metal_uma"
+            ],
+            "arms": {
+              "cpu": {
+                "passed": true,
+                "render_s": 0.00033712503500282764,
+                "cpp_sha256": "a5abd3686aa9ba326134583ddc6b2bdbbdb48a4d2f56abc80ab1f5654111820a",
+                "compile_s": 0.8342541251331568,
+                "binary_s": 2.3660617088899016,
+                "dsl_to_output_s": 3.2007777080871165,
+                "diag": {
+                  "converged": true,
+                  "iterations": 223,
+                  "backend": "cpu",
+                  "real_bytes": 4,
+                  "solve_ms": 794.071166,
+                  "final_residual": 0.0001395563449477777,
+                  "initial_residual": 15.163556098937988,
+                  "true_residual_l2": 0.0058650788851082325,
+                  "rhs_l2": 15.16362476348877,
+                  "residual_norm": "l2_unpreconditioned_eliminated_system",
+                  "essential_tdofs": 4225,
+                  "ndofs": 139425,
+                  "num_elements": 16384,
+                  "num_materials": 1,
+                  "num_bdr_attr": 6,
+                  "nonfinite_nodes": 0,
+                  "T_min": 0,
+                  "T_max": 82.8613510131836,
+                  "T_mean": 30.887821197509766
+                },
+                "relative_residual": 0.00038678607368538084,
+                "top_mean_K": 49.09823391366054,
+                "top_mean_error_K": 0.011044504210616424,
+                "bottom_max_error_K": 7.671958601490482e-16
+              },
+              "metal_uma": {
+                "passed": true,
+                "render_s": 0.0003601668868213892,
+                "cpp_sha256": "ab4be5f370b9b9698fedf964549bdbf658ac9bc7e4cbd8d32babde381b893089",
+                "compile_s": 0.8329900000244379,
+                "binary_s": 1.0599635420367122,
+                "dsl_to_output_s": 1.8934676670469344,
+                "diag": {
+                  "converged": true,
+                  "backend": "metal_uma",
+                  "real_bytes": 4,
+                  "operator": "UMAFusedDiffusion34Operator",
+                  "effective_geometry_mode": "parallelepiped",
+                  "geom_bytes": 393216,
+                  "assemble_ms": 57.518542,
+                  "solve_ms": 174.825083,
+                  "gpu_ms": 61.56791537068784,
+                  "total_ms": 330.805708,
+                  "nocopy_cache_hits": 445,
+                  "nocopy_cache_misses": 3,
+                  "iterations": 223,
+                  "final_residual": 0.00013911766291130334,
+                  "initial_residual": 15.163556098937988,
+                  "true_residual_l2": 0.005811695940792561,
+                  "rhs_l2": 15.16362476348877,
+                  "residual_norm": "l2_unpreconditioned_eliminated_system",
+                  "essential_tdofs": 4225,
+                  "ndofs": 139425,
+                  "num_elements": 16384,
+                  "num_materials": 1,
+                  "num_bdr_attr": 6,
+                  "nonfinite_nodes": 0,
+                  "T_min": 0,
+                  "T_max": 82.84960174560547,
+                  "T_mean": 30.880979537963867
+                },
+                "relative_residual": 0.0003832656130337688,
+                "top_mean_K": 49.087536320810024,
+                "top_mean_error_K": 0.0003469113600971241,
+                "bottom_max_error_K": 7.670680647854342e-16
+              }
+            },
+            "passed": true,
+            "field": {
+              "rms": 0.007614369035611415,
+              "max": 0.01182642954847779,
+              "at": [
+                0.05588235377388842,
+                0.05000000074505806,
+                0.04852941248785047
+              ],
+              "span": 81.22551849300564,
+              "located": 4913,
+              "probed": 4913,
+              "missed": 0,
+              "origin": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "size": [
+                0.10000000149011612,
+                0.10000000149011612,
+                0.05000000074505806
+              ],
+              "sampling_time": null,
+              "notes": []
+            }
+          },
+          {
+            "side": 32,
+            "repeat": 2,
+            "order": [
+              "metal_uma",
+              "cpu"
+            ],
+            "arms": {
+              "metal_uma": {
+                "passed": true,
+                "render_s": 0.0004836670123040676,
+                "cpp_sha256": "ab4be5f370b9b9698fedf964549bdbf658ac9bc7e4cbd8d32babde381b893089",
+                "compile_s": 0.8202595831826329,
+                "binary_s": 0.9710408339742571,
+                "dsl_to_output_s": 1.7919229590333998,
+                "diag": {
+                  "converged": true,
+                  "backend": "metal_uma",
+                  "real_bytes": 4,
+                  "operator": "UMAFusedDiffusion34Operator",
+                  "effective_geometry_mode": "parallelepiped",
+                  "geom_bytes": 393216,
+                  "assemble_ms": 31.719833,
+                  "solve_ms": 163.516667,
+                  "gpu_ms": 47.33900027349591,
+                  "total_ms": 301.297667,
+                  "nocopy_cache_hits": 445,
+                  "nocopy_cache_misses": 3,
+                  "iterations": 223,
+                  "final_residual": 0.00013911766291130334,
+                  "initial_residual": 15.163556098937988,
+                  "true_residual_l2": 0.005811695940792561,
+                  "rhs_l2": 15.16362476348877,
+                  "residual_norm": "l2_unpreconditioned_eliminated_system",
+                  "essential_tdofs": 4225,
+                  "ndofs": 139425,
+                  "num_elements": 16384,
+                  "num_materials": 1,
+                  "num_bdr_attr": 6,
+                  "nonfinite_nodes": 0,
+                  "T_min": 0,
+                  "T_max": 82.84960174560547,
+                  "T_mean": 30.880979537963867
+                },
+                "relative_residual": 0.0003832656130337688,
+                "top_mean_K": 49.087536320810024,
+                "top_mean_error_K": 0.0003469113600971241,
+                "bottom_max_error_K": 7.670680647854342e-16
+              },
+              "cpu": {
+                "passed": true,
+                "render_s": 0.0018105409108102322,
+                "cpp_sha256": "a5abd3686aa9ba326134583ddc6b2bdbbdb48a4d2f56abc80ab1f5654111820a",
+                "compile_s": 0.8390238340944052,
+                "binary_s": 2.3617806669790298,
+                "dsl_to_output_s": 3.202747541014105,
+                "diag": {
+                  "converged": true,
+                  "iterations": 223,
+                  "backend": "cpu",
+                  "real_bytes": 4,
+                  "solve_ms": 788.723042,
+                  "final_residual": 0.0001395563449477777,
+                  "initial_residual": 15.163556098937988,
+                  "true_residual_l2": 0.0058650788851082325,
+                  "rhs_l2": 15.16362476348877,
+                  "residual_norm": "l2_unpreconditioned_eliminated_system",
+                  "essential_tdofs": 4225,
+                  "ndofs": 139425,
+                  "num_elements": 16384,
+                  "num_materials": 1,
+                  "num_bdr_attr": 6,
+                  "nonfinite_nodes": 0,
+                  "T_min": 0,
+                  "T_max": 82.8613510131836,
+                  "T_mean": 30.887821197509766
+                },
+                "relative_residual": 0.00038678607368538084,
+                "top_mean_K": 49.09823391366054,
+                "top_mean_error_K": 0.011044504210616424,
+                "bottom_max_error_K": 7.671958601490482e-16
+              }
+            },
+            "passed": true,
+            "field": {
+              "rms": 0.007614369035611415,
+              "max": 0.01182642954847779,
+              "at": [
+                0.05588235377388842,
+                0.05000000074505806,
+                0.04852941248785047
+              ],
+              "span": 81.22551849300564,
+              "located": 4913,
+              "probed": 4913,
+              "missed": 0,
+              "origin": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "size": [
+                0.10000000149011612,
+                0.10000000149011612,
+                0.05000000074505806
+              ],
+              "sampling_time": null,
+              "notes": []
+            }
+          },
+          {
+            "side": 32,
+            "repeat": 3,
+            "order": [
+              "cpu",
+              "metal_uma"
+            ],
+            "arms": {
+              "cpu": {
+                "passed": true,
+                "render_s": 0.002985375002026558,
+                "cpp_sha256": "a5abd3686aa9ba326134583ddc6b2bdbbdb48a4d2f56abc80ab1f5654111820a",
+                "compile_s": 0.8463841250631958,
+                "binary_s": 2.3138096248731017,
+                "dsl_to_output_s": 3.1633265828713775,
+                "diag": {
+                  "converged": true,
+                  "iterations": 223,
+                  "backend": "cpu",
+                  "real_bytes": 4,
+                  "solve_ms": 792.546791,
+                  "final_residual": 0.0001395563449477777,
+                  "initial_residual": 15.163556098937988,
+                  "true_residual_l2": 0.0058650788851082325,
+                  "rhs_l2": 15.16362476348877,
+                  "residual_norm": "l2_unpreconditioned_eliminated_system",
+                  "essential_tdofs": 4225,
+                  "ndofs": 139425,
+                  "num_elements": 16384,
+                  "num_materials": 1,
+                  "num_bdr_attr": 6,
+                  "nonfinite_nodes": 0,
+                  "T_min": 0,
+                  "T_max": 82.8613510131836,
+                  "T_mean": 30.887821197509766
+                },
+                "relative_residual": 0.00038678607368538084,
+                "top_mean_K": 49.09823391366054,
+                "top_mean_error_K": 0.011044504210616424,
+                "bottom_max_error_K": 7.671958601490482e-16
+              },
+              "metal_uma": {
+                "passed": true,
+                "render_s": 0.0017899998929351568,
+                "cpp_sha256": "ab4be5f370b9b9698fedf964549bdbf658ac9bc7e4cbd8d32babde381b893089",
+                "compile_s": 0.8550802089739591,
+                "binary_s": 0.9917185839731246,
+                "dsl_to_output_s": 1.8487132089212537,
+                "diag": {
+                  "converged": true,
+                  "backend": "metal_uma",
+                  "real_bytes": 4,
+                  "operator": "UMAFusedDiffusion34Operator",
+                  "effective_geometry_mode": "parallelepiped",
+                  "geom_bytes": 393216,
+                  "assemble_ms": 37.43125,
+                  "solve_ms": 155.578666,
+                  "gpu_ms": 48.07891650125384,
+                  "total_ms": 300.697084,
+                  "nocopy_cache_hits": 445,
+                  "nocopy_cache_misses": 3,
+                  "iterations": 223,
+                  "final_residual": 0.00013911766291130334,
+                  "initial_residual": 15.163556098937988,
+                  "true_residual_l2": 0.005811695940792561,
+                  "rhs_l2": 15.16362476348877,
+                  "residual_norm": "l2_unpreconditioned_eliminated_system",
+                  "essential_tdofs": 4225,
+                  "ndofs": 139425,
+                  "num_elements": 16384,
+                  "num_materials": 1,
+                  "num_bdr_attr": 6,
+                  "nonfinite_nodes": 0,
+                  "T_min": 0,
+                  "T_max": 82.84960174560547,
+                  "T_mean": 30.880979537963867
+                },
+                "relative_residual": 0.0003832656130337688,
+                "top_mean_K": 49.087536320810024,
+                "top_mean_error_K": 0.0003469113600971241,
+                "bottom_max_error_K": 7.670680647854342e-16
+              }
+            },
+            "passed": true,
+            "field": {
+              "rms": 0.007614369035611415,
+              "max": 0.01182642954847779,
+              "at": [
+                0.05588235377388842,
+                0.05000000074505806,
+                0.04852941248785047
+              ],
+              "span": 81.22551849300564,
+              "located": 4913,
+              "probed": 4913,
+              "missed": 0,
+              "origin": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "size": [
+                0.10000000149011612,
+                0.10000000149011612,
+                0.05000000074505806
+              ],
+              "sampling_time": null,
+              "notes": []
+            }
+          }
+        ],
+        "platform": "macOS-26.5.1-arm64-arm-64bit",
+        "machine": "arm64",
+        "prompt_sha256": "73b517e742fde6e3e3bf99ccd383f94f79680fe2aef3d89f778f403e5d9745cd",
+        "source_sha256": {
+          "run_joint_heatsink.py": "33360953dbb5a465476b831213fed1a851e06f566e73af5218cf171b485b99ae",
+          "render.py": "791fda84d5f60cf31060a2596c5b07590527f24b45a68edbae8d2404e4ed2960",
+          "runner.py": "1c53113c61919145d5ca22470f8cf372b6bc7a19d626f90be7c175f9446d3b9d"
+        },
+        "dsl_sha256": "7d994ef18e73e704b26cbb76b3658ab9f938abf3811788e18211962b468ac1ae",
+        "contract_differences": {},
+        "summary": [
+          {
+            "side": 8,
+            "passed": 3,
+            "pairs": 3,
+            "cpu": {
+              "compile_s": 0.8273458750918508,
+              "binary_s": 0.4354435419663787,
+              "dsl_to_output_s": 1.2634102089796215,
+              "solve_s": 0.005085333,
+              "nl_to_output_s": 5.377349459100515
+            },
+            "metal_uma": {
+              "compile_s": 0.8192679591011256,
+              "binary_s": 0.4557978748343885,
+              "dsl_to_output_s": 1.2744024170096964,
+              "solve_s": 0.026040083,
+              "nl_to_output_s": 5.3883416671305895
+            },
+            "speedup_cpu_over_metal": {
+              "compile_s": 1.0098599193352904,
+              "binary_s": 0.9553435108151712,
+              "dsl_to_output_s": 0.9913746177162255,
+              "solve_s": 0.19528866325042052,
+              "nl_to_output_s": 0.9979600016648669
+            },
+            "worst_rms_K": 0.0005188640081711793,
+            "worst_max_K": 0.0008467768471263071
+          },
+          {
+            "side": 16,
+            "passed": 3,
+            "pairs": 3,
+            "cpu": {
+              "compile_s": 0.8326769580598921,
+              "binary_s": 0.6801242087967694,
+              "dsl_to_output_s": 1.513241166016087,
+              "solve_s": 0.049910959,
+              "nl_to_output_s": 5.62718041613698
+            },
+            "metal_uma": {
+              "compile_s": 0.8077265410684049,
+              "binary_s": 0.6459666669834405,
+              "dsl_to_output_s": 1.4611968342214823,
+              "solve_s": 0.055003375,
+              "nl_to_output_s": 5.575136084342375
+            },
+            "speedup_cpu_over_metal": {
+              "compile_s": 1.0308896832317587,
+              "binary_s": 1.0528781801897598,
+              "dsl_to_output_s": 1.0356176050862673,
+              "solve_s": 0.9074162994543516,
+              "nl_to_output_s": 1.0093350782845947
+            },
+            "worst_rms_K": 0.0017471217519240529,
+            "worst_max_K": 0.002710126728288742
+          },
+          {
+            "side": 32,
+            "passed": 3,
+            "pairs": 3,
+            "cpu": {
+              "compile_s": 0.8390238340944052,
+              "binary_s": 2.3617806669790298,
+              "dsl_to_output_s": 3.2007777080871165,
+              "solve_s": 0.792546791,
+              "nl_to_output_s": 7.31471695820801
+            },
+            "metal_uma": {
+              "compile_s": 0.8329900000244379,
+              "binary_s": 0.9917185839731246,
+              "dsl_to_output_s": 1.8487132089212537,
+              "solve_s": 0.163516667,
+              "nl_to_output_s": 5.962652459042147
+            },
+            "speedup_cpu_over_metal": {
+              "compile_s": 1.0072435852408674,
+              "binary_s": 2.3815028831233778,
+              "dsl_to_output_s": 1.7313543780837746,
+              "solve_s": 4.846886898691496,
+              "nl_to_output_s": 1.226755543519144
+            },
+            "worst_rms_K": 0.007614369035611415,
+            "worst_max_K": 0.01182642954847779
+          }
+        ]
+      }
+    },
+    {
+      "batch": "20261208_194118_827608",
+      "report_sha256": "f188850ce41d1f87f242a686b900a381ff4be6b5ea91c59a4bf8553329bd550d",
+      "report": {
+        "status": "pass",
+        "limits": {
+          "relative_residual": 0.001,
+          "rms_K": 0.01,
+          "max_K": 0.05,
+          "top_mean_error_K": 0.1,
+          "bottom_max_error_K": 0.001
+        },
+        "exact_top_mean_K": 49.08718940944993,
+        "sizes": [
+          8,
+          16,
+          32
+        ],
+        "repeats": 3,
+        "parse": {
+          "mode": "live_nl",
+          "model": "ecnu-max",
+          "temperature": 0.1,
+          "rounds": 2,
+          "assumptions": [],
+          "parse_s": 20.60254037496634,
+          "usage": {
+            "prompt_tokens": 16444,
+            "completion_tokens": 484,
+            "total_tokens": 16928,
+            "token_source": "api_usage",
+            "usage_reported_calls": 2,
+            "usage_missing_calls": 0,
+            "usage_complete": true
+          }
+        },
+        "pairs": [
+          {
+            "side": 8,
+            "repeat": 1,
+            "order": [
+              "cpu",
+              "metal_uma"
+            ],
+            "arms": {
+              "cpu": {
+                "passed": true,
+                "render_s": 0.000475333072245121,
+                "cpp_sha256": "0f0c54366042ed89149897e745542624c8ec35236d05e0c4dd5cab1ae5e64264",
+                "compile_s": 0.9402814169880003,
+                "binary_s": 0.9378886250779033,
+                "dsl_to_output_s": 1.8787855829577893,
+                "diag": {
+                  "converged": true,
+                  "iterations": 54,
+                  "backend": "cpu",
+                  "real_bytes": 4,
+                  "solve_ms": 4.991792,
+                  "final_residual": 0.0009775834623724222,
+                  "initial_residual": 119.31398010253906,
+                  "true_residual_l2": 0.0017455274937674403,
+                  "rhs_l2": 119.31387329101562,
+                  "residual_norm": "l2_unpreconditioned_eliminated_system",
+                  "essential_tdofs": 289,
+                  "ndofs": 2601,
+                  "num_elements": 256,
+                  "num_materials": 1,
+                  "num_bdr_attr": 6,
+                  "nonfinite_nodes": 0,
+                  "T_min": 0,
+                  "T_max": 82.84420776367188,
+                  "T_mean": 29.678369522094727
+                },
+                "relative_residual": 1.4629711077352805e-05,
+                "top_mean_K": 49.096892995756676,
+                "top_mean_error_K": 0.009703586306748946,
+                "bottom_max_error_K": 0
+              },
+              "metal_uma": {
+                "passed": true,
+                "render_s": 0.00035933288745582104,
+                "cpp_sha256": "396f2f639fcd968b1055cc0f402222abd1adf250fb76566de18ed03f21d284be",
+                "compile_s": 0.7883191250730306,
+                "binary_s": 0.44120041700080037,
+                "dsl_to_output_s": 1.2300261659547687,
+                "diag": {
+                  "converged": true,
+                  "backend": "metal_uma",
+                  "real_bytes": 4,
+                  "operator": "UMAFusedDiffusion34Operator",
+                  "effective_geometry_mode": "parallelepiped",
+                  "geom_bytes": 6144,
+                  "assemble_ms": 34.417292,
+                  "solve_ms": 14.556542,
+                  "gpu_ms": 2.3139999248087406,
+                  "total_ms": 57.040334,
+                  "nocopy_cache_hits": 107,
+                  "nocopy_cache_misses": 3,
+                  "iterations": 54,
+                  "final_residual": 0.0011075034271925688,
+                  "initial_residual": 119.31398010253906,
+                  "true_residual_l2": 0.0017982901772484183,
+                  "rhs_l2": 119.31387329101562,
+                  "residual_norm": "l2_unpreconditioned_eliminated_system",
+                  "essential_tdofs": 289,
+                  "ndofs": 2601,
+                  "num_elements": 256,
+                  "num_materials": 1,
+                  "num_bdr_attr": 6,
+                  "nonfinite_nodes": 0,
+                  "T_min": 0,
+                  "T_max": 82.84344482421875,
+                  "T_mean": 29.677879333496094
+                },
+                "relative_residual": 1.507192858337816e-05,
+                "top_mean_K": 49.0961792399014,
+                "top_mean_error_K": 0.008989830451476166,
+                "bottom_max_error_K": 0
+              }
+            },
+            "passed": true,
+            "field": {
+              "rms": 0.0005188640081711793,
+              "max": 0.0008467768471263071,
+              "at": [
+                0.038235294687397336,
+                0.038235294687397336,
+                0.04558823597343529
+              ],
+              "span": 81.3313837350973,
+              "located": 4913,
+              "probed": 4913,
+              "missed": 0,
+              "origin": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "size": [
+                0.10000000149011612,
+                0.10000000149011612,
+                0.05000000074505806
+              ],
+              "sampling_time": null,
+              "notes": []
+            }
+          },
+          {
+            "side": 8,
+            "repeat": 2,
+            "order": [
+              "metal_uma",
+              "cpu"
+            ],
+            "arms": {
+              "metal_uma": {
+                "passed": true,
+                "render_s": 0.0004347921349108219,
+                "cpp_sha256": "396f2f639fcd968b1055cc0f402222abd1adf250fb76566de18ed03f21d284be",
+                "compile_s": 0.82810129201971,
+                "binary_s": 0.43520837486721575,
+                "dsl_to_output_s": 1.2638705000281334,
+                "diag": {
+                  "converged": true,
+                  "backend": "metal_uma",
+                  "real_bytes": 4,
+                  "operator": "UMAFusedDiffusion34Operator",
+                  "effective_geometry_mode": "parallelepiped",
+                  "geom_bytes": 6144,
+                  "assemble_ms": 32.348292,
+                  "solve_ms": 14.304792,
+                  "gpu_ms": 2.3176660761237144,
+                  "total_ms": 54.735084,
+                  "nocopy_cache_hits": 107,
+                  "nocopy_cache_misses": 3,
+                  "iterations": 54,
+                  "final_residual": 0.0011075034271925688,
+                  "initial_residual": 119.31398010253906,
+                  "true_residual_l2": 0.0017982901772484183,
+                  "rhs_l2": 119.31387329101562,
+                  "residual_norm": "l2_unpreconditioned_eliminated_system",
+                  "essential_tdofs": 289,
+                  "ndofs": 2601,
+                  "num_elements": 256,
+                  "num_materials": 1,
+                  "num_bdr_attr": 6,
+                  "nonfinite_nodes": 0,
+                  "T_min": 0,
+                  "T_max": 82.84344482421875,
+                  "T_mean": 29.677879333496094
+                },
+                "relative_residual": 1.507192858337816e-05,
+                "top_mean_K": 49.0961792399014,
+                "top_mean_error_K": 0.008989830451476166,
+                "bottom_max_error_K": 0
+              },
+              "cpu": {
+                "passed": true,
+                "render_s": 0.0003876658156514168,
+                "cpp_sha256": "0f0c54366042ed89149897e745542624c8ec35236d05e0c4dd5cab1ae5e64264",
+                "compile_s": 0.7764382921159267,
+                "binary_s": 0.4215094579849392,
+                "dsl_to_output_s": 1.1984686248470098,
+                "diag": {
+                  "converged": true,
+                  "iterations": 54,
+                  "backend": "cpu",
+                  "real_bytes": 4,
+                  "solve_ms": 5.117625,
+                  "final_residual": 0.0009775834623724222,
+                  "initial_residual": 119.31398010253906,
+                  "true_residual_l2": 0.0017455274937674403,
+                  "rhs_l2": 119.31387329101562,
+                  "residual_norm": "l2_unpreconditioned_eliminated_system",
+                  "essential_tdofs": 289,
+                  "ndofs": 2601,
+                  "num_elements": 256,
+                  "num_materials": 1,
+                  "num_bdr_attr": 6,
+                  "nonfinite_nodes": 0,
+                  "T_min": 0,
+                  "T_max": 82.84420776367188,
+                  "T_mean": 29.678369522094727
+                },
+                "relative_residual": 1.4629711077352805e-05,
+                "top_mean_K": 49.096892995756676,
+                "top_mean_error_K": 0.009703586306748946,
+                "bottom_max_error_K": 0
+              }
+            },
+            "passed": true,
+            "field": {
+              "rms": 0.0005188640081711793,
+              "max": 0.0008467768471263071,
+              "at": [
+                0.038235294687397336,
+                0.038235294687397336,
+                0.04558823597343529
+              ],
+              "span": 81.3313837350973,
+              "located": 4913,
+              "probed": 4913,
+              "missed": 0,
+              "origin": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "size": [
+                0.10000000149011612,
+                0.10000000149011612,
+                0.05000000074505806
+              ],
+              "sampling_time": null,
+              "notes": []
+            }
+          },
+          {
+            "side": 8,
+            "repeat": 3,
+            "order": [
+              "cpu",
+              "metal_uma"
+            ],
+            "arms": {
+              "cpu": {
+                "passed": true,
+                "render_s": 0.0004914170131087303,
+                "cpp_sha256": "0f0c54366042ed89149897e745542624c8ec35236d05e0c4dd5cab1ae5e64264",
+                "compile_s": 0.8018019171431661,
+                "binary_s": 0.4212597501464188,
+                "dsl_to_output_s": 1.2237059171311557,
+                "diag": {
+                  "converged": true,
+                  "iterations": 54,
+                  "backend": "cpu",
+                  "real_bytes": 4,
+                  "solve_ms": 4.862791,
+                  "final_residual": 0.0009775834623724222,
+                  "initial_residual": 119.31398010253906,
+                  "true_residual_l2": 0.0017455274937674403,
+                  "rhs_l2": 119.31387329101562,
+                  "residual_norm": "l2_unpreconditioned_eliminated_system",
+                  "essential_tdofs": 289,
+                  "ndofs": 2601,
+                  "num_elements": 256,
+                  "num_materials": 1,
+                  "num_bdr_attr": 6,
+                  "nonfinite_nodes": 0,
+                  "T_min": 0,
+                  "T_max": 82.84420776367188,
+                  "T_mean": 29.678369522094727
+                },
+                "relative_residual": 1.4629711077352805e-05,
+                "top_mean_K": 49.096892995756676,
+                "top_mean_error_K": 0.009703586306748946,
+                "bottom_max_error_K": 0
+              },
+              "metal_uma": {
+                "passed": true,
+                "render_s": 0.0005898750387132168,
+                "cpp_sha256": "396f2f639fcd968b1055cc0f402222abd1adf250fb76566de18ed03f21d284be",
+                "compile_s": 0.7908693328499794,
+                "binary_s": 0.4382712079677731,
+                "dsl_to_output_s": 1.2298568750265986,
+                "diag": {
+                  "converged": true,
+                  "backend": "metal_uma",
+                  "real_bytes": 4,
+                  "operator": "UMAFusedDiffusion34Operator",
+                  "effective_geometry_mode": "parallelepiped",
+                  "geom_bytes": 6144,
+                  "assemble_ms": 33.560208,
+                  "solve_ms": 13.804125,
+                  "gpu_ms": 2.178582828491926,
+                  "total_ms": 55.54125,
+                  "nocopy_cache_hits": 107,
+                  "nocopy_cache_misses": 3,
+                  "iterations": 54,
+                  "final_residual": 0.0011075034271925688,
+                  "initial_residual": 119.31398010253906,
+                  "true_residual_l2": 0.0017982901772484183,
+                  "rhs_l2": 119.31387329101562,
+                  "residual_norm": "l2_unpreconditioned_eliminated_system",
+                  "essential_tdofs": 289,
+                  "ndofs": 2601,
+                  "num_elements": 256,
+                  "num_materials": 1,
+                  "num_bdr_attr": 6,
+                  "nonfinite_nodes": 0,
+                  "T_min": 0,
+                  "T_max": 82.84344482421875,
+                  "T_mean": 29.677879333496094
+                },
+                "relative_residual": 1.507192858337816e-05,
+                "top_mean_K": 49.0961792399014,
+                "top_mean_error_K": 0.008989830451476166,
+                "bottom_max_error_K": 0
+              }
+            },
+            "passed": true,
+            "field": {
+              "rms": 0.0005188640081711793,
+              "max": 0.0008467768471263071,
+              "at": [
+                0.038235294687397336,
+                0.038235294687397336,
+                0.04558823597343529
+              ],
+              "span": 81.3313837350973,
+              "located": 4913,
+              "probed": 4913,
+              "missed": 0,
+              "origin": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "size": [
+                0.10000000149011612,
+                0.10000000149011612,
+                0.05000000074505806
+              ],
+              "sampling_time": null,
+              "notes": []
+            }
+          },
+          {
+            "side": 16,
+            "repeat": 1,
+            "order": [
+              "metal_uma",
+              "cpu"
+            ],
+            "arms": {
+              "metal_uma": {
+                "passed": true,
+                "render_s": 0.0003273750189691782,
+                "cpp_sha256": "c87795d49bac6f9df98b9bf4cf16b8ac38a61de9af099585e3046dc0a7689199",
+                "compile_s": 0.7996474590618163,
+                "binary_s": 0.5228937498759478,
+                "dsl_to_output_s": 1.323042959207669,
+                "diag": {
+                  "converged": true,
+                  "backend": "metal_uma",
+                  "real_bytes": 4,
+                  "operator": "UMAFusedDiffusion34Operator",
+                  "effective_geometry_mode": "parallelepiped",
+                  "geom_bytes": 49152,
+                  "assemble_ms": 31.080958,
+                  "solve_ms": 49.890417,
+                  "gpu_ms": 8.490375010296702,
+                  "total_ms": 105.519375,
+                  "nocopy_cache_hits": 215,
+                  "nocopy_cache_misses": 3,
+                  "iterations": 108,
+                  "final_residual": 0.00038559691165573895,
+                  "initial_residual": 42.630985260009766,
+                  "true_residual_l2": 0.0027881558053195477,
+                  "rhs_l2": 42.631126403808594,
+                  "residual_norm": "l2_unpreconditioned_eliminated_system",
+                  "essential_tdofs": 1089,
+                  "ndofs": 18513,
+                  "num_elements": 2048,
+                  "num_materials": 1,
+                  "num_bdr_attr": 6,
+                  "nonfinite_nodes": 0,
+                  "T_min": 0,
+                  "T_max": 82.84908294677734,
+                  "T_mean": 30.46821403503418
+                },
+                "relative_residual": 6.540187981217542e-05,
+                "top_mean_K": 49.09310985670795,
+                "top_mean_error_K": 0.005920447258020545,
+                "bottom_max_error_K": 1.0585716339369597e-15
+              },
+              "cpu": {
+                "passed": true,
+                "render_s": 0.00032416684553027153,
+                "cpp_sha256": "f523e2559214b3a9fa8913e2b52805e24c950a548b06cab515b21ba5416d3127",
+                "compile_s": 0.8104167080018669,
+                "binary_s": 0.5490625419188291,
+                "dsl_to_output_s": 1.359932916937396,
+                "diag": {
+                  "converged": true,
+                  "iterations": 108,
+                  "backend": "cpu",
+                  "real_bytes": 4,
+                  "solve_ms": 48.857458,
+                  "final_residual": 0.0003819588164333254,
+                  "initial_residual": 42.630985260009766,
+                  "true_residual_l2": 0.002973813796415925,
+                  "rhs_l2": 42.631126403808594,
+                  "residual_norm": "l2_unpreconditioned_eliminated_system",
+                  "essential_tdofs": 1089,
+                  "ndofs": 18513,
+                  "num_elements": 2048,
+                  "num_materials": 1,
+                  "num_bdr_attr": 6,
+                  "nonfinite_nodes": 0,
+                  "T_min": 0,
+                  "T_max": 82.85175323486328,
+                  "T_mean": 30.469676971435547
+                },
+                "relative_residual": 6.975686657320528e-05,
+                "top_mean_K": 49.09553645184877,
+                "top_mean_error_K": 0.008347042398845872,
+                "bottom_max_error_K": 1.058628007790418e-15
+              }
+            },
+            "passed": true,
+            "field": {
+              "rms": 0.0017471217519240529,
+              "max": 0.002710126728288742,
+              "at": [
+                0.0441176477162277,
+                0.05000000074505806,
+                0.04852941248785047
+              ],
+              "span": 81.2372214171049,
+              "located": 4913,
+              "probed": 4913,
+              "missed": 0,
+              "origin": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "size": [
+                0.10000000149011612,
+                0.10000000149011612,
+                0.05000000074505806
+              ],
+              "sampling_time": null,
+              "notes": []
+            }
+          },
+          {
+            "side": 16,
+            "repeat": 2,
+            "order": [
+              "cpu",
+              "metal_uma"
+            ],
+            "arms": {
+              "cpu": {
+                "passed": true,
+                "render_s": 0.00029987492598593235,
+                "cpp_sha256": "f523e2559214b3a9fa8913e2b52805e24c950a548b06cab515b21ba5416d3127",
+                "compile_s": 0.7851693329866976,
+                "binary_s": 0.6242242499720305,
+                "dsl_to_output_s": 1.4098301669582725,
+                "diag": {
+                  "converged": true,
+                  "iterations": 108,
+                  "backend": "cpu",
+                  "real_bytes": 4,
+                  "solve_ms": 49.271792,
+                  "final_residual": 0.0003819588164333254,
+                  "initial_residual": 42.630985260009766,
+                  "true_residual_l2": 0.002973813796415925,
+                  "rhs_l2": 42.631126403808594,
+                  "residual_norm": "l2_unpreconditioned_eliminated_system",
+                  "essential_tdofs": 1089,
+                  "ndofs": 18513,
+                  "num_elements": 2048,
+                  "num_materials": 1,
+                  "num_bdr_attr": 6,
+                  "nonfinite_nodes": 0,
+                  "T_min": 0,
+                  "T_max": 82.85175323486328,
+                  "T_mean": 30.469676971435547
+                },
+                "relative_residual": 6.975686657320528e-05,
+                "top_mean_K": 49.09553645184877,
+                "top_mean_error_K": 0.008347042398845872,
+                "bottom_max_error_K": 1.058628007790418e-15
+              },
+              "metal_uma": {
+                "passed": true,
+                "render_s": 0.00031308410689234734,
+                "cpp_sha256": "c87795d49bac6f9df98b9bf4cf16b8ac38a61de9af099585e3046dc0a7689199",
+                "compile_s": 0.80316620785743,
+                "binary_s": 0.540578082902357,
+                "dsl_to_output_s": 1.3441937500610948,
+                "diag": {
+                  "converged": true,
+                  "backend": "metal_uma",
+                  "real_bytes": 4,
+                  "operator": "UMAFusedDiffusion34Operator",
+                  "effective_geometry_mode": "parallelepiped",
+                  "geom_bytes": 49152,
+                  "assemble_ms": 36.982542,
+                  "solve_ms": 56.35975,
+                  "gpu_ms": 8.489416213706136,
+                  "total_ms": 118.168667,
+                  "nocopy_cache_hits": 215,
+                  "nocopy_cache_misses": 3,
+                  "iterations": 108,
+                  "final_residual": 0.00038559691165573895,
+                  "initial_residual": 42.630985260009766,
+                  "true_residual_l2": 0.0027881558053195477,
+                  "rhs_l2": 42.631126403808594,
+                  "residual_norm": "l2_unpreconditioned_eliminated_system",
+                  "essential_tdofs": 1089,
+                  "ndofs": 18513,
+                  "num_elements": 2048,
+                  "num_materials": 1,
+                  "num_bdr_attr": 6,
+                  "nonfinite_nodes": 0,
+                  "T_min": 0,
+                  "T_max": 82.84908294677734,
+                  "T_mean": 30.46821403503418
+                },
+                "relative_residual": 6.540187981217542e-05,
+                "top_mean_K": 49.09310985670795,
+                "top_mean_error_K": 0.005920447258020545,
+                "bottom_max_error_K": 1.0585716339369597e-15
+              }
+            },
+            "passed": true,
+            "field": {
+              "rms": 0.0017471217519240529,
+              "max": 0.002710126728288742,
+              "at": [
+                0.0441176477162277,
+                0.05000000074505806,
+                0.04852941248785047
+              ],
+              "span": 81.2372214171049,
+              "located": 4913,
+              "probed": 4913,
+              "missed": 0,
+              "origin": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "size": [
+                0.10000000149011612,
+                0.10000000149011612,
+                0.05000000074505806
+              ],
+              "sampling_time": null,
+              "notes": []
+            }
+          },
+          {
+            "side": 16,
+            "repeat": 3,
+            "order": [
+              "metal_uma",
+              "cpu"
+            ],
+            "arms": {
+              "metal_uma": {
+                "passed": true,
+                "render_s": 0.0003727921284735203,
+                "cpp_sha256": "c87795d49bac6f9df98b9bf4cf16b8ac38a61de9af099585e3046dc0a7689199",
+                "compile_s": 0.7892522499896586,
+                "binary_s": 0.5082987500354648,
+                "dsl_to_output_s": 1.2980905000586063,
+                "diag": {
+                  "converged": true,
+                  "backend": "metal_uma",
+                  "real_bytes": 4,
+                  "operator": "UMAFusedDiffusion34Operator",
+                  "effective_geometry_mode": "parallelepiped",
+                  "geom_bytes": 49152,
+                  "assemble_ms": 29.1385,
+                  "solve_ms": 37.89225,
+                  "gpu_ms": 8.40004114434123,
+                  "total_ms": 92.198333,
+                  "nocopy_cache_hits": 215,
+                  "nocopy_cache_misses": 3,
+                  "iterations": 108,
+                  "final_residual": 0.00038559691165573895,
+                  "initial_residual": 42.630985260009766,
+                  "true_residual_l2": 0.0027881558053195477,
+                  "rhs_l2": 42.631126403808594,
+                  "residual_norm": "l2_unpreconditioned_eliminated_system",
+                  "essential_tdofs": 1089,
+                  "ndofs": 18513,
+                  "num_elements": 2048,
+                  "num_materials": 1,
+                  "num_bdr_attr": 6,
+                  "nonfinite_nodes": 0,
+                  "T_min": 0,
+                  "T_max": 82.84908294677734,
+                  "T_mean": 30.46821403503418
+                },
+                "relative_residual": 6.540187981217542e-05,
+                "top_mean_K": 49.09310985670795,
+                "top_mean_error_K": 0.005920447258020545,
+                "bottom_max_error_K": 1.0585716339369597e-15
+              },
+              "cpu": {
+                "passed": true,
+                "render_s": 0.0003325000870972872,
+                "cpp_sha256": "f523e2559214b3a9fa8913e2b52805e24c950a548b06cab515b21ba5416d3127",
+                "compile_s": 0.7768973750062287,
+                "binary_s": 0.5792827499099076,
+                "dsl_to_output_s": 1.3566456250846386,
+                "diag": {
+                  "converged": true,
+                  "iterations": 108,
+                  "backend": "cpu",
+                  "real_bytes": 4,
+                  "solve_ms": 48.6605,
+                  "final_residual": 0.0003819588164333254,
+                  "initial_residual": 42.630985260009766,
+                  "true_residual_l2": 0.002973813796415925,
+                  "rhs_l2": 42.631126403808594,
+                  "residual_norm": "l2_unpreconditioned_eliminated_system",
+                  "essential_tdofs": 1089,
+                  "ndofs": 18513,
+                  "num_elements": 2048,
+                  "num_materials": 1,
+                  "num_bdr_attr": 6,
+                  "nonfinite_nodes": 0,
+                  "T_min": 0,
+                  "T_max": 82.85175323486328,
+                  "T_mean": 30.469676971435547
+                },
+                "relative_residual": 6.975686657320528e-05,
+                "top_mean_K": 49.09553645184877,
+                "top_mean_error_K": 0.008347042398845872,
+                "bottom_max_error_K": 1.058628007790418e-15
+              }
+            },
+            "passed": true,
+            "field": {
+              "rms": 0.0017471217519240529,
+              "max": 0.002710126728288742,
+              "at": [
+                0.0441176477162277,
+                0.05000000074505806,
+                0.04852941248785047
+              ],
+              "span": 81.2372214171049,
+              "located": 4913,
+              "probed": 4913,
+              "missed": 0,
+              "origin": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "size": [
+                0.10000000149011612,
+                0.10000000149011612,
+                0.05000000074505806
+              ],
+              "sampling_time": null,
+              "notes": []
+            }
+          },
+          {
+            "side": 32,
+            "repeat": 1,
+            "order": [
+              "cpu",
+              "metal_uma"
+            ],
+            "arms": {
+              "cpu": {
+                "passed": true,
+                "render_s": 0.0002953330986201763,
+                "cpp_sha256": "a5abd3686aa9ba326134583ddc6b2bdbbdb48a4d2f56abc80ab1f5654111820a",
+                "compile_s": 0.765308375004679,
+                "binary_s": 2.358493042178452,
+                "dsl_to_output_s": 3.124214458046481,
+                "diag": {
+                  "converged": true,
+                  "iterations": 223,
+                  "backend": "cpu",
+                  "real_bytes": 4,
+                  "solve_ms": 830.855,
+                  "final_residual": 0.0001395563449477777,
+                  "initial_residual": 15.163556098937988,
+                  "true_residual_l2": 0.0058650788851082325,
+                  "rhs_l2": 15.16362476348877,
+                  "residual_norm": "l2_unpreconditioned_eliminated_system",
+                  "essential_tdofs": 4225,
+                  "ndofs": 139425,
+                  "num_elements": 16384,
+                  "num_materials": 1,
+                  "num_bdr_attr": 6,
+                  "nonfinite_nodes": 0,
+                  "T_min": 0,
+                  "T_max": 82.8613510131836,
+                  "T_mean": 30.887821197509766
+                },
+                "relative_residual": 0.00038678607368538084,
+                "top_mean_K": 49.09823391366054,
+                "top_mean_error_K": 0.011044504210616424,
+                "bottom_max_error_K": 7.671958601490482e-16
+              },
+              "metal_uma": {
+                "passed": true,
+                "render_s": 0.00045483396388590336,
+                "cpp_sha256": "ab4be5f370b9b9698fedf964549bdbf658ac9bc7e4cbd8d32babde381b893089",
+                "compile_s": 0.8976927499752492,
+                "binary_s": 1.327035249909386,
+                "dsl_to_output_s": 2.2253272919915617,
+                "diag": {
+                  "converged": true,
+                  "backend": "metal_uma",
+                  "real_bytes": 4,
+                  "operator": "UMAFusedDiffusion34Operator",
+                  "effective_geometry_mode": "parallelepiped",
+                  "geom_bytes": 393216,
+                  "assemble_ms": 62.520917,
+                  "solve_ms": 193.206167,
+                  "gpu_ms": 81.80329040624201,
+                  "total_ms": 350.228917,
+                  "nocopy_cache_hits": 445,
+                  "nocopy_cache_misses": 3,
+                  "iterations": 223,
+                  "final_residual": 0.00013911766291130334,
+                  "initial_residual": 15.163556098937988,
+                  "true_residual_l2": 0.005811695940792561,
+                  "rhs_l2": 15.16362476348877,
+                  "residual_norm": "l2_unpreconditioned_eliminated_system",
+                  "essential_tdofs": 4225,
+                  "ndofs": 139425,
+                  "num_elements": 16384,
+                  "num_materials": 1,
+                  "num_bdr_attr": 6,
+                  "nonfinite_nodes": 0,
+                  "T_min": 0,
+                  "T_max": 82.84960174560547,
+                  "T_mean": 30.880979537963867
+                },
+                "relative_residual": 0.0003832656130337688,
+                "top_mean_K": 49.087536320810024,
+                "top_mean_error_K": 0.0003469113600971241,
+                "bottom_max_error_K": 7.670680647854342e-16
+              }
+            },
+            "passed": true,
+            "field": {
+              "rms": 0.007614369035611415,
+              "max": 0.01182642954847779,
+              "at": [
+                0.05588235377388842,
+                0.05000000074505806,
+                0.04852941248785047
+              ],
+              "span": 81.22551849300564,
+              "located": 4913,
+              "probed": 4913,
+              "missed": 0,
+              "origin": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "size": [
+                0.10000000149011612,
+                0.10000000149011612,
+                0.05000000074505806
+              ],
+              "sampling_time": null,
+              "notes": []
+            }
+          },
+          {
+            "side": 32,
+            "repeat": 2,
+            "order": [
+              "metal_uma",
+              "cpu"
+            ],
+            "arms": {
+              "metal_uma": {
+                "passed": true,
+                "render_s": 0.0004085840191692114,
+                "cpp_sha256": "ab4be5f370b9b9698fedf964549bdbf658ac9bc7e4cbd8d32babde381b893089",
+                "compile_s": 0.7757193329744041,
+                "binary_s": 0.9862100421451032,
+                "dsl_to_output_s": 1.7624628751073033,
+                "diag": {
+                  "converged": true,
+                  "backend": "metal_uma",
+                  "real_bytes": 4,
+                  "operator": "UMAFusedDiffusion34Operator",
+                  "effective_geometry_mode": "parallelepiped",
+                  "geom_bytes": 393216,
+                  "assemble_ms": 34.628708,
+                  "solve_ms": 195.24275,
+                  "gpu_ms": 85.31508198939264,
+                  "total_ms": 320.68825,
+                  "nocopy_cache_hits": 445,
+                  "nocopy_cache_misses": 3,
+                  "iterations": 223,
+                  "final_residual": 0.00013911766291130334,
+                  "initial_residual": 15.163556098937988,
+                  "true_residual_l2": 0.005811695940792561,
+                  "rhs_l2": 15.16362476348877,
+                  "residual_norm": "l2_unpreconditioned_eliminated_system",
+                  "essential_tdofs": 4225,
+                  "ndofs": 139425,
+                  "num_elements": 16384,
+                  "num_materials": 1,
+                  "num_bdr_attr": 6,
+                  "nonfinite_nodes": 0,
+                  "T_min": 0,
+                  "T_max": 82.84960174560547,
+                  "T_mean": 30.880979537963867
+                },
+                "relative_residual": 0.0003832656130337688,
+                "top_mean_K": 49.087536320810024,
+                "top_mean_error_K": 0.0003469113600971241,
+                "bottom_max_error_K": 7.670680647854342e-16
+              },
+              "cpu": {
+                "passed": true,
+                "render_s": 0.0003374579828232527,
+                "cpp_sha256": "a5abd3686aa9ba326134583ddc6b2bdbbdb48a4d2f56abc80ab1f5654111820a",
+                "compile_s": 0.7810555840842426,
+                "binary_s": 2.3012703750282526,
+                "dsl_to_output_s": 3.082787541905418,
+                "diag": {
+                  "converged": true,
+                  "iterations": 223,
+                  "backend": "cpu",
+                  "real_bytes": 4,
+                  "solve_ms": 799.402583,
+                  "final_residual": 0.0001395563449477777,
+                  "initial_residual": 15.163556098937988,
+                  "true_residual_l2": 0.0058650788851082325,
+                  "rhs_l2": 15.16362476348877,
+                  "residual_norm": "l2_unpreconditioned_eliminated_system",
+                  "essential_tdofs": 4225,
+                  "ndofs": 139425,
+                  "num_elements": 16384,
+                  "num_materials": 1,
+                  "num_bdr_attr": 6,
+                  "nonfinite_nodes": 0,
+                  "T_min": 0,
+                  "T_max": 82.8613510131836,
+                  "T_mean": 30.887821197509766
+                },
+                "relative_residual": 0.00038678607368538084,
+                "top_mean_K": 49.09823391366054,
+                "top_mean_error_K": 0.011044504210616424,
+                "bottom_max_error_K": 7.671958601490482e-16
+              }
+            },
+            "passed": true,
+            "field": {
+              "rms": 0.007614369035611415,
+              "max": 0.01182642954847779,
+              "at": [
+                0.05588235377388842,
+                0.05000000074505806,
+                0.04852941248785047
+              ],
+              "span": 81.22551849300564,
+              "located": 4913,
+              "probed": 4913,
+              "missed": 0,
+              "origin": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "size": [
+                0.10000000149011612,
+                0.10000000149011612,
+                0.05000000074505806
+              ],
+              "sampling_time": null,
+              "notes": []
+            }
+          },
+          {
+            "side": 32,
+            "repeat": 3,
+            "order": [
+              "cpu",
+              "metal_uma"
+            ],
+            "arms": {
+              "cpu": {
+                "passed": true,
+                "render_s": 0.0004141668323427439,
+                "cpp_sha256": "a5abd3686aa9ba326134583ddc6b2bdbbdb48a4d2f56abc80ab1f5654111820a",
+                "compile_s": 0.7947490829974413,
+                "binary_s": 2.269974249880761,
+                "dsl_to_output_s": 3.0652673339936882,
+                "diag": {
+                  "converged": true,
+                  "iterations": 223,
+                  "backend": "cpu",
+                  "real_bytes": 4,
+                  "solve_ms": 785.660042,
+                  "final_residual": 0.0001395563449477777,
+                  "initial_residual": 15.163556098937988,
+                  "true_residual_l2": 0.0058650788851082325,
+                  "rhs_l2": 15.16362476348877,
+                  "residual_norm": "l2_unpreconditioned_eliminated_system",
+                  "essential_tdofs": 4225,
+                  "ndofs": 139425,
+                  "num_elements": 16384,
+                  "num_materials": 1,
+                  "num_bdr_attr": 6,
+                  "nonfinite_nodes": 0,
+                  "T_min": 0,
+                  "T_max": 82.8613510131836,
+                  "T_mean": 30.887821197509766
+                },
+                "relative_residual": 0.00038678607368538084,
+                "top_mean_K": 49.09823391366054,
+                "top_mean_error_K": 0.011044504210616424,
+                "bottom_max_error_K": 7.671958601490482e-16
+              },
+              "metal_uma": {
+                "passed": true,
+                "render_s": 0.000330416951328516,
+                "cpp_sha256": "ab4be5f370b9b9698fedf964549bdbf658ac9bc7e4cbd8d32babde381b893089",
+                "compile_s": 0.8088786660227925,
+                "binary_s": 0.9958313750103116,
+                "dsl_to_output_s": 1.805172957945615,
+                "diag": {
+                  "converged": true,
+                  "backend": "metal_uma",
+                  "real_bytes": 4,
+                  "operator": "UMAFusedDiffusion34Operator",
+                  "effective_geometry_mode": "parallelepiped",
+                  "geom_bytes": 393216,
+                  "assemble_ms": 37.280875,
+                  "solve_ms": 191.505209,
+                  "gpu_ms": 83.90954113565385,
+                  "total_ms": 321.45225,
+                  "nocopy_cache_hits": 445,
+                  "nocopy_cache_misses": 3,
+                  "iterations": 223,
+                  "final_residual": 0.00013911766291130334,
+                  "initial_residual": 15.163556098937988,
+                  "true_residual_l2": 0.005811695940792561,
+                  "rhs_l2": 15.16362476348877,
+                  "residual_norm": "l2_unpreconditioned_eliminated_system",
+                  "essential_tdofs": 4225,
+                  "ndofs": 139425,
+                  "num_elements": 16384,
+                  "num_materials": 1,
+                  "num_bdr_attr": 6,
+                  "nonfinite_nodes": 0,
+                  "T_min": 0,
+                  "T_max": 82.84960174560547,
+                  "T_mean": 30.880979537963867
+                },
+                "relative_residual": 0.0003832656130337688,
+                "top_mean_K": 49.087536320810024,
+                "top_mean_error_K": 0.0003469113600971241,
+                "bottom_max_error_K": 7.670680647854342e-16
+              }
+            },
+            "passed": true,
+            "field": {
+              "rms": 0.007614369035611415,
+              "max": 0.01182642954847779,
+              "at": [
+                0.05588235377388842,
+                0.05000000074505806,
+                0.04852941248785047
+              ],
+              "span": 81.22551849300564,
+              "located": 4913,
+              "probed": 4913,
+              "missed": 0,
+              "origin": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "size": [
+                0.10000000149011612,
+                0.10000000149011612,
+                0.05000000074505806
+              ],
+              "sampling_time": null,
+              "notes": []
+            }
+          }
+        ],
+        "platform": "macOS-26.5.1-arm64-arm-64bit",
+        "machine": "arm64",
+        "prompt_sha256": "73b517e742fde6e3e3bf99ccd383f94f79680fe2aef3d89f778f403e5d9745cd",
+        "source_sha256": {
+          "run_joint_heatsink.py": "faa00cbe19bafe0ff1993179fea5c6aec8116c649f84187c5e7a4a9e58f3bdd5",
+          "render.py": "d4a75ab5211bb62cc5f68ddd9bbd8af666faef0ec53919b870b6c30ef7d224da",
+          "runner.py": "6a1d22f422c0fa2daed299fb98e5c9c431737580330b5bdcc2271d3624196fff"
+        },
+        "build": {
+          "chip": "Apple M5 Pro",
+          "compiler": "Apple clang version 21.0.0 (clang-2100.1.1.101)",
+          "build_sha256": {
+            "libmfem.a": "7538aa8c64165364b221af9105b017efc14cdcb8092048130be19e679a68553e",
+            "_config.hpp": "cc4b742c063cb2f912f832793ffa725e7b303260b32510fd5511249223e1c249",
+            "uma_fused_operator.o": "e416aa21b24107469506cec21d3c327a91cfae4d9ab81849cfbb64858df59e84",
+            "uma_fused_operator34.o": "5507a5fcc6f3e1c219a56c4ded407dea6cdd1bca3c6464b3c9f5f257287be0d5",
+            "uma_fused_diffusion34.metal": "86ebcef6a4e51113be8fe99375675b176d43985e0bf758ae583a0fe3e25af380"
+          }
+        },
+        "dsl_sha256": "7d994ef18e73e704b26cbb76b3658ab9f938abf3811788e18211962b468ac1ae",
+        "contract_differences": {},
+        "summary": [
+          {
+            "side": 8,
+            "passed": 3,
+            "pairs": 3,
+            "cpu": {
+              "compile_s": 0.8018019171431661,
+              "binary_s": 0.4215094579849392,
+              "dsl_to_output_s": 1.2237059171311557,
+              "solve_s": 0.004991792,
+              "shared_parse_plus_execution_s": 21.826246292097494
+            },
+            "metal_uma": {
+              "compile_s": 0.7908693328499794,
+              "binary_s": 0.4382712079677731,
+              "dsl_to_output_s": 1.2300261659547687,
+              "solve_s": 0.014304792,
+              "shared_parse_plus_execution_s": 21.832566540921107
+            },
+            "speedup_cpu_over_metal": {
+              "compile_s": 1.0138235026180493,
+              "binary_s": 0.9617548456797865,
+              "dsl_to_output_s": 0.9948616956301031,
+              "solve_s": 0.3489594256246438,
+              "shared_parse_plus_execution_s": 0.9997105127877766
+            },
+            "worst_rms_K": 0.0005188640081711793,
+            "worst_max_K": 0.0008467768471263071
+          },
+          {
+            "side": 16,
+            "passed": 3,
+            "pairs": 3,
+            "cpu": {
+              "compile_s": 0.7851693329866976,
+              "binary_s": 0.5792827499099076,
+              "dsl_to_output_s": 1.359932916937396,
+              "solve_s": 0.048857458,
+              "shared_parse_plus_execution_s": 21.962473291903734
+            },
+            "metal_uma": {
+              "compile_s": 0.7996474590618163,
+              "binary_s": 0.5228937498759478,
+              "dsl_to_output_s": 1.323042959207669,
+              "solve_s": 0.049890417,
+              "shared_parse_plus_execution_s": 21.925583334174007
+            },
+            "speedup_cpu_over_metal": {
+              "compile_s": 0.9818943636835847,
+              "binary_s": 1.1078402640064784,
+              "dsl_to_output_s": 1.0278826605538336,
+              "solve_s": 0.9792954426498379,
+              "shared_parse_plus_execution_s": 1.0016825074693556
+            },
+            "worst_rms_K": 0.0017471217519240529,
+            "worst_max_K": 0.002710126728288742
+          },
+          {
+            "side": 32,
+            "passed": 3,
+            "pairs": 3,
+            "cpu": {
+              "compile_s": 0.7810555840842426,
+              "binary_s": 2.3012703750282526,
+              "dsl_to_output_s": 3.082787541905418,
+              "solve_s": 0.799402583,
+              "shared_parse_plus_execution_s": 23.685327916871756
+            },
+            "metal_uma": {
+              "compile_s": 0.8088786660227925,
+              "binary_s": 0.9958313750103116,
+              "dsl_to_output_s": 1.805172957945615,
+              "solve_s": 0.19320616699999998,
+              "shared_parse_plus_execution_s": 22.407713332911953
+            },
+            "speedup_cpu_over_metal": {
+              "compile_s": 0.9656028980522452,
+              "binary_s": 2.3109036657982616,
+              "dsl_to_output_s": 1.7077518962026763,
+              "solve_s": 4.137562456792593,
+              "shared_parse_plus_execution_s": 1.0570167319162938
+            },
+            "worst_rms_K": 0.007614369035611415,
+            "worst_max_K": 0.01182642954847779
+          }
+        ]
+      }
+    }
+  ]
+}

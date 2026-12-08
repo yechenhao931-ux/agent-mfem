@@ -287,6 +287,8 @@ python display/paraview_to_html.py workspace/flow_out/solution \
 
 ## 实验结果
 
+三维散热块联合实验将真实自然语言需求解析为一份冻结的 DSL，在三个网格规模上比较 CPU 与 Metal UMA 求解，使用相同物理位置上的温度、独立顶面平均温升和真实残差验收。[运行方法与配对结果](benchmark/joint_heatsink/README.md)
+
 ### 历史重复运行快照
 
 以下结果整理自本地已保存的 `summary.json`，不是本次重新调用 LLM 得到的数据。对每个列出的 case，选择截至 2026-09-11 本地最新、至少含 5 次运行的批次，包含该批次全部运行；case6 尚无这样的批次。

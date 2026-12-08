@@ -35,6 +35,8 @@ _DIAG_RE = re.compile(r"===DIAG_BEGIN===\s*(\{.*?\})\s*===DIAG_END===", re.S)
 # (kept as the historical default), then a checkout sitting next to this repo.
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 _MFEM_CANDIDATES = (Path.home() / "Desktop" / "mfem-4.8", _REPO_ROOT.parent / "mfem-4.8")
+_METAL_UMA_MFEM = _REPO_ROOT.parent / "mfem-4.8-metal-uma-opt"
+_METAL_UMA_RECOMPUTE = _REPO_ROOT.parent / "mfem-uma-recompute-metal"
 
 
 def is_built(root: Path) -> bool:
@@ -84,17 +86,46 @@ def parse_diag(stdout: str) -> dict | None:
         return None
 
 
-def compile_cpp(cpp: Path, *, mfem: Path | None = None) -> tuple[bool, str, Path | None]:
-    """Compile one .cpp against MFEM. Returns (ok, compiler_stderr, binary|None)."""
+def _needs_metal_uma_link(cpp: Path) -> bool:
+    try:
+        head = cpp.read_text(encoding="utf-8", errors="ignore")[:2048]
+    except OSError:
+        return False
+    return "uma_fused_operator" in head
+
+
+def compile_cpp(cpp: Path, *, mfem: Path | None = None,
+                use_metal_build: bool = False) -> tuple[bool, str, Path | None]:
+    """Compile against MFEM. use_metal_build links CPU baselines to the same MFEM
+    build and scalar precision as the fused operator without selecting a GPU device.
+    """
     cpp = Path(cpp)
-    m = mfem or mfem_dir()
     binary = cpp.with_suffix("")
-    cmd = [
-        "c++", "-std=c++11", "-O3", "-DNDEBUG",
-        "-I", str(m / "build"), "-I", str(m),
-        str(cpp), str(m / "build" / "libmfem.a"),
-        "-o", str(binary),
-    ]
+    uses_fused_operator = _needs_metal_uma_link(cpp)
+    if uses_fused_operator or use_metal_build:
+        m_uma = Path(os.environ.get("MFEM_METAL_UMA_DIR", str(_METAL_UMA_MFEM)))
+        recomp = Path(os.environ.get("MFEM_UMA_RECOMPUTE_DIR", str(_METAL_UMA_RECOMPUTE)))
+        cmd = [
+            "c++", "-std=c++17", "-O3", "-DNDEBUG",
+            "-I", str(recomp / "src"),
+            "-I", str(m_uma / "build-metal-uma" / "config"),
+            "-I", str(m_uma / "build-metal-uma"),
+            "-I", str(m_uma),
+            str(cpp),
+            *([str(recomp / "build" / "uma_fused_operator.o"),
+               str(recomp / "build" / "uma_fused_operator34.o")] if uses_fused_operator else []),
+            str(m_uma / "build-metal-uma" / "libmfem.a"),
+            "-framework", "Metal", "-framework", "Foundation",
+            "-o", str(binary),
+        ]
+    else:
+        m = mfem or mfem_dir()
+        cmd = [
+            "c++", "-std=c++11", "-O3", "-DNDEBUG",
+            "-I", str(m / "build"), "-I", str(m),
+            str(cpp), str(m / "build" / "libmfem.a"),
+            "-o", str(binary),
+        ]
     log.info("compiling %s", cpp.name)
     proc = subprocess.run(cmd, capture_output=True, text=True)
     ok = proc.returncode == 0 and binary.exists()

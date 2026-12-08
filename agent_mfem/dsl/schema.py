@@ -380,6 +380,17 @@ class Solver(BaseModel):
     preconditioner: Literal["none", "jacobi"] = Field("jacobi")
     tol: float = Field(1e-8, gt=0, description="Relative tolerance.")
     max_iter: int = Field(1000, gt=0)
+    backend: Literal["cpu", "metal_uma", "auto"] = Field(
+        "cpu",
+        description="Execution backend: 'cpu' (default MFEM CPU sparse), "
+        "'metal_uma' (fused Metal UMA + JPDC 2026 operator for 3D hex p=2/p=4 steady diffusion), "
+        "or 'auto' (enable Metal UMA automatically when eligible and problem size warrants GPU).",
+    )
+    geometry_mode: Literal["auto", "precomputed", "trilinear", "parallelepiped"] = Field(
+        "auto",
+        description="Metal UMA geometric factor mode: 'auto' (element-type-adaptive), "
+        "'precomputed', 'trilinear' (JPDC Alg. 2), or 'parallelepiped' (JPDC Alg. 3).",
+    )
 
 
 class Time(BaseModel):

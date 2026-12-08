@@ -1,0 +1,99 @@
+{
+  "problem": {
+    "type": "steady_heat"
+  },
+  "domain": {
+    "dim": 3,
+    "shape": "box",
+    "size": [
+      0.1,
+      0.1,
+      0.05
+    ],
+    "origin": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "mesh": {
+      "element": "hex",
+      "resolution": [
+        8,
+        8,
+        4
+      ],
+      "refine": 0,
+      "backend": "builtin",
+      "geometry": "generate",
+      "geo_file": null,
+      "msh_file": "mesh.msh"
+    },
+    "voids": []
+  },
+  "physics": {
+    "material": {
+      "conductivity": 150.0,
+      "density": null,
+      "specific_heat": null
+    },
+    "source": {
+      "type": "gaussian",
+      "amplitude": 50000000.0,
+      "sigma": 0.015,
+      "center": [
+        0.05,
+        0.05,
+        0.035
+      ],
+      "velocity": null,
+      "path": null
+    },
+    "surface_sources": [],
+    "regions": [],
+    "initial_temperature": null,
+    "boundary": {
+      "left": {
+        "type": "neumann",
+        "flux": 0.0
+      },
+      "right": {
+        "type": "neumann",
+        "flux": 0.0
+      },
+      "front": {
+        "type": "neumann",
+        "flux": 0.0
+      },
+      "back": {
+        "type": "neumann",
+        "flux": 0.0
+      },
+      "bottom": {
+        "type": "dirichlet",
+        "temperature": 0.0
+      },
+      "top": {
+        "type": "neumann",
+        "flux": -10000.0
+      }
+    }
+  },
+  "numerics": {
+    "fem": {
+      "order": 2
+    },
+    "solver": {
+      "type": "cg",
+      "preconditioner": "none",
+      "tol": 1e-05,
+      "max_iter": 4000,
+      "backend": "cpu",
+      "geometry_mode": "auto"
+    },
+    "time": null
+  },
+  "output": {
+    "name": "solution",
+    "save_every": null
+  }
+}
