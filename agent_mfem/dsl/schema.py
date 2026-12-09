@@ -23,6 +23,7 @@ from typing import Annotated, Any, Literal, Union
 from pydantic import BaseModel, ConfigDict, Field, FiniteFloat, field_validator, model_validator
 
 from agent_mfem.dsl.faces import FACES_BY_DIM
+from agent_mfem.dsl.field_expression import FieldExpression
 from agent_mfem.dsl.time_function import TimeExpression
 
 # ----------------------------------------------------------------------------
@@ -241,7 +242,7 @@ class GaussianSource(BaseModel):
 
 
 # Discriminated union: `type` selects constant vs gaussian.
-Source = Annotated[Union[ConstantSource, GaussianSource], Field(discriminator="type")]
+Source = Annotated[Union[ConstantSource, GaussianSource, FieldExpression], Field(discriminator="type")]
 
 
 class SlitSurfaceSource(BaseModel):
@@ -336,7 +337,11 @@ class Physics(BaseModel):
     material: Material | None = Field(
         None, description="Single global material (builtin backend). Ignored when regions are set."
     )
-    source: Source = Field(default_factory=ConstantSource)
+    source: Source = Field(
+        default_factory=ConstantSource,
+        description="Volumetric heat source in W/m^3. A field expression uses global "
+        "coordinates and, for transient heat, time in seconds. Requires a single builtin material.",
+    )
     surface_sources: list[SlitSurfaceSource] = Field(
         default_factory=list,
         description="Additive localized heat fluxes on exterior faces; independent of boundary cooling.",
@@ -346,8 +351,9 @@ class Physics(BaseModel):
         description="Material blocks for the gmsh backend; each carries its own k and source. "
         "When non-empty, supersedes the global material/source.",
     )
-    initial_temperature: float | None = Field(
-        None, description="Uniform initial temperature T0 (°C). Required for transient_heat."
+    initial_temperature: FiniteFloat | FieldExpression | None = Field(
+        None, description="Initial temperature T0 (°C), uniform or a formula in global "
+        "coordinates at t=0. Required for transient_heat.",
     )
     boundary: dict[str, BoundaryCondition] = Field(
         default_factory=dict,
@@ -396,11 +402,21 @@ class Solver(BaseModel):
 class Time(BaseModel):
     """Time-stepping for transient_heat (integrate t ∈ [0, t_end])."""
 
-    t_end: float = Field(..., gt=0, description="End time (s).")
-    dt: float = Field(..., gt=0, description="Time step Δt (s). Backward Euler is unconditionally stable.")
+    t_end: FiniteFloat = Field(..., gt=0, description="End time (s).")
+    dt: FiniteFloat = Field(..., gt=0, description="Time step Δt (s). Backward Euler is unconditionally stable.")
     scheme: Literal["backward_euler"] = Field(
         "backward_euler", description="Time integrator (v1: backward_euler)."
     )
+
+    def simulation_horizon(self) -> float:
+        """Include the final rounded fixed step when it overshoots t_end."""
+        steps = self.t_end / self.dt
+        if not isfinite(steps):
+            raise ValueError("numerics.time: t_end / dt must be finite")
+        end = max(self.t_end, self.dt * int(steps + 0.5))
+        if not isfinite(end):
+            raise ValueError("numerics.time: simulation horizon must be finite")
+        return end
 
 
 class Numerics(BaseModel):
@@ -443,6 +459,8 @@ class HeatDSL(BaseModel):
     def _check_backend(self) -> "HeatDSL":
         mesh = self.domain.mesh
         regions = self.physics.regions
+        if isinstance(self.physics.source, FieldExpression) and mesh.backend != "builtin":
+            raise ValueError("physics.source expression requires a single builtin material")
 
         if self.domain.voids:
             # Normalize a single global material into the representation already
@@ -544,7 +562,7 @@ class HeatDSL(BaseModel):
         if self.physics.initial_temperature is None:
             raise ValueError("transient_heat needs physics.initial_temperature")
         time = self.numerics.time
-        end = max(time.t_end,time.dt*int(time.t_end/time.dt+.5))
+        end = time.simulation_horizon()
         for expression in expressions:
             expression.bounds(0.,end)
         for face,bc in self.physics.boundary.items():
@@ -567,6 +585,33 @@ class HeatDSL(BaseModel):
                 raise ValueError(
                     "transient_heat needs physics.material.density and specific_heat (→ ρc)"
                 )
+        return self
+
+    @model_validator(mode="after")
+    def _check_field_expressions(self) -> "HeatDSL":
+        transient = self.problem.type == "transient_heat"
+        initial = self.physics.initial_temperature
+        source = self.physics.source
+        origin, size = self.domain.origin, self.domain.size
+        if isinstance(initial, FieldExpression):
+            if not transient:
+                raise ValueError("physics.initial_temperature expression requires transient_heat")
+            if initial.uses_time:
+                raise ValueError("physics.initial_temperature expression cannot use t")
+            if self.domain.mesh.backend == "gmsh" and self.domain.mesh.geometry == "file":
+                raise ValueError("physics.initial_temperature expression needs generated geometry to validate spatial bounds")
+            try:
+                initial.bounds(origin, size)
+            except ValueError as exc:
+                raise ValueError(f"physics.initial_temperature: {exc}") from exc
+        if isinstance(source, FieldExpression):
+            if source.uses_time and not transient:
+                raise ValueError("physics.source expression using t requires transient_heat")
+            time = self.numerics.time if transient else None
+            try:
+                source.bounds(origin, size, t_end=time.simulation_horizon() if time else 0.0)
+            except ValueError as exc:
+                raise ValueError(f"physics.source: {exc}") from exc
         return self
 
     @model_validator(mode="after")

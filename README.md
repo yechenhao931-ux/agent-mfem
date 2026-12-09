@@ -170,7 +170,7 @@ MFEM 接口参考：[ZienkiewiczZhuEstimator](https://docs.mfem.org/4.8/classmfe
 
 - 二维矩形、三维长方体；Gmsh 多区域几何与受约束的长方体空腔 / z 向贯穿孔。
 - 稳态导热、后向欧拉瞬态导热；单材料与分区域材料参数。
-- Dirichlet 定温、Neumann 热流、对流换热；常量体热源、移动高斯体热源和三维顶面移动狭缝热流。
+- Dirichlet 定温、Neumann 热流、对流换热；空间初温、常量及公式体热源、移动高斯体热源和三维顶面移动狭缝热流。
 - 不同功能的组合受 DSL 和后端约束，例如带孔几何目前不支持任意多材料 / 高斯源组合。详见 [schema.py](agent_mfem/dsl/schema.py) 和 [用例说明](case/README.md)。
 
 [领域知识库](knowledge_base/README.md) 已有知识卡、检索和检索评测模块；[Context](agent_mfem/context/DESIGN.md) 已有设计与基础数据结构。这两部分尚未完整接入主 Flow，当前展示的结果不代表 RAG 或 Context 已取得性能提升。
@@ -243,6 +243,18 @@ python demo/flow_demo.py --yes --dump-solution --prompt case/case101/prompt.txt
 `flux/h/t_inf`使用相同对象；对流系数变化时每步更新系统矩阵。支持四则运算及sin/cos/exp，保留常数写法。
 自然语言需求可直接用LaTeX公式（分式、上下标、隐式乘法和单位），由模型转换为受限DSL表达式；两个`.txt`示例已采用此格式。
 示例与独立数值验证见[时变边界](docs/TIME_DEPENDENT_BOUNDARIES.md)。
+
+瞬态初温 `physics.initial_temperature` 和体热源 `physics.source` 都可用 `{"type":"expression","expression":"..."}` 表达。`x`、`y`、`z` 为全局坐标（米），`z` 用于三维，`t` 只用于瞬态体热源（秒）。表达式支持四则运算、整数幂（指数从 −16 到 16）、`pi`、`sin`、`cos`、`exp`。初温以 °C 填写，体热源以 W/m³ 填写。求解前用保守区间检查仿真范围内的潜在除零和溢出。公式体热源使用内建单材料网格，空间初温可用于生成的内建或 Gmsh 网格。原有常数和高斯源写法继续有效。
+
+以下示例使用 PDEAgent-Bench v2 的二维 `heat_basic`，由规则生成 MFEM 代码，并输出初始及后续的温度场。为复现基准的单位扩散系数，示例把导热系数、密度和比热容都设为 1，静态检查会提示比热容低于典型固体范围。 [示例 DSL](examples/transient_heat_formula_2d.json) · [基准出处](https://github.com/YusanX/pde-agent-bench/blob/0ba9853f82a78196796fa4eeaf0951eb4c000a00/data/benchmark_v2.jsonl)
+
+```bash
+python demo/flow_demo.py --yes --dump-solution --accuracy-mode report \
+  --repair-policy deterministic_only --no-llm-diagnose \
+  examples/transient_heat_formula_2d.json
+```
+
+集成测试以解析解 `exp(-t)*sin(pi*x)*sin(pi*y)` 校验初始帧、中间帧及最终的 MFEM `.gf`。 [集成测试](tests/test_field_expression_runtime.py)
 
 `--yes` 自动采纳修复建议；去掉该参数可人工确认。使用现成 DSL，可以先进行不调用 LLM / MFEM 的检查：
 

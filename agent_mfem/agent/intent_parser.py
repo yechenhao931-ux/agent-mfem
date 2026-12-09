@@ -31,6 +31,7 @@ from pydantic import BaseModel, Field, FiniteFloat, ValidationError
 from agent_mfem.agent.console_input import read_line
 from agent_mfem.dsl import HeatDSL
 from agent_mfem.dsl.faces import FACES_BY_DIM
+from agent_mfem.dsl.field_expression import FieldExpression
 from agent_mfem.dsl.schema import BoxVoid, Waypoint
 from agent_mfem.dsl.time_function import TimeExpression
 from agent_mfem.llm import LLMClient, system, tool_response, user
@@ -59,7 +60,7 @@ class SetFieldsArgs(BaseModel):
     resolution: list[int] | None = Field(None, description="每轴单元数,每项>=1。不确定可省(取默认)")
     refine: int | None = Field(None, ge=0, description="均匀加密次数,默认 0")
     conductivity: float | None = Field(None, gt=0, description="导热系数 k, W/(m·K), >0")
-    source: float | None = Field(None, description="体热源 f, W/m^3, 默认 0(无内部产热)")
+    source: float | None = Field(None, description="常量体热源 f, W/m^3, 默认 0(无内部产热)。公式体热源用 set_expression_source")
     density: float | None = Field(None, gt=0, description="密度 ρ, kg/m^3。瞬态必填(→ ρc)")
     specific_heat: float | None = Field(None, gt=0, description="比热容 c, J/(kg·K)。瞬态必填")
     fem_order: int | None = Field(None, ge=1, description="有限元阶数,默认 1")
@@ -122,7 +123,11 @@ class SetTransientArgs(BaseModel):
 
     t_end: float = Field(..., gt=0, description="总模拟时长(秒)")
     dt: float = Field(..., gt=0, description="时间步长(秒)。后向欧拉无条件稳定,可取较大步")
-    initial_temperature: float = Field(..., description="初始时刻整体温度 T0 (℃)")
+    initial_temperature: FiniteFloat | FieldExpression = Field(
+        ...,
+        description='初始温度 T0 (℃)，常数或空间公式对象，例如 '
+        '{"type":"expression","expression":"20+10*sin(pi*x/0.1)"}。坐标单位米，不含 t。',
+    )
     save_every: int | None = Field(None, ge=1, description="每多少步存一帧 ParaView;不填=自动(按 t_end/dt 定,尽量多存真实帧)")
 
 
@@ -189,7 +194,6 @@ _SCALAR_PATH: dict[str, tuple[str, ...]] = {
     "conductivity": ("physics", "material", "conductivity"),
     "density": ("physics", "material", "density"),
     "specific_heat": ("physics", "material", "specific_heat"),
-    "source": ("physics", "source", "value"),
     "fem_order": ("numerics", "fem", "order"),
     "solver_type": ("numerics", "solver", "type"),
     "preconditioner": ("numerics", "solver", "preconditioner"),
@@ -198,7 +202,7 @@ _SCALAR_PATH: dict[str, tuple[str, ...]] = {
     "output_name": ("output", "name"),
 }
 
-_SYSTEM_PROMPT = """你是 MFEM 热仿真前处理助手。通过**工具调用按字段填写**稳态热 DSL,不要直接输出 DSL 文本。
+_SYSTEM_PROMPT = """你是 MFEM 热仿真前处理助手。通过**工具调用按字段填写**热仿真 DSL,不要直接输出 DSL 文本。
 
 # 工作方式
 - 用 `set_fields` 一次把你从用户描述里**能确定的字段尽量多填**;用 `set_boundary` 逐个面设边界。
@@ -207,7 +211,7 @@ _SYSTEM_PROMPT = """你是 MFEM 热仿真前处理助手。通过**工具调用�
 
 # 单材料 vs 多材料(关键判断)
 - **整个区域只有一种材料** → 用 `set_fields` 的 conductivity 填全局 k；有挖空需求时还必须调用 `add_box_void`，系统改用 Gmsh。
-- **区域内有多种材料 / 不同位置不同产热(多热源)** → **不要**填全局 conductivity,改用 `add_region` 每块调一次
+- **区域内有多种材料 / 按几何块分别给定常量产热** → **不要**填全局 conductivity,改用 `add_region` 每块调一次
   (name、该块 k、体热源 source 无则省、box=轴对齐绝对坐标范围)。一旦用 add_region 即切 gmsh 自动网格(2D/3D 均支持自动生成几何)。两种排布:
   · **拼满式**(上下分层、并排分块):每块都给 box,须拼满整个区域且互不重叠。
   · **基体+内嵌块**(如 5m 立方体里埋两个热源块):内嵌块各给 box(互不重叠),**再加一个不带 box 的"背景/基体"材料**(给 name+k、无 box)填满其余;最多一个背景。
@@ -217,6 +221,7 @@ _SYSTEM_PROMPT = """你是 MFEM 热仿真前处理助手。通过**工具调用�
 - 默认走内建 Cartesian 网格(快)。用户**明确说"用 gmsh 生成网格"**之类的话 → 调 `use_gmsh_mesh()`(无参数),**单材料同样适用**,不要因为"单材料不需要 gmsh"就忽略这个要求。
 - 该工具与材料数量无关:多材料用 `add_region`、空腔用 `add_box_void` 时已自动切 gmsh,无需再调。
 - 高斯热源不支持 gmsh 后端。没有空腔时，系统可回退到内建网格并记录假设；带空腔时禁止回退，需向用户说明组合不支持。
+- 公式体热源仅支持内建网格的单材料模型。若同时要求 Gmsh、多材料或挖空，说明当前限制并追问，不得改网格或省略公式。
 
 # 三维长方体挖空 / 封闭空腔 / 上下贯穿孔
 - 用户要求挖掉/移除长方体、内部封闭空腔或上下贯穿孔时，逐个调用 `add_box_void(name, min, max)`，必须把每个孔写入 DSL，不能只调用 `use_gmsh_mesh` 后就 finalize。
@@ -236,7 +241,7 @@ _SYSTEM_PROMPT = """你是 MFEM 热仿真前处理助手。通过**工具调用�
   不得将公式在终止时刻求值后替换成常数，不得把时变温度改成热流。
 - neumann的flux、convection的h和t_inf也支持相同公式对象。flux为外向热流，输入加热须为负；
   h(t)在整个仿真区间必须严格大于0。分别保留用户给定的h(t)和T_inf(t)，不要只填h*T_inf，
-  不得把时变对流边界降为固定温度或固定热流。体热源的任意时间公式和边界类型切换暂不支持。
+  不得把时变对流边界降为固定温度或固定热流。边界类型随时间切换暂不支持。
 - 瞬态**不要求**定温/对流边界(初值已定解),全绝热也能算。
 - 用户可以用LaTeX书写需求和公式：\\(...\\)、\\[...\\]、分式、上下标、隐式乘法和单位。
   先按数学含义理解，再把时间标量函数转换为工具支持的表达式。例如
@@ -245,6 +250,15 @@ _SYSTEM_PROMPT = """你是 MFEM 热仿真前处理助手。通过**工具调用�
   单位和函数名下标不放入expression；明确乘法与括号，保留完整时间依赖并转换单位。
   输入热流q_in是正的加热强度时，转换为DSL的负外向flux。不要要求用户把LaTeX重写成代码。
   工具表达式仍限于已支持的运算；不能表达的公式应说明限制并追问，不得擅自近似为常数。
+
+# 空间初温 / 时空体热源
+- 空间初始温度用 `set_transient` 的 initial_temperature 公式对象，例如
+  `{"type":"expression","expression":"20+10*sin(pi*x/0.1)"}`。初温表达式不包含 t。
+- 用户给出全域体热源公式时，用 `set_expression_source(expression="2000*sin(pi*x/0.1)*exp(-t/10)")`。
+  公式输出 W/m³；含 t 自动转为瞬态，仍需补齐初温、材料密度与比热、总时长和时间步。只有空间变量的公式也可用于稳态。
+- x、y、z 为绝对坐标（米），二维禁用 z，t 单位为秒。支持 pi、四则运算、sin/cos/exp 及整数次幂
+  （`**`，指数范围 -16 到 16）。按原公式写出乘号和括号，并将用户单位换成上述单位。
+  调过公式热源工具后，`set_fields` 不要另填 source=0，否则会改成常量热源。
 
 # 高斯体热源 / 移动热源
 - 需求是"某处有一个**热点/光斑/激光加热**、局部集中产热(不是整片均匀产热)" → 用 `set_gaussian_source(amplitude 峰值 W/m³, sigma 宽度, ...)`,**不要**用 set_fields 的 source(那是整域均匀)。位置三选一:
@@ -392,6 +406,9 @@ class _FillSession:
             if val is not None:
                 self._set_path(path, val)
                 done.append(name)
+        if parsed.source is not None:
+            self._set_path(("physics", "source"), {"type": "constant", "value": parsed.source})
+            done.append("source")
         return (f"已设置: {', '.join(done) or '(无)'}" ) + self._status_suffix()
 
     def set_boundary(self, args: dict) -> str:
@@ -494,13 +511,32 @@ class _FillSession:
             a = SetTransientArgs(**args)
         except ValidationError as e:
             return "瞬态参数校验失败: " + _brief(e)
+        initial = a.initial_temperature
+        if isinstance(initial, FieldExpression) and initial.uses_time:
+            return "瞬态参数校验失败: 初始温度公式只能依赖空间坐标，不能包含 t"
         self.state.setdefault("problem", {})["type"] = "transient_heat"
         self.state.setdefault("numerics", {})["time"] = {"t_end": a.t_end, "dt": a.dt}
-        self.state.setdefault("physics", {})["initial_temperature"] = a.initial_temperature
+        self.state.setdefault("physics", {})["initial_temperature"] = a.model_dump()["initial_temperature"]
         if a.save_every is not None:
             self.state.setdefault("output", {})["save_every"] = a.save_every
+        initial_text = initial.expression if isinstance(initial, FieldExpression) else str(initial)
         return (
-            f"已切到瞬态: t_end={a.t_end}s dt={a.dt}s T0={a.initial_temperature}℃"
+            f"已切到瞬态: t_end={a.t_end}s dt={a.dt}s T0={initial_text}℃"
+            + self._status_suffix()
+        )
+
+    def set_expression_source(self, args: dict) -> str:
+        try:
+            source = FieldExpression.model_validate(args)
+        except ValidationError as e:
+            return "公式体热源参数校验失败: " + _brief(e)
+        self._set_path(("physics", "source"), source.model_dump())
+        transient = source.uses_time
+        if transient:
+            self._set_path(("problem", "type"), "transient_heat")
+        return (
+            f"已设体热源公式 {source.expression} (W/m³)"
+            + ("，已转瞬态" if transient else "")
             + self._status_suffix()
         )
 
@@ -622,6 +658,10 @@ class _FillSession:
         if missing_faces:
             return ("finalize 失败: 文件几何不能将未填写的面自动当成绝热。请按原始需求及边界标签补齐 "
                     + ", ".join(missing_faces) + "；明确绝热或不存在的面显式填 neumann flux=0。"), None
+        src = self.state.get("physics", {}).get("source", {})
+        backend = self.state.get("domain", {}).get("mesh", {}).get("backend")
+        if src.get("type") == "expression" and backend == "gmsh":
+            return "finalize 失败: 公式体热源只支持使用内建网格的单材料模型，不能与 Gmsh 网格组合。", None
         s = copy.deepcopy(self.state)
         dim = s.get("domain", {}).get("dim")
         regions = s.get("physics", {}).get("regions")
@@ -698,6 +738,11 @@ _TOOLS = [
     _schema_tool("use_geo_file", "用户直接提供 geo/msh 网格文件时调用。", UseGeoFileArgs),
     _schema_tool("set_transient", "切到瞬态(随时间演化)分析;给总时长/时间步/初温。", SetTransientArgs),
     _schema_tool(
+        "set_expression_source",
+        "设全域体热源 f(x,y[,z],t) (W/m³) 的公式；坐标为米，含 t（秒）自动切至瞬态。仅支持内建网格、单材料。",
+        FieldExpression,
+    ),
+    _schema_tool(
         "set_gaussian_source",
         "设高斯体热源(热点/光斑);给 velocity 即移动热源,自动转瞬态。",
         SetGaussianSourceArgs,
@@ -750,7 +795,7 @@ async def parse_intent(
         reply = await llm_t.invoke(request)
         if not reply.tool_calls:
             log.warning("第 %d 轮: 模型未调用工具,提示其使用工具", r)
-            messages += [reply, user("请使用工具(set_fields/set_boundary/add_region/add_box_void/set_transient/set_gaussian_source/set_slit_surface_source/ask_user/finalize)填写,不要直接输出文本。")]
+            messages += [reply, user("请使用工具按字段填写，全部必填就绪后调用 finalize，不要直接输出 DSL 文本。")]
             continue
 
         messages.append(reply)  # assistant 携带 tool_calls
@@ -770,6 +815,8 @@ async def parse_intent(
                 result = sess.use_geo_file(tc.arguments)
             elif tc.name == "set_transient":
                 result = sess.set_transient(tc.arguments)
+            elif tc.name == "set_expression_source":
+                result = sess.set_expression_source(tc.arguments)
             elif tc.name == "set_gaussian_source":
                 result = sess.set_gaussian_source(tc.arguments)
             elif tc.name == "set_slit_surface_source":

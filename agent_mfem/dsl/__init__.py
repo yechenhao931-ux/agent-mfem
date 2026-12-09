@@ -6,6 +6,7 @@
     result = render(dsl)                  # result.code, result.field_map
 """
 
+from agent_mfem.dsl.field_expression import FieldExpression
 from agent_mfem.dsl.geo import build_geo
 from agent_mfem.dsl.mesh_build import build_mesh
 from agent_mfem.dsl.render import RenderResult, render
@@ -14,6 +15,7 @@ from agent_mfem.dsl.time_function import TimeExpression
 
 __all__ = [
     "HeatDSL",
+    "FieldExpression",
     "TimeExpression",
     "BoxVoid",
     "render",

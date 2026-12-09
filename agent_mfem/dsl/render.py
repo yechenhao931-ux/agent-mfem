@@ -36,6 +36,7 @@ import os
 from pathlib import Path
 
 from agent_mfem.dsl.faces import FACE_ATTR, FACE_LOC, FACE_TANGENT_AXES, FACES_BY_DIM
+from agent_mfem.dsl.field_expression import FieldExpression
 from agent_mfem.dsl.schema import (
     ConstantSource,
     ConvectionBC,
@@ -137,14 +138,20 @@ def _gaussian_path_lines(src, dim: int) -> list[str]:
     ]
 
 
+def _field_coefficient(name: str, expression: FieldExpression) -> str:
+    signature = "const Vector &position, double t" if expression.uses_time else "const Vector &position"
+    return f"   FunctionCoefficient {name}([]({signature}) -> double {{ return {expression.to_cpp()}; }});"
+
+
 def _source_coef_lines(src, dim: int) -> list[str]:
     """C++ lines declaring `f_coef` for the global (builtin-backend) body source.
 
-    ConstantSource → `ConstantCoefficient`; GaussianSource → a `FunctionCoefficient`
-    whose lambda is time-dependent only when the hotspot moves (drift or path), so a
-    static gaussian assembles once, in steady or transient."""
+    A constant source uses ConstantCoefficient. Formulas and Gaussian hotspots
+    use FunctionCoefficient, with a time argument for dynamic loads."""
     if isinstance(src, ConstantSource):
         return [f"   ConstantCoefficient f_coef({_f(src.value)});"]
+    if isinstance(src, FieldExpression):
+        return [_field_coefficient("f_coef", src)]
     if src.path is not None:
         return _gaussian_path_lines(src, dim)
     moving = _is_moving(src)
@@ -726,7 +733,7 @@ def _render_steady(
     attr = FACE_ATTR[dim]
     loc = FACE_LOC[dim]
     bc = dsl.physics.boundary
-    gaussian = isinstance(dsl.physics.source, GaussianSource)
+    variable_body = isinstance(dsl.physics.source, (GaussianSource, FieldExpression))
     surface_sources = dsl.physics.surface_sources
     b = _Builder()
 
@@ -738,7 +745,7 @@ def _render_steady(
         "#include <fstream>",
         "#include <iostream>",
     ]
-    if gaussian or surface_sources or estimate_error:
+    if variable_body or surface_sources or estimate_error:
         header.append("#include <cmath>")   # exp/cos/sin/fabs for localized sources
     if estimate_error:
         header += ['#include <sstream>', '#include <iomanip>', '#include <algorithm>',
@@ -1065,12 +1072,14 @@ def _render_transient(
     gmsh = dom.mesh.backend == "gmsh"
     regs = dsl.physics.regions
     tcfg = dsl.numerics.time
-    gaussian = isinstance(dsl.physics.source, GaussianSource)
-    moving_body = _is_moving(dsl.physics.source)
+    source = dsl.physics.source
+    initial_temperature = dsl.physics.initial_temperature
+    spatial_initial = isinstance(initial_temperature, FieldExpression)
+    time_body = source.uses_time if isinstance(source, FieldExpression) else _is_moving(source)
     surface_sources = dsl.physics.surface_sources
     dynamic_slits = [(i, src) for i, src in enumerate(surface_sources) if _is_time_dependent_slit(src)]
     static_slits = [(i, src) for i, src in enumerate(surface_sources) if not _is_time_dependent_slit(src)]
-    dynamic_load = moving_body or bool(dynamic_slits)
+    dynamic_load = time_body or bool(dynamic_slits)
     time_dirichlet = any(isinstance(v,DirichletBC) and isinstance(v.temperature,TimeExpression)
                          for v in bc.values())
     time_boundary_load = any(
@@ -1233,10 +1242,11 @@ def _render_transient(
         b.add(*_source_coef_lines(dsl.physics.source, dim), field="physics.source")
     b.add(f"   const double dt = {_f(tcfg.dt)};", field="numerics.time.dt")
     b.add(f"   const double t_final = {_f(tcfg.t_end)};", field="numerics.time.t_end")
-    b.add(
-        f"   const double T0 = {_f(dsl.physics.initial_temperature)};",
-        field="physics.initial_temperature",
+    initial_coefficient = (
+        _field_coefficient("initial_temperature", initial_temperature)
+        if spatial_initial else f"   const double T0 = {_f(initial_temperature)};"
     )
+    b.add(initial_coefficient, field="physics.initial_temperature")
     b.blank()
 
     # ---------- Boundary markers + coefficients (function scope: alive through Assembles) ----------
@@ -1281,7 +1291,7 @@ def _render_transient(
         "   // ---------- Load b = ∫f w − ∮q_out w + ∮q_abs w + ∮h T_inf w ----------",
         "   LinearForm bload(&fespace);",
     )
-    if not moving_body:
+    if not time_body:
         b.add("   bload.AddDomainIntegrator(new DomainLFIntegrator(f_coef));")
     for face, spec in neumann:
         if spec.flux == 0.0:
@@ -1304,7 +1314,7 @@ def _render_transient(
             "   // ---------- Dynamic load bdynamic (re-assembled each step) ----------",
             "   LinearForm bdynamic(&fespace);",
         )
-        if moving_body:
+        if time_body:
             b.add("   bdynamic.AddDomainIntegrator(new DomainLFIntegrator(f_coef));")
         for i, src in dynamic_slits:
             b.add(
@@ -1360,7 +1370,10 @@ def _render_transient(
         "   g = bload;",
         "   g -= KTd;",
         "   GridFunction w(&fespace);",
-        "   w = T0;",
+    )
+    b.add("   w.ProjectCoefficient(initial_temperature);" if spatial_initial else "   w = T0;",
+          field="physics.initial_temperature")
+    b.add(
         "   w -= Td;",
         "   for (int i = 0; i < ess_tdof_list.Size(); ++i) { w(ess_tdof_list[i]) = 0.0; }",
     )
@@ -1473,8 +1486,8 @@ def _render_transient(
     if refresh_rhs:
         b.add("      Kform.SpMat().Mult(Td, KTd);", "      geff = bload; geff -= KTd;")
     if dynamic_load:
-        if moving_body:
-            b.add("      f_coef.SetTime(n * dt);     // moving body hotspot")
+        if time_body:
+            b.add("      f_coef.SetTime(n * dt);     // time-dependent body source")
         for i, _src in dynamic_slits:
             b.add(f"      qslit_{i}.SetTime(n * dt);   // moving/timed surface slit")
         b.add(

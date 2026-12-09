@@ -19,6 +19,7 @@ import math
 from dataclasses import dataclass, field
 
 from agent_mfem.dsl import HeatDSL, render
+from agent_mfem.dsl.field_expression import FieldExpression
 from agent_mfem.dsl.schema import GaussianSource, TimeExpression
 from agent_mfem.runner import RunReport
 
@@ -37,6 +38,11 @@ class PhysCheck:
     expected_bounds: tuple[float, float] | None = None
 
 
+def _temperature_check_horizon(dsl: HeatDSL) -> float:
+    time = dsl.numerics.time
+    return time.simulation_horizon() if time else 0.0
+
+
 def _bc_temps(dsl: HeatDSL) -> list[float]:
     """Prescribed temperatures: Dirichlet values + convection ambients."""
     temps: list[float] = []
@@ -44,9 +50,7 @@ def _bc_temps(dsl: HeatDSL) -> list[float]:
         if bc.type in ('dirichlet','convection'):
             value = bc.temperature if bc.type=='dirichlet' else bc.t_inf
             if isinstance(value,TimeExpression):
-                time = dsl.numerics.time
-                end = max(time.t_end,time.dt*int(time.t_end/time.dt+.5))
-                temps.extend(value.bounds(0.,end))
+                temps.extend(value.bounds(0.0, _temperature_check_horizon(dsl)))
             else:
                 temps.append(value)
     return temps
@@ -59,9 +63,7 @@ def _has_source(dsl: HeatDSL) -> bool:
         if bc.type == 'neumann':
             flux = bc.flux
             if isinstance(flux,TimeExpression):
-                time = dsl.numerics.time
-                end = max(time.t_end,time.dt*int(time.t_end/time.dt+.5))
-                if flux.bounds(0.,end)!=(0.,0.):
+                if flux.bounds(0.0, _temperature_check_horizon(dsl)) != (0.0, 0.0):
                     return True
             elif flux!=0.:
                 return True
@@ -72,6 +74,9 @@ def _has_source(dsl: HeatDSL) -> bool:
     src = dsl.physics.source
     if isinstance(src, GaussianSource):
         return src.amplitude != 0.0
+    if isinstance(src, FieldExpression):
+        bounds = src.bounds(dsl.domain.origin, dsl.domain.size, t_end=_temperature_check_horizon(dsl))
+        return bounds != (0.0, 0.0)
     return src.value != 0.0
 
 
@@ -91,7 +96,11 @@ def phys_check(diag: dict | None, dsl: HeatDSL) -> PhysCheck:
     tmin, tmax = diag.get("T_min"), diag.get("T_max")
     temps = _bc_temps(dsl)
     if dsl.problem.type == "transient_heat":
-        temps.append(dsl.physics.initial_temperature)
+        initial = dsl.physics.initial_temperature
+        if isinstance(initial, FieldExpression):
+            temps.extend(initial.bounds(dsl.domain.origin, dsl.domain.size))
+        else:
+            temps.append(initial)
     bounds = (min(temps), max(temps)) if temps and not _has_source(dsl) else None
     if tmin is not None and tmax is not None:
         if bounds:
