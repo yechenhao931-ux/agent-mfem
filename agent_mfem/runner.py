@@ -22,6 +22,7 @@ import logging
 import os
 import re
 import subprocess
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -73,6 +74,8 @@ class RunReport:
     stderr: str  # runtime stderr (e.g. MFEM_ABORT message)
     diag: dict | None  # parsed DIAG-JSON, or None
     field_map: dict | None = None  # exact generated source, including optional diagnostics
+    compile_seconds: float | None = None
+    execute_seconds: float | None = None
 
 
 def parse_diag(stdout: str) -> dict | None:
@@ -168,11 +171,16 @@ def compile_and_run(
     cpp: Path, *, mfem: Path | None = None, cwd: Path | None = None, timeout: float = 1200
 ) -> RunReport:
     """Compile then run a rendered .cpp into a single structured RunReport."""
+    started = time.monotonic()
     ok_c, clog, binary = compile_cpp(cpp, mfem=mfem)
+    compile_seconds = time.monotonic() - started
     if not ok_c:
-        return RunReport(False, "compile", False, clog, None, False, "", "", None)
+        return RunReport(False, "compile", False, clog, None, False, "", "", None,
+                         compile_seconds=compile_seconds)
 
+    started = time.monotonic()
     r = run_binary(binary, cwd=cwd or Path(cpp).parent, timeout=timeout)
+    execute_seconds = time.monotonic() - started
     diag = parse_diag(r["stdout"])
     done = r["returncode"] == 0 and not r["timed_out"] and diag is not None
     if diag and diag.get("zz_budget_exceeded"):
@@ -187,6 +195,8 @@ def compile_and_run(
         stdout=r["stdout"],
         stderr=r["stderr"],
         diag=diag,
+        compile_seconds=compile_seconds,
+        execute_seconds=execute_seconds,
     )
 
 

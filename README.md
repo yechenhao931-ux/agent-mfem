@@ -277,6 +277,23 @@ python demo/flow_demo.py --yes --dump-solution \
 
 成功后主要产物位于 `workspace/flow_out/`：`healed.json`、生成的 C++、ParaView 数据与 `result.html`。用浏览器打开 `result.html` 即可查看结果；LLM 往返与用量记录位于 `logs/`。
 
+### 5. 批量评测 PDEAgent-Bench 热题
+
+在 `agent-mfem` 目录运行，采样与评测需要 `verification` 可选依赖。脚本默认从同级的 `../pde-agent-bench` 检出目录读取 v2 数据，使用 `--mode dsl` 运行全部 50 道热题（二维 40 道，三维 10 道）。该模式由公开物理参数构造 DSL，全程无需模型请求。
+
+```bash
+python scripts/run_pdeagent_heat.py
+python scripts/run_pdeagent_heat.py --dim 2 \
+  --cases heat_basic heat_longer heat_variable_kappa \
+  --output workspace/pdeagent_heat_smoke
+```
+
+- `--mode nl` 使用当前配置的模型 API，将公开题面交给 Agent 解析。`--mode both` 对同一批题运行 DSL 和自然语言两种模式。参考解仅供本地评测使用。
+- `--benchmark PATH` 指定基准数据位置，`--dim 2|3` 和 `--cases ID [ID ...]` 可筛选用例。`--accuracy-mode report|adaptive` 控制精度诊断是否触发自适应重算，`--jobs N` 控制并发数（默认 1）。
+- `--oracle-python PYTHON` 可指定安装了 DOLFINx 的 Python，使用固定版本基准的参考求解器和校准数据。缺少参考解的用例会标明状态。已知三维题中的公开源项与参考解不一致也会在报告中标注。[数据集版本](https://github.com/YusanX/pde-agent-bench/blob/0ba9853f82a78196796fa4eeaf0951eb4c000a00/data/benchmark_v2.jsonl) · [三维数据问题](https://github.com/YusanX/pde-agent-bench/issues/13)
+
+每道题保留生成的 DSL、结果报告和求解时间正确时的终时刻 `solution.npz`。批次结果写入 `summary.json` 和 `summary.csv`，记录相对 $L_2$ 误差、耗时和 token 用量。候选求解耗时来自本地原生 MFEM 运行，串行并提供官方校准数据时可按基准门槛给出 MFEM 适配判定。`--output` 使用新目录，默认生成 `workspace/pdeagent_heat/run_*`。
+
 ## 网页结果
 
 以下均为项目 HTML 查看器的真实截图，未用生成式图片替代仿真数据。温度数值采用相应用例的摄氏温度约定。
