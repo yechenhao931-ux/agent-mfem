@@ -151,7 +151,8 @@ def heat_prompt(spec: dict) -> str:
         f"采用归一化材料，密度 1 kg/m³，比热容 1 J/(kg·K)，导热系数 k = {spec['k']} W/(m·K)。\n"
         f"体热源 Q = {spec['source']} W/m³，t = 0 时初始温度 T0 = {spec['initial']} °C。\n"
         f"所有外表面均施加定温边界 T = {spec['boundary']} °C。公式使用米为单位的全局坐标和秒为单位的 t。\n"
-        f"用后向欧拉从 0 s 求解到 {spec['t_end']} s。时间步长 {spec['dt_hint']} s 作为初始值，允许调整。\n"
+        f"用后向欧拉从 0 s 求解到 {spec['t_end']} s。时间步长 {spec['dt_hint']} s 作为初始值，允许调整，"
+        "所选步长须能用整数步达到指定终止时刻。\n"
         f"以 {mesh}网格作为初始设置，允许调整网格。有限元阶数 2 作为初始值，允许调整。\n"
         f"输出最终温度场，产物名称使用 {case_id}。"
     )

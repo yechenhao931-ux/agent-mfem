@@ -127,6 +127,7 @@ async def _parse(state: dict[str, Any]) -> dict[str, Any]:
     except Exception as e:  # noqa: BLE001 — parse failure routes to HALT
         state["parsed"] = False
         state["parse_error"] = str(e)
+        state["parse_error_status"] = getattr(e, "status_code", None)
         state["trace"].append(f"PARSE → 失败: {e}")
     if state["parsed"] and state.get("save_parsed_dsl"):
         # Freeze the validated parse before SANITY or any solver/repair step.

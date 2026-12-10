@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from agent_mfem.accuracy import AccuracyPolicy
+from agent_mfem.accuracy import AccuracyPolicy, constrain_input_dsl
 from agent_mfem.dsl import HeatDSL
 from agent_mfem.flow.pipeline import run_from_intent, run_repair_loop
 from agent_mfem.llm import LLMClient
@@ -69,7 +69,8 @@ async def run_case(case: dict, mode: str, work: Path, args: argparse.Namespace,
         timeout = float(case.get("evaluation_config", {}).get("timeout_sec", 300))
         if not math.isfinite(timeout) or timeout <= 0:
             raise ValueError("evaluation timeout must be finite and positive")
-        policy = AccuracyPolicy(mode=args.accuracy_mode, strategy="p_first", max_dofs=80_000)
+        policy = AccuracyPolicy(mode=args.accuracy_mode, strategy="p_first", max_dofs=80_000,
+                                allow_time_step_change=False, temporal_adapt=False)
         options = dict(name="candidate", timeout=timeout, accuracy_policy=policy,
                        repair_policy="deterministic_only", dump_solution=True)
 
@@ -88,13 +89,18 @@ async def run_case(case: dict, mode: str, work: Path, args: argparse.Namespace,
                 finally:
                     row.update(logger.usage_summary(), llm_requests=logger.turns)
         else:
-            dsl = HeatDSL.from_dict(heat_dsl(public))
+            raw = heat_dsl(public)
+            if args.accuracy_mode == "report":
+                options["accuracy_policy"] = constrain_input_dsl(policy, raw)
+            dsl = HeatDSL.from_dict(raw)
             state = await run_repair_loop(dsl, None, work, **options)
 
         row.update(status=state["status"], flow_completed=state["status"] == "done",
                    flow_seconds=time.monotonic() - start, halt_reason=state.get("halt_reason"),
                    trace=state["trace"], last_run_seconds=state.get("last_run_seconds"),
                    accuracy_history=state.get("accuracy_history", []))
+        if (status_code := state.get("parse_error_status")) is not None:
+            row["api_status"] = status_code
         if (accuracy := state.get("accuracy")) is not None:
             row["spatial_accuracy"] = accuracy.as_dict()
         if (report := state.get("report")) is not None:
@@ -137,13 +143,14 @@ def write_summary(output: Path, rows: list[dict], metadata: dict) -> None:
         scored = [row["evaluation"]["relative_l2"] for row in group
                   if row["evaluation"]["status"] == "scored" and row["evaluation"]["relative_l2"] is not None]
         tokens = [row["total_tokens"] for row in group if row.get("total_tokens") is not None]
+        measured = [row["flow_seconds"] for row in group if row.get("flow_seconds") is not None]
         by_mode[mode] = {
             "requested": len(metadata["case_ids"]), "reported": len(group),
             "flow_completed": sum(row["flow_completed"] for row in group),
             "status_counts": dict(Counter(row["status"] for row in group)),
             "evaluation_counts": dict(Counter(row["evaluation"]["status"] for row in group)),
             "median_relative_l2": statistics.median(scored) if scored else None,
-            "median_flow_seconds": statistics.median(row["flow_seconds"] for row in group) if group else None,
+            "median_flow_seconds": statistics.median(measured) if measured else None,
             "adapted_passed": sum(row.get("adapted_pass") is True for row in group),
             "adapted_evaluated": sum(row.get("adapted_pass") is not None for row in group),
             "reported_api_tokens": sum(tokens) if tokens else None,
@@ -175,12 +182,14 @@ async def run_batch(args: argparse.Namespace, cases: list[dict], output: Path, d
                 "timing_scope": "local MFEM executable including requested output and diagnostics"}
     semaphore = asyncio.Semaphore(args.jobs)
     results: dict[tuple[str, str], dict] = {}
+    api_auth_error = None
 
     def checkpoint() -> None:
         write_summary(output, [results[key] for case_id in case_ids for mode in modes
                                if (key := (case_id, mode)) in results], metadata)
 
     async def run_group(case: dict) -> None:
+        nonlocal api_auth_error
         async with semaphore:
             reference = None
             oracle_error = None
@@ -196,7 +205,19 @@ async def run_batch(args: argparse.Namespace, cases: list[dict], output: Path, d
                     save_json(oracle_dir / "error.json", {"error": oracle_error})
             for mode in modes:
                 work = output / mode / case["id"]
-                row = await run_case(case, mode, work, args, dataset_sha256, reference)
+                if mode == "nl" and api_auth_error:
+                    work.mkdir(parents=True)
+                    row = {"case_id": case["id"], "mode": mode,
+                           "dimension": public_heat_input(case)["dimension"],
+                           "status": "skipped_api_auth", "flow_completed": False,
+                           "reason": api_auth_error, "evaluation": {"status": "not_run"}}
+                    save_json(work / "result.json", row)
+                else:
+                    row = await run_case(case, mode, work, args, dataset_sha256, reference)
+                    if mode == "nl" and row.get("api_status") == 401 and not api_auth_error:
+                        api_auth_error = row.get("halt_reason") or "API authentication failed (401)"
+                        print(f"NL authentication failed. Remaining NL requests will be skipped: {api_auth_error}",
+                              flush=True)
                 if oracle_error is not None:
                     row["oracle_error"] = oracle_error
                     save_json(work / "result.json", row)

@@ -4,6 +4,7 @@ from copy import deepcopy
 import json
 from pathlib import Path
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -12,7 +13,7 @@ import numpy as np
 from agent_mfem.dsl import HeatDSL
 from scripts.pdeagent_heat_inputs import heat_dsl, heat_prompt, public_heat_input, select_heat_cases
 from scripts.pdeagent_heat_reference import PINNED_DATASET_SHA256, evaluate_temperature, sample_temperature
-from scripts.run_pdeagent_heat import evaluation_gates
+from scripts.run_pdeagent_heat import evaluation_gates, run_batch, run_case
 
 
 def heat_case(case_id="heat_fixture", dim=2):
@@ -91,6 +92,36 @@ class HeatBatchTests(unittest.TestCase):
         row = {"evaluation": score, "execute_seconds": 1.3}
         self.assertTrue(evaluation_gates(row, case, oracle, jobs=1)["adapted_pass"])
         self.assertIsNone(evaluation_gates(row, case, oracle, jobs=2)["adapted_pass"])
+
+
+class HeatBatchFlowTests(unittest.IsolatedAsyncioTestCase):
+    async def test_failed_authentication_skips_later_model_calls_only(self):
+        async def execute(case, mode, work, *_):
+            row = {"case_id": case["id"], "mode": mode, "flow_seconds": 1,
+                   "status": "done", "flow_completed": True, "evaluation": {"status": "not_run"}}
+            if mode == "nl":
+                row.update(status="halt", flow_completed=False, api_status=401, halt_reason="invalid token")
+            return row
+
+        args = SimpleNamespace(mode="both", jobs=1, benchmark=Path("benchmark"),
+                               oracle_python=None, accuracy_mode="report")
+        with tempfile.TemporaryDirectory() as folder, patch(
+            "scripts.run_pdeagent_heat.run_case", side_effect=execute,
+        ) as run:
+            rows = await run_batch(args, [heat_case("first"), heat_case("second")], Path(folder), "test")
+            self.assertEqual(run.call_count, 3)
+            self.assertEqual(rows["second", "dsl"]["status"], "done")
+            self.assertEqual(rows["second", "nl"]["status"], "skipped_api_auth")
+
+    async def test_fixed_report_locks_time_step_before_sanity(self):
+        args = SimpleNamespace(accuracy_mode="report", jobs=1)
+        with tempfile.TemporaryDirectory() as folder, patch(
+            "scripts.run_pdeagent_heat.run_repair_loop", return_value={"status": "halt", "trace": []},
+        ) as run:
+            await run_case(heat_case(), "dsl", Path(folder) / "case", args, "test", None)
+            policy = run.call_args.kwargs["accuracy_policy"]
+            self.assertFalse(policy.allow_time_step_change)
+            self.assertFalse(policy.allow_order_increase)
 
 
 if __name__ == "__main__":

@@ -288,8 +288,8 @@ python scripts/run_pdeagent_heat.py --dim 2 \
   --output workspace/pdeagent_heat_smoke
 ```
 
-- `--mode nl` 使用当前配置的模型 API，将公开题面交给 Agent 解析。`--mode both` 对同一批题运行 DSL 和自然语言两种模式。参考解仅供本地评测使用。
-- `--benchmark PATH` 指定基准数据位置，`--dim 2|3` 和 `--cases ID [ID ...]` 可筛选用例。`--accuracy-mode report|adaptive` 控制精度诊断是否触发自适应重算，`--jobs N` 控制并发数（默认 1）。
+- `--mode nl` 使用当前配置的模型 API，将公开题面交给 Agent 解析。`--mode both` 对同一批题运行 DSL 和自然语言两种模式。参考解仅供本地评测使用。API 返回认证错误 `401` 时，后续自然语言项记为 `skipped_api_auth`，固定 DSL 继续运行。
+- `--benchmark PATH` 指定基准数据位置，`--dim 2|3` 和 `--cases ID [ID ...]` 可筛选用例。`--accuracy-mode report|adaptive` 控制空间精度诊断是否触发自适应重算，`--jobs N` 控制并发数（默认 1）。批跑按各入口确定的时间步求解，并核对实际终止时刻。
 - `--oracle-python PYTHON` 可指定安装了 DOLFINx 的 Python，使用固定版本基准的参考求解器和校准数据。缺少参考解的用例会标明状态。已知三维题中的公开源项与参考解不一致也会在报告中标注。[数据集版本](https://github.com/YusanX/pde-agent-bench/blob/0ba9853f82a78196796fa4eeaf0951eb4c000a00/data/benchmark_v2.jsonl) · [三维数据问题](https://github.com/YusanX/pde-agent-bench/issues/13)
 
 每道题保留生成的 DSL、结果报告和求解时间正确时的终时刻 `solution.npz`。批次结果写入 `summary.json` 和 `summary.csv`，记录相对 $L_2$ 误差、耗时和 token 用量。候选求解耗时来自本地原生 MFEM 运行，串行并提供官方校准数据时可按基准门槛给出 MFEM 适配判定。`--output` 使用新目录，默认生成 `workspace/pdeagent_heat/run_*`。
