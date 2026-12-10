@@ -1,0 +1,49 @@
+{
+  "problem": {"type": "transient_heat"},
+  "domain": {
+    "dim": 2,
+    "shape": "rectangle",
+    "size": [0.1, 0.08],
+    "mesh": {"element": "quad", "resolution": [24, 20]}
+  },
+  "physics": {
+    "material": {"conductivity": 50, "density": 7800, "specific_heat": 500},
+    "initial_temperature": 20,
+    "source": {
+      "type": "piecewise",
+      "branches": [
+        {
+          "t_start": 0.0,
+          "t_end": 0.2,
+          "value": {
+            "type": "expression",
+            "expression": "3e8*exp(-((x-0.03)**2+(y-0.02)**2)/0.0001)"
+          }
+        }
+      ],
+      "default": 0.0
+    },
+    "boundary": {
+      "left": {
+        "type": "dirichlet",
+        "temperature": {
+          "type": "piecewise",
+          "branches": [
+            {
+              "t_start": 0.05,
+              "t_end": 0.2,
+              "value": {"type": "expression", "expression": "20+5*sqrt(1+y/0.08)"}
+            }
+          ],
+          "default": 20.0
+        }
+      }
+    }
+  },
+  "numerics": {
+    "fem": {"order": 2},
+    "time": {"t_end": 0.4, "dt": 0.005},
+    "solver": {"tol": 1e-10}
+  },
+  "output": {"name": "heat_piecewise", "save_every": 10}
+}

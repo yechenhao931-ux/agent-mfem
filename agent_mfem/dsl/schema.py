@@ -10,9 +10,9 @@ the field-level fixer edits. Design goals:
 - **Self-validating.** Types, value ranges, dim/shape/element consistency, face
   validity and well-posedness are all enforced here.
 
-Current scope: steady/transient heat, 2D rectangle / 3D box with optional cavities, constant or Gaussian
-body sources, moving slit surface fluxes, Dirichlet / Neumann / convection (Robin)
-BCs, and CG / GMRES / BiCGSTAB with Jacobi or none.
+Current scope: steady/transient heat, 2D rectangle / 3D box with optional cavities,
+constant, Gaussian or formula body sources, moving slit surface fluxes, Dirichlet /
+Neumann / convection (Robin) BCs, and CG / GMRES / BiCGSTAB with Jacobi or none.
 """
 
 from __future__ import annotations
@@ -24,6 +24,7 @@ from pydantic import BaseModel, ConfigDict, Field, FiniteFloat, field_validator,
 
 from agent_mfem.dsl.faces import FACES_BY_DIM
 from agent_mfem.dsl.field_expression import FieldExpression
+from agent_mfem.dsl.piecewise_expression import PiecewiseExpression
 from agent_mfem.dsl.time_function import TimeExpression
 
 # ----------------------------------------------------------------------------
@@ -187,8 +188,10 @@ class Domain(BaseModel):
 
 
 class Material(BaseModel):
-    conductivity: float = Field(
-        ..., gt=0, description="Isotropic constant conductivity k, W/(m·K)."
+    conductivity: Annotated[FiniteFloat, Field(gt=0)] | FieldExpression = Field(
+        ..., description="Isotropic conductivity k, W/(m·K). Positive constant or "
+        "strictly positive spatial formula using global coordinates and no t. "
+        "Formulas require a single builtin material."
     )
     density: float | None = Field(
         None, gt=0, description="Density ρ, kg/m^3. Required for transient_heat (→ ρc)."
@@ -241,8 +244,11 @@ class GaussianSource(BaseModel):
     )
 
 
-# Discriminated union: `type` selects constant vs gaussian.
-Source = Annotated[Union[ConstantSource, GaussianSource, FieldExpression], Field(discriminator="type")]
+# Discriminated union: `type` selects the body source representation.
+Source = Annotated[
+    Union[ConstantSource, GaussianSource, FieldExpression, PiecewiseExpression],
+    Field(discriminator="type"),
+]
 
 
 class SlitSurfaceSource(BaseModel):
@@ -305,9 +311,9 @@ class Region(BaseModel):
 
 class DirichletBC(BaseModel):
     type: Literal["dirichlet"]
-    temperature: FiniteFloat | TimeExpression = Field(
-        ..., description="Boundary temperature in °C: constant number, or transient-only "
-        "{type:'expression', expression:'100*sin(pi*t/40)'} with t in seconds."
+    temperature: FiniteFloat | TimeExpression | FieldExpression | PiecewiseExpression = Field(
+        ..., description="Boundary temperature in °C: number or formula in global coordinates. "
+        "For transient heat, use t in seconds or a piecewise formula over time intervals."
     )
 
 
@@ -339,8 +345,9 @@ class Physics(BaseModel):
     )
     source: Source = Field(
         default_factory=ConstantSource,
-        description="Volumetric heat source in W/m^3. A field expression uses global "
-        "coordinates and, for transient heat, time in seconds. Requires a single builtin material.",
+        description="Volumetric heat source in W/m^3. Field expressions and piecewise sources "
+        "use global coordinates and require a single builtin material. Time is in seconds, "
+        "for transient heat only.",
     )
     surface_sources: list[SlitSurfaceSource] = Field(
         default_factory=list,
@@ -365,8 +372,11 @@ class Physics(BaseModel):
     @classmethod
     def _default_source_type(cls, v: Any) -> Any:
         # Back-compat: legacy `{"value": ...}` with no discriminator → constant.
-        if isinstance(v, dict) and "type" not in v:
-            return {**v, "type": "constant"}
+        if isinstance(v, dict):
+            if v.get("type") != "piecewise" and ("branches" in v or "default" in v):
+                raise ValueError("piecewise source requires type='piecewise'")
+            if "type" not in v:
+                return {**v, "type": "constant"}
         return v
 
 
@@ -459,8 +469,12 @@ class HeatDSL(BaseModel):
     def _check_backend(self) -> "HeatDSL":
         mesh = self.domain.mesh
         regions = self.physics.regions
-        if isinstance(self.physics.source, FieldExpression) and mesh.backend != "builtin":
-            raise ValueError("physics.source expression requires a single builtin material")
+        material = self.physics.material
+        if mesh.backend != "builtin":
+            if isinstance(self.physics.source, (FieldExpression, PiecewiseExpression)):
+                raise ValueError("physics.source expression requires a single builtin material")
+            if material is not None and isinstance(material.conductivity, FieldExpression):
+                raise ValueError("physics.material.conductivity expression requires a single builtin material")
 
         if self.domain.voids:
             # Normalize a single global material into the representation already
@@ -468,7 +482,6 @@ class HeatDSL(BaseModel):
             if not isinstance(self.physics.source, ConstantSource):
                 raise ValueError("box voids currently support only constant body sources, not gaussian")
             if not regions:
-                material = self.physics.material
                 if material is None:
                     raise ValueError("box voids need physics.material or one physics.regions entry")
                 regions = [Region(name="solid", source=self.physics.source.value, **material.model_dump())]
@@ -590,28 +603,57 @@ class HeatDSL(BaseModel):
     @model_validator(mode="after")
     def _check_field_expressions(self) -> "HeatDSL":
         transient = self.problem.type == "transient_heat"
+        time = self.numerics.time if transient else None
+        end = time.simulation_horizon() if time else 0.0
         initial = self.physics.initial_temperature
         source = self.physics.source
+        material = self.physics.material
         origin, size = self.domain.origin, self.domain.size
+        external_geometry = self.domain.mesh.backend == "gmsh" and self.domain.mesh.geometry == "file"
+        if material is not None and isinstance(material.conductivity, FieldExpression):
+            conductivity = material.conductivity
+            if conductivity.uses_time:
+                raise ValueError("physics.material.conductivity expression cannot use t")
+            try:
+                lower, upper = conductivity.bounds(origin, size)
+            except ValueError as exc:
+                raise ValueError(f"physics.material.conductivity: {exc}") from exc
+            if lower <= 0:
+                raise ValueError("physics.material.conductivity expression must remain strictly positive")
+            if time is not None and not isfinite(time.dt * upper):
+                raise ValueError("physics.material.conductivity: nonfinite dt * conductivity")
         if isinstance(initial, FieldExpression):
             if not transient:
                 raise ValueError("physics.initial_temperature expression requires transient_heat")
             if initial.uses_time:
                 raise ValueError("physics.initial_temperature expression cannot use t")
-            if self.domain.mesh.backend == "gmsh" and self.domain.mesh.geometry == "file":
+            if external_geometry:
                 raise ValueError("physics.initial_temperature expression needs generated geometry to validate spatial bounds")
             try:
                 initial.bounds(origin, size)
             except ValueError as exc:
                 raise ValueError(f"physics.initial_temperature: {exc}") from exc
-        if isinstance(source, FieldExpression):
+        if isinstance(source, (FieldExpression, PiecewiseExpression)):
             if source.uses_time and not transient:
                 raise ValueError("physics.source expression using t requires transient_heat")
-            time = self.numerics.time if transient else None
             try:
-                source.bounds(origin, size, t_end=time.simulation_horizon() if time else 0.0)
+                source.bounds(origin, size, t_end=end)
             except ValueError as exc:
                 raise ValueError(f"physics.source: {exc}") from exc
+        for face, bc in self.physics.boundary.items():
+            if not isinstance(bc, DirichletBC) or not isinstance(
+                bc.temperature, (FieldExpression, PiecewiseExpression)
+            ):
+                continue
+            field_path = f"physics.boundary.{face}.temperature"
+            if bc.temperature.uses_time and not transient:
+                raise ValueError(f"{field_path} expression using t requires transient_heat")
+            if external_geometry:
+                raise ValueError(f"{field_path} expression needs generated geometry to validate spatial bounds")
+            try:
+                bc.temperature.bounds(origin, size, t_end=end, face=face)
+            except ValueError as exc:
+                raise ValueError(f"{field_path}: {exc}") from exc
         return self
 
     @model_validator(mode="after")

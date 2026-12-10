@@ -10,7 +10,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-_FUNCTIONS = {"sin": math.sin, "cos": math.cos, "exp": math.exp}
+_TIME_FUNCTIONS = ("sin", "cos", "exp")
+_FIELD_FUNCTIONS = (*_TIME_FUNCTIONS, "sqrt", "log", "abs")
 _OPERATORS = {ast.Add: "+", ast.Sub: "-", ast.Mult: "*", ast.Div: "/"}
 _TIME_VARIABLES = ("t",)
 _TIME_MAX_NODES = 80
@@ -34,9 +35,10 @@ def _parse(
     variables: tuple[str, ...],
     max_nodes: int,
     *,
-    allow_power: bool = False,
+    field: bool = False,
 ) -> ast.expr:
-    label = "Field expression" if allow_power else "Time expression"
+    label = "Field expression" if field else "Time expression"
+    functions = _FIELD_FUNCTIONS if field else _TIME_FUNCTIONS
     try:
         tree = ast.parse(expression, mode="eval").body
     except (SyntaxError, ValueError, RecursionError) as exc:
@@ -59,19 +61,19 @@ def _parse(
         elif isinstance(node, ast.BinOp) and type(node.op) in _OPERATORS:
             validate(node.left)
             validate(node.right)
-        elif allow_power and isinstance(node, ast.BinOp) and isinstance(node.op, ast.Pow):
+        elif field and isinstance(node, ast.BinOp) and isinstance(node.op, ast.Pow):
             validate(node.left)
             _integer_power(node.right)
         elif (
             isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
-            and node.func.id in _FUNCTIONS and len(node.args) == 1 and not node.keywords
+            and node.func.id in functions and len(node.args) == 1 and not node.keywords
         ):
             validate(node.args[0])
         else:
-            operators = "+ - * / **" if allow_power else "+ - * /"
+            operators = "+ - * / **" if field else "+ - * /"
             raise ValueError(
                 f"Only numbers, {', '.join(variables)}, pi, {operators}, "
-                "sin/cos/exp(single argument) are supported"
+                f"{'/'.join(functions)}(single argument) are supported"
             )
 
     validate(tree)
@@ -126,10 +128,24 @@ def _calculate_bounds(node: ast.expr, variables: Mapping[str, Interval]) -> Inte
     function = node.func.id
     if function == "exp":
         return math.exp(lo), math.exp(hi)
+    if function == "sqrt":
+        if lo < 0:
+            raise ValueError("Expression sqrt argument must remain nonnegative in the simulated interval")
+        return math.sqrt(lo), math.sqrt(hi)
+    if function == "log":
+        if lo <= 0:
+            raise ValueError("Expression log argument must remain strictly positive in the simulated interval")
+        return math.log(lo), math.log(hi)
+    if function == "abs":
+        if lo <= 0 <= hi:
+            return 0.0, max(-lo, hi)
+        return min(abs(lo), abs(hi)), max(abs(lo), abs(hi))
     if hi - lo >= 2 * math.pi:
         return -1.0, 1.0
-    values = [_FUNCTIONS[function](lo), _FUNCTIONS[function](hi)]
-    shift = math.pi / 2 if function == "sin" else 0.0
+    sine = function == "sin"
+    trig = math.sin if sine else math.cos
+    values = [trig(lo), trig(hi)]
+    shift = math.pi / 2 if sine else 0.0
     for n in range(math.ceil((lo-shift)/math.pi), math.floor((hi-shift)/math.pi) + 1):
         values.append(1.0 if n % 2 == 0 else -1.0)
     return min(values), max(values)
@@ -148,7 +164,8 @@ def _cpp(node: ast.expr, variables: Mapping[str, str]) -> str:
         if isinstance(node.op, ast.Pow):
             return f"std::pow({left}, {_integer_power(node.right)})"
         return f"({left} {_OPERATORS[type(node.op)]} {_cpp(node.right, variables)})"
-    return f"std::{node.func.id}({_cpp(node.args[0], variables)})"
+    function = "fabs" if node.func.id == "abs" else node.func.id
+    return f"std::{function}({_cpp(node.args[0], variables)})"
 
 
 class TimeExpression(BaseModel):

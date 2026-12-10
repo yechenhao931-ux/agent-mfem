@@ -21,7 +21,7 @@ LaTeX版两个示例均已用真实`ecnu-max`验证：各两轮解析，公式�
 两次均为report模式，此验证不代表空间ZZ达标或时间精度已评估。
 报告：[latex_boundary_real_agent_smoke.json](results/latex_boundary_real_agent_smoke.json)。
 
-瞬态Dirichlet边界的`temperature`现在可以是摄氏度数值，或受限时间公式对象：
+瞬态 Dirichlet 边界的 `temperature` 支持摄氏度数值、时间公式或时空公式。下面是只含时间的写法。
 
 ```json
 "right": {
@@ -30,11 +30,8 @@ LaTeX版两个示例均已用真实`ecnu-max`验证：各两轮解析，公式�
 }
 ```
 
-`t`的单位为秒，公式输出摄氏度，三角函数采用弧度。支持数字、`t`、`pi`、括号、
-四则运算及单参数`sin/cos/exp`，例如`20+2*t`或`20+80*(1-exp(-t/10))`。
-本阶段不支持幂运算、分段表达式、空间变量或任意函数；平方可写作`t*t`。
-时间公式用于瞬态边界的`temperature/flux/h/t_inf`；常数JSON写法保持兼容。
-体热源的任意时变公式与边界类型切换尚未加入本阶段。
+`t` 的单位为秒，三角函数采用弧度。`flux/h/t_inf` 使用时间表达式，支持数字、`t`、`pi`、括号、四则运算及单参数 `sin/cos/exp`。
+定温 `temperature` 还支持全局坐标，例如 `20+5*y+2*t`。此时会用指定面的坐标范围校验公式，瞬态求解每步重新投影定温场。空间公式也可用于稳态定温。详见 [时空定温示例](../examples/heat_longer.json)。
 
 热流与对流示例：
 

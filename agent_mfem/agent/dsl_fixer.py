@@ -9,8 +9,8 @@ patches. Three hard guards keep the loop from drifting:
 - **Re-validation**: the patched dict must pass `SteadyHeatDSL.from_dict` (so the
   same schema constraints that catch a bad value — k>0, dim↔element, BC coverage —
   apply to fixes too). A failure is fed back for another attempt.
-- **Thermal conditions**: preserve prescribed boundary conditions and heat loads,
-  including when a patch replaces an entire parent object.
+- **Thermal conditions**: preserve prescribed boundary conditions, heat loads,
+  and conductivity formulas, including when a patch replaces a parent object.
 
 Returns a candidate DSL'; the user-facing CONFIRM step is the caller's job
 (matches runner/diagnose: mechanism produces a structured result, the flow wraps it).
@@ -28,7 +28,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from agent_mfem.agent.intent_parser import _brief, _schema_tool
 from agent_mfem.diagnose import Diagnosis
-from agent_mfem.dsl import HeatDSL
+from agent_mfem.dsl import FieldExpression, HeatDSL
 from agent_mfem.llm import LLMClient, system, tool_response, user
 
 log = logging.getLogger(__name__)
@@ -96,20 +96,25 @@ def validate_thermal_conditions(before: HeatDSL, after: HeatDSL) -> list[str]:
     """Repairs may tune numerics, not remove heating or rewrite cooling.
 
     Compare validated values, not patch paths, so parent replacements cannot
-    bypass the guard. Material-property corrections remain available. Changing
-    prescribed loads/BCs requires a corrected input, not automatic repair.
+    bypass the guard. Numeric material-property corrections remain available.
+    Prescribed conductivity formulas, loads and BCs require corrected input.
     """
     changed = [f"physics.{name}" for name in
                ("boundary", "source", "surface_sources", "initial_temperature")
                if getattr(before.physics, name) != getattr(after.physics, name)]
     # Include source location/support: equal W/m³ in a different volume is a
-    # different heat load. Ignore conductivity so unit corrections still work.
+    # different heat load. Keep scalar conductivity unit corrections available.
     old_regions = [(r.name, r.box, r.source) for r in before.physics.regions]
     new_regions = [(r.name, r.box, r.source) for r in after.physics.regions]
     if old_regions != new_regions:
         changed.append("physics.regions (name/box/source)")
-    return [f"{path}: 自动修复不得改变既定热源或边界条件；请保留原始热负荷和散热条件"
-            for path in changed]
+    problems = [f"{path}: 自动修复不得改变既定热源或边界条件；请保留原始热负荷和散热条件"
+                for path in changed]
+    old_k = getattr(before.physics.material, "conductivity", None)
+    new_k = getattr(after.physics.material, "conductivity", None)
+    if old_k != new_k and any(isinstance(k, FieldExpression) for k in (old_k, new_k)):
+        problems.append("physics.material.conductivity: 自动修复不得添加、删除或改写导热系数公式")
+    return problems
 
 
 # ---------------------------------------------------------------------------
@@ -131,7 +136,7 @@ _SYSTEM_PROMPT = """你是 MFEM 稳态与瞬态热仿真 DSL 的修复器。给�
 - 只能改白名单里的字段;改其他字段会被代码拒绝。
 - 用 patch_dsl(changes=[{path, value}], rationale) 输出;path 用点号路径。
 - 物理量必须合理(导热系数>0、对流系数 h>0 等);改完仍须是一份合法 DSL。
-- 既定热源、初温和边界条件不可改，即使在白名单内也会被代码拒绝。不得删掉加热、
+- 既定热源、初温、边界条件和导热系数公式不可改，即使在白名单内也会被代码拒绝。不得删掉加热、
   减小热流或把热流边界改成定温来消除温度越界；若原始输入有误，应报告而非改题。
 - 对症下药,不要无关改动:
   · 不收敛 → 换求解器(cg/gmres/bicgstab)/预条件器,或加大 max_iter;

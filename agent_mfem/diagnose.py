@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 
 from agent_mfem.dsl import HeatDSL, render
 from agent_mfem.dsl.field_expression import FieldExpression
+from agent_mfem.dsl.piecewise_expression import PiecewiseExpression
 from agent_mfem.dsl.schema import GaussianSource, TimeExpression
 from agent_mfem.runner import RunReport
 
@@ -40,16 +41,20 @@ class PhysCheck:
 
 def _temperature_check_horizon(dsl: HeatDSL) -> float:
     time = dsl.numerics.time
-    return time.simulation_horizon() if time else 0.0
+    return time.simulation_horizon() if time and dsl.problem.type == "transient_heat" else 0.0
 
 
 def _bc_temps(dsl: HeatDSL) -> list[float]:
     """Prescribed temperatures: Dirichlet values + convection ambients."""
     temps: list[float] = []
-    for bc in dsl.physics.boundary.values():
-        if bc.type in ('dirichlet','convection'):
-            value = bc.temperature if bc.type=='dirichlet' else bc.t_inf
-            if isinstance(value,TimeExpression):
+    for face, bc in dsl.physics.boundary.items():
+        if bc.type in ("dirichlet", "convection"):
+            value = bc.temperature if bc.type == "dirichlet" else bc.t_inf
+            if isinstance(value, (FieldExpression, PiecewiseExpression)):
+                temps.extend(value.bounds(
+                    dsl.domain.origin, dsl.domain.size, t_end=_temperature_check_horizon(dsl), face=face,
+                ))
+            elif isinstance(value, TimeExpression):
                 temps.extend(value.bounds(0.0, _temperature_check_horizon(dsl)))
             else:
                 temps.append(value)
@@ -74,7 +79,7 @@ def _has_source(dsl: HeatDSL) -> bool:
     src = dsl.physics.source
     if isinstance(src, GaussianSource):
         return src.amplitude != 0.0
-    if isinstance(src, FieldExpression):
+    if isinstance(src, (FieldExpression, PiecewiseExpression)):
         bounds = src.bounds(dsl.domain.origin, dsl.domain.size, t_end=_temperature_check_horizon(dsl))
         return bounds != (0.0, 0.0)
     return src.value != 0.0

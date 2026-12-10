@@ -7,7 +7,7 @@ Strategy: pure Python line composition (no template engine), generalized for:
 - 2D rectangle / 3D box Cartesian meshes (optional origin shift, refinement)
 - Named-face boundaries → MFEM attributes (see `faces.py`)
 - Dirichlet / Neumann / convection (Robin) BCs
-- Constant / piecewise-constant (per-region) body source and conductivity
+- Constant, per-region constant, or formula body sources and conductivity
 - Additive rectangular slit heat fluxes on 3D boundary faces
 - CG / GMRES / BiCGSTAB + jacobi/none preconditioner
 
@@ -37,6 +37,7 @@ from pathlib import Path
 
 from agent_mfem.dsl.faces import FACE_ATTR, FACE_LOC, FACE_TANGENT_AXES, FACES_BY_DIM
 from agent_mfem.dsl.field_expression import FieldExpression
+from agent_mfem.dsl.piecewise_expression import PiecewiseExpression
 from agent_mfem.dsl.schema import (
     ConstantSource,
     ConvectionBC,
@@ -138,9 +139,29 @@ def _gaussian_path_lines(src, dim: int) -> list[str]:
     ]
 
 
-def _field_coefficient(name: str, expression: FieldExpression) -> str:
+def _field_coefficient(name: str, expression: FieldExpression | PiecewiseExpression) -> str:
     signature = "const Vector &position, double t" if expression.uses_time else "const Vector &position"
     return f"   FunctionCoefficient {name}([]({signature}) -> double {{ return {expression.to_cpp()}; }});"
+
+
+def _scalar_coefficient(name: str, value: float | FieldExpression) -> str:
+    if isinstance(value, FieldExpression):
+        return _field_coefficient(name, value)
+    return f"   ConstantCoefficient {name}({_f(value)});"
+
+
+def _dirichlet_projection(spec: DirichletBC, attribute: int, grid_function: str) -> str:
+    value = spec.temperature
+    if isinstance(value, (FieldExpression, PiecewiseExpression)):
+        coefficient = _field_coefficient("v", value).strip()
+        if value.uses_time:
+            coefficient += " v.SetTime(t);"
+    else:
+        coefficient = f"ConstantCoefficient v({_time_value_cpp(value)});"
+    return (
+        f"   {{ Array<int> mk(mesh.bdr_attributes.Max()); mk = 0; mk[{attribute} - 1] = 1; "
+        f"{coefficient} {grid_function}.ProjectBdrCoefficient(v, mk); }}"
+    )
 
 
 def _source_coef_lines(src, dim: int) -> list[str]:
@@ -150,7 +171,7 @@ def _source_coef_lines(src, dim: int) -> list[str]:
     use FunctionCoefficient, with a time argument for dynamic loads."""
     if isinstance(src, ConstantSource):
         return [f"   ConstantCoefficient f_coef({_f(src.value)});"]
-    if isinstance(src, FieldExpression):
+    if isinstance(src, (FieldExpression, PiecewiseExpression)):
         return [_field_coefficient("f_coef", src)]
     if src.path is not None:
         return _gaussian_path_lines(src, dim)
@@ -250,6 +271,11 @@ def uses_metal_uma(dsl: HeatDSL) -> bool:
     if dsl.numerics.fem.order not in (2, 4):
         return False
     if dsl.numerics.solver.type != "cg":
+        return False
+    if isinstance(dsl.physics.material.conductivity, FieldExpression):
+        return False
+    if any(isinstance(v, DirichletBC) and isinstance(v.temperature, FieldExpression)
+           for v in dsl.physics.boundary.values()):
         return False
     if any(isinstance(v, ConvectionBC) for v in dsl.physics.boundary.values()):
         return False
@@ -734,6 +760,10 @@ def _render_steady(
     loc = FACE_LOC[dim]
     bc = dsl.physics.boundary
     variable_body = isinstance(dsl.physics.source, (GaussianSource, FieldExpression))
+    material = dsl.physics.material
+    variable_k = material is not None and isinstance(material.conductivity, FieldExpression)
+    variable_dirichlet = any(isinstance(v, DirichletBC) and isinstance(v.temperature, FieldExpression)
+                             for v in bc.values())
     surface_sources = dsl.physics.surface_sources
     b = _Builder()
 
@@ -745,8 +775,8 @@ def _render_steady(
         "#include <fstream>",
         "#include <iostream>",
     ]
-    if variable_body or surface_sources or estimate_error:
-        header.append("#include <cmath>")   # exp/cos/sin/fabs for localized sources
+    if variable_body or variable_k or variable_dirichlet or surface_sources or estimate_error:
+        header.append("#include <cmath>")
     if estimate_error:
         header += ['#include <sstream>', '#include <iomanip>', '#include <algorithm>',
                    '#include <vector>', '#include <utility>']
@@ -850,9 +880,7 @@ def _render_steady(
     )
     for face, spec in dirichlet:
         b.add(
-            f"   {{ Array<int> mk(mesh.bdr_attributes.Max()); mk = 0; mk[{attr[face]} - 1] = 1; "
-            f"ConstantCoefficient v({_f(spec.temperature)}); T.ProjectBdrCoefficient(v, mk); }}"
-            f"   // {face}",
+            _dirichlet_projection(spec, attr[face], "T") + f"   // {face}",
             field=f"physics.boundary.{face}",
         )
     b.blank()
@@ -936,7 +964,7 @@ def _render_steady(
         b.add("   PWConstCoefficient k_coef(k_vec);")
     else:
         b.add(
-            f"   ConstantCoefficient k_coef({_f(dsl.physics.material.conductivity)});",
+            _scalar_coefficient("k_coef", material.conductivity),
             field="physics.material.conductivity",
         )
     b.add("   a.AddDomainIntegrator(new DiffusionIntegrator(k_coef));")
@@ -1075,13 +1103,19 @@ def _render_transient(
     source = dsl.physics.source
     initial_temperature = dsl.physics.initial_temperature
     spatial_initial = isinstance(initial_temperature, FieldExpression)
-    time_body = source.uses_time if isinstance(source, FieldExpression) else _is_moving(source)
+    time_body = (source.uses_time if isinstance(source, (FieldExpression, PiecewiseExpression))
+                 else _is_moving(source))
     surface_sources = dsl.physics.surface_sources
     dynamic_slits = [(i, src) for i, src in enumerate(surface_sources) if _is_time_dependent_slit(src)]
     static_slits = [(i, src) for i, src in enumerate(surface_sources) if not _is_time_dependent_slit(src)]
     dynamic_load = time_body or bool(dynamic_slits)
-    time_dirichlet = any(isinstance(v,DirichletBC) and isinstance(v.temperature,TimeExpression)
-                         for v in bc.values())
+    time_dirichlet = any(
+        isinstance(v, DirichletBC) and (
+            isinstance(v.temperature, TimeExpression)
+            or isinstance(v.temperature, (FieldExpression, PiecewiseExpression)) and v.temperature.uses_time
+        )
+        for v in bc.values()
+    )
     time_boundary_load = any(
         (isinstance(v,NeumannBC) and isinstance(v.flux,TimeExpression)) or
         (isinstance(v,ConvectionBC) and (isinstance(v.h,TimeExpression) or isinstance(v.t_inf,TimeExpression)))
@@ -1195,9 +1229,7 @@ def _render_transient(
         b.add("   // ---------- Dirichlet lift T_D (held constant in time) ----------", "   Td = 0.0;")
     for face, spec in dirichlet:
         b.add(
-            f"   {{ Array<int> mk(mesh.bdr_attributes.Max()); mk = 0; mk[{attr[face]} - 1] = 1; "
-            f"ConstantCoefficient v({spec.temperature.to_cpp() if isinstance(spec.temperature,TimeExpression) else _f(spec.temperature)}); "
-            f"Td.ProjectBdrCoefficient(v, mk); }}   // {face}",
+            _dirichlet_projection(spec, attr[face], "Td") + f"   // {face}",
             field=f"physics.boundary.{face}",
         )
     if time_dirichlet:
@@ -1232,7 +1264,7 @@ def _render_transient(
     else:
         m = dsl.physics.material
         b.add(
-            f"   ConstantCoefficient k_coef({_f(m.conductivity)});",
+            _scalar_coefficient("k_coef", m.conductivity),
             field="physics.material.conductivity",
         )
         b.add(

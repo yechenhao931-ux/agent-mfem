@@ -170,7 +170,8 @@ MFEM 接口参考：[ZienkiewiczZhuEstimator](https://docs.mfem.org/4.8/classmfe
 
 - 二维矩形、三维长方体；Gmsh 多区域几何与受约束的长方体空腔 / z 向贯穿孔。
 - 稳态导热、后向欧拉瞬态导热；单材料与分区域材料参数。
-- Dirichlet 定温、Neumann 热流、对流换热；空间初温、常量及公式体热源、移动高斯体热源和三维顶面移动狭缝热流。
+- 空间导热系数、时空 Dirichlet 定温、Neumann 热流和对流换热。
+- 空间初温、常量及公式体热源、移动高斯体热源和三维顶面移动狭缝热流。
 - 不同功能的组合受 DSL 和后端约束，例如带孔几何目前不支持任意多材料 / 高斯源组合。详见 [schema.py](agent_mfem/dsl/schema.py) 和 [用例说明](case/README.md)。
 
 [领域知识库](knowledge_base/README.md) 已有知识卡、检索和检索评测模块；[Context](agent_mfem/context/DESIGN.md) 已有设计与基础数据结构。这两部分尚未完整接入主 Flow，当前展示的结果不代表 RAG 或 Context 已取得性能提升。
@@ -244,7 +245,7 @@ python demo/flow_demo.py --yes --dump-solution --prompt case/case101/prompt.txt
 自然语言需求可直接用LaTeX公式（分式、上下标、隐式乘法和单位），由模型转换为受限DSL表达式；两个`.txt`示例已采用此格式。
 示例与独立数值验证见[时变边界](docs/TIME_DEPENDENT_BOUNDARIES.md)。
 
-瞬态初温 `physics.initial_temperature` 和体热源 `physics.source` 都可用 `{"type":"expression","expression":"..."}` 表达。`x`、`y`、`z` 为全局坐标（米），`z` 用于三维，`t` 只用于瞬态体热源（秒）。表达式支持四则运算、整数幂（指数从 −16 到 16）、`pi`、`sin`、`cos`、`exp`。初温以 °C 填写，体热源以 W/m³ 填写。求解前用保守区间检查仿真范围内的潜在除零和溢出。公式体热源使用内建单材料网格，空间初温可用于生成的内建或 Gmsh 网格。原有常数和高斯源写法继续有效。
+瞬态初温 `physics.initial_temperature` 和体热源 `physics.source` 都可用 `{"type":"expression","expression":"..."}` 表达。`x`、`y`、`z` 为全局坐标（米），`z` 用于三维，瞬态体热源还可以使用 `t`（秒）。表达式支持四则运算、整数幂（指数从 −16 到 16）、`pi`、`sin`、`cos`、`exp`、`sqrt`、`log` 和 `abs`。初温以 °C 填写，体热源以 W/m³ 填写。求解前用保守区间检查公式的定义域、潜在除零和溢出。公式体热源使用内建单材料网格，空间初温可用于生成的内建或 Gmsh 网格。原有常数和高斯源写法继续有效。
 
 以下示例使用 PDEAgent-Bench v2 的二维 `heat_basic`，由规则生成 MFEM 代码，并输出初始及后续的温度场。为复现基准的单位扩散系数，示例把导热系数、密度和比热容都设为 1，静态检查会提示比热容低于典型固体范围。 [示例 DSL](examples/transient_heat_formula_2d.json) · [基准出处](https://github.com/YusanX/pde-agent-bench/blob/0ba9853f82a78196796fa4eeaf0951eb4c000a00/data/benchmark_v2.jsonl)
 
@@ -255,6 +256,10 @@ python demo/flow_demo.py --yes --dump-solution --accuracy-mode report \
 ```
 
 集成测试以解析解 `exp(-t)*sin(pi*x)*sin(pi*y)` 校验初始帧、中间帧及最终的 MFEM `.gf`。 [集成测试](tests/test_field_expression_runtime.py)
+
+`physics.material.conductivity` 也可填写空间公式，例如 `{"type":"expression","expression":"1+0.3*cos(2*pi*x)*cos(2*pi*y)"}`。导热系数须在域内严格为正，单位为 W/(m·K)，公式使用内建单材料网格。`physics.boundary.<face>.temperature` 支持空间公式，例如 `{"type":"expression","expression":"20+5*y"}`，瞬态定温还可引用 `t`。空间定温使用内建网格或自动生成的 Gmsh 网格，公式按指定面校验。两项扩展均由 CPU MFEM 求解。 [变导热系数示例](examples/heat_variable_kappa.json) · [时空定温示例](examples/heat_longer.json)
+
+瞬态体热源与定温还可以填写 `type: "piecewise"`，由 `branches` 中的 `t_start`、`t_end` 和 `value` 定义各段，`default` 定义其余时刻的值。每段为左闭右开 `[t_start, t_end)`，段值和默认值都可填常数或公式。MFEM 沿用固定步长后向欧拉，在步末取当前段的值。静态检查会提示当前步长完全错过的显式时间段。 [高斯脉冲和分段定温示例](examples/transient_heat_piecewise_2d.json)
 
 `--yes` 自动采纳修复建议；去掉该参数可人工确认。使用现成 DSL，可以先进行不调用 LLM / MFEM 的检查：
 

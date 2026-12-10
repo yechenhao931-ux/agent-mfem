@@ -9,6 +9,7 @@
 from agent_mfem.dsl.field_expression import FieldExpression
 from agent_mfem.dsl.geo import build_geo
 from agent_mfem.dsl.mesh_build import build_mesh
+from agent_mfem.dsl.piecewise_expression import PiecewiseExpression
 from agent_mfem.dsl.render import RenderResult, render
 from agent_mfem.dsl.schema import BoxVoid, HeatDSL
 from agent_mfem.dsl.time_function import TimeExpression
@@ -16,6 +17,7 @@ from agent_mfem.dsl.time_function import TimeExpression
 __all__ = [
     "HeatDSL",
     "FieldExpression",
+    "PiecewiseExpression",
     "TimeExpression",
     "BoxVoid",
     "render",

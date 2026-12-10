@@ -15,7 +15,9 @@ from pathlib import Path
 from typing import Any, Literal
 
 from agent_mfem.dsl.faces import FACE_TANGENT_AXES
-from agent_mfem.dsl.schema import GaussianSource, HeatDSL, SlitSurfaceSource
+from agent_mfem.dsl.field_expression import FieldExpression
+from agent_mfem.dsl.piecewise_expression import PiecewiseExpression
+from agent_mfem.dsl.schema import DirichletBC, GaussianSource, HeatDSL, SlitSurfaceSource
 
 
 Severity = Literal["error", "warning", "suggestion"]
@@ -133,6 +135,7 @@ def sanity_check(dsl: HeatDSL) -> SanityReport:
     issues.extend(check_slit_surface_resolution(dsl))
     issues.extend(check_material_range(dsl))
     issues.extend(check_transient_time_step(dsl))
+    issues.extend(check_piecewise_time_sampling(dsl))
     issues.extend(check_moving_source_step(dsl))
     issues.extend(check_moving_slit_step(dsl))
     issues.extend(check_region_resolution(dsl))
@@ -391,37 +394,46 @@ def check_material_range(
     issues: list[SanityIssue] = []
     for prefix, tag, mat in _materials(dsl):
         for prop, (lo, hi) in _MATERIAL_RANGES.items():
-            value = getattr(mat, prop, None)
-            if value is None or lo <= value <= hi:
-                continue  # absent (optional for steady) or within the plausible band
+            property_value = getattr(mat, prop, None)
+            if property_value is None:
+                continue
+            lower, upper = _material_property_bounds(dsl, property_value)
+            if lo <= lower and upper <= hi:
+                continue
 
-            if value > hi:
-                factor, direction = value / hi, "above"
+            if upper / hi >= lo / lower:
+                value, factor, direction = upper, upper / hi, "above"
             else:
-                factor, direction = lo / value, "below"
+                value, factor, direction = lower, lo / lower, "below"
             level: Severity = "warning" if factor > extreme_factor else "suggestion"
 
             unit = _MATERIAL_UNITS[prop]
             label = _MATERIAL_LABELS[prop]
+            observed = f"is {value:g} {unit}"
+            evidence = {
+                "property": prop,
+                "value": value,
+                "unit": unit,
+                "typical_range": [lo, hi],
+                "factor_outside": round(factor, 3),
+                "direction": direction,
+            }
+            if isinstance(property_value, FieldExpression):
+                bound = "upper" if direction == "above" else "lower"
+                observed = f"has a conservative {bound} bound of {value:g} {unit}"
+                evidence["spatial_bounds"] = [lower, upper]
             issues.append(
                 SanityIssue(
                     level=level,
                     code="material_out_of_range",
                     field=f"{prefix}.{prop}",
                     message=(
-                        f"{label.capitalize()}{tag} is {value:g} {unit}, about {factor:.0f}x "
+                        f"{label.capitalize()}{tag} {observed}, about {factor:.0f}x "
                         f"{direction} the typical solid range {lo:g}–{hi:g} {unit}; "
                         "check for a unit error."
                     ),
                     metric=f"{prop} vs typical solid range",
-                    value={
-                        "property": prop,
-                        "value": value,
-                        "unit": unit,
-                        "typical_range": [lo, hi],
-                        "factor_outside": round(factor, 3),
-                        "direction": direction,
-                    },
+                    value=evidence,
                     threshold=(
                         f"{lo:g}–{hi:g} {unit} for typical solids; "
                         f"warning if > {extreme_factor:g}x outside"
@@ -450,7 +462,7 @@ def check_transient_time_step(
       steady state stays correct — only the time history is wrong);
     * ``dt`` too small — ``t_end/dt`` steps explode and the run is needlessly slow.
 
-    ``α = k/(ρc)`` is taken at its largest over all materials and ``h`` at the
+    ``α = k/(ρc)`` uses a conservative upper bound across all materials and ``h`` at the
     smallest cell — the worst (largest-Fo) corner — so the accuracy gauge is
     conservative. Unlike the material check, a concrete ``dt`` can be proposed
     (target Fo → dt); the proposal also reports the resulting step count, since
@@ -525,6 +537,40 @@ def check_transient_time_step(
             )
         )
 
+    return issues
+
+
+def check_piecewise_time_sampling(dsl: HeatDSL) -> list[SanityIssue]:
+    """Warn when the fixed time grid skips a whole explicitly prescribed segment."""
+    time = dsl.numerics.time
+    if dsl.problem.type != "transient_heat" or time is None:
+        return []
+    pieces = [("physics.source", dsl.physics.source, 1)]
+    pieces.extend((f"physics.boundary.{face}.temperature", bc.temperature, 0)
+                  for face, bc in dsl.physics.boundary.items() if isinstance(bc, DirichletBC))
+    steps = int(time.t_end / time.dt + 0.5)
+    solved_end = steps * time.dt
+    issues = []
+    for field, value, first_sample in pieces:
+        if not isinstance(value, PiecewiseExpression):
+            continue
+        for branch in value.branches:
+            if branch.t_start >= solved_end:
+                continue
+            # Test neighboring steps with the same multiplication as the renderer.
+            left_step = int(branch.t_start / time.dt)
+            sampled = any(branch.t_start <= n * time.dt < branch.t_end
+                          for n in range(max(first_sample, left_step), min(steps, left_step + 1) + 1))
+            if sampled:
+                continue
+            interval = f"[{branch.t_start:g}, {branch.t_end:g}) s"
+            issues.append(SanityIssue(
+                level="warning", code="piecewise_branch_unsampled", field="numerics.time.dt",
+                message=f"{field}: no evaluation time falls in {interval} with dt={time.dt:g} s.",
+                metric="time grid intersects the branch",
+                value={"path": field, "t_start": branch.t_start, "t_end": branch.t_end, "dt": time.dt},
+                threshold="at least one evaluation time per active branch",
+            ))
     return issues
 
 
@@ -749,17 +795,22 @@ def _suggest_region_resolution(dsl: HeatDSL, target_cells: float) -> list[int]:
     return suggested
 
 
+def _material_property_bounds(dsl: HeatDSL, value: float | FieldExpression) -> tuple[float, float]:
+    if isinstance(value, FieldExpression):
+        return value.bounds(dsl.domain.origin, dsl.domain.size)
+    return value, value
+
+
 def _max_thermal_diffusivity(dsl: HeatDSL) -> float | None:
-    """Largest thermal diffusivity α = k/(ρc) over all materials, or None if ρc is
-    unavailable. The max pairs with the smallest cell to give the worst-case
-    (largest) Fourier number."""
+    """Upper bound on thermal diffusivity α = k/(ρc), or None if ρc is unavailable."""
     alphas = []
     for _prefix, _tag, mat in _materials(dsl):
         k = getattr(mat, "conductivity", None)
         rho = getattr(mat, "density", None)
         c = getattr(mat, "specific_heat", None)
         if k and rho and c:
-            alphas.append(k / (rho * c))
+            _, k_upper = _material_property_bounds(dsl, k)
+            alphas.append(k_upper / (rho * c))
     return max(alphas) if alphas else None
 
 

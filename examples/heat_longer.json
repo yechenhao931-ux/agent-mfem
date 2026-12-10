@@ -1,0 +1,29 @@
+{
+  "problem": {"type": "transient_heat"},
+  "domain": {
+    "dim": 2,
+    "shape": "rectangle",
+    "size": [1, 1],
+    "mesh": {"element": "quad", "resolution": [24, 24]}
+  },
+  "physics": {
+    "material": {"conductivity": 0.5, "density": 1.0, "specific_heat": 1.0},
+    "initial_temperature": {"type": "expression", "expression": "cos(pi*x)*cos(pi*y)"},
+    "source": {
+      "type": "expression",
+      "expression": "(pi**2-2)*exp(-2*t)*cos(pi*x)*cos(pi*y)"
+    },
+    "boundary": {
+      "left": {"type": "dirichlet", "temperature": {"type": "expression", "expression": "exp(-2*t)*cos(pi*y)"}},
+      "right": {"type": "dirichlet", "temperature": {"type": "expression", "expression": "-exp(-2*t)*cos(pi*y)"}},
+      "bottom": {"type": "dirichlet", "temperature": {"type": "expression", "expression": "exp(-2*t)*cos(pi*x)"}},
+      "top": {"type": "dirichlet", "temperature": {"type": "expression", "expression": "-exp(-2*t)*cos(pi*x)"}}
+    }
+  },
+  "numerics": {
+    "fem": {"order": 2},
+    "time": {"t_end": 0.2, "dt": 0.005},
+    "solver": {"tol": 1e-10}
+  },
+  "output": {"name": "heat_longer"}
+}
